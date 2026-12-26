@@ -31,11 +31,16 @@ export function createDepthFirst(meshes) {
   const material = new MeshBasicMaterial({
     colorWrite: false,
     side: DoubleSide,
-    // a hair behind the real surface, which then always passes the depth test
+    // a hair behind the real surface, which then always passes the depth test: graphics
+    // cards may round the same place a little differently in another shader, and every
+    // pixel that loses would be a black hole
     polygonOffset: true,
-    polygonOffsetFactor: 1,
-    polygonOffsetUnits: 2,
+    polygonOffsetFactor: 2,
+    polygonOffsetUnits: 64,
   });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\ninvariant gl_Position;");
+  };
   const mesh = new Mesh(geometry, material);
   mesh.name = "depthFirst";
   mesh.renderOrder = -1;

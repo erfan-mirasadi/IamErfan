@@ -40,6 +40,7 @@ const vertexHead = /* glsl */ `
   #endif
   varying vec3 vHousePlace;
   uniform vec3 uHouseOrigin;
+  invariant gl_Position; // has to land exactly on the depth of loading/createDepthFirst.js
 `;
 
 const vertexBody = /* glsl */ `
@@ -121,6 +122,7 @@ const fragmentLight = /* glsl */ `
   #else
     vec3 bakedLight = vBakedDay * uDayLight + vBakedLamp * uLampLight;
   #endif
+  bakedLight = max( bakedLight, 0.0 ); // an edge pixel can read a little past its triangle
 
   // the baked light only knows the flat surface: let the normal map catch it from above
   vec3 lightFrom = normalize( ( viewMatrix * vec4( 0.15, 0.9, 0.4, 0.0 ) ).xyz );
@@ -152,7 +154,7 @@ const ANISOTROPY = 2;
 // Screens came with a glow of 5 and light strips with 50. What they give to the room is baked,
 // so here they only have to look bright: closer to white they lose their color and their
 // edges turn jagged.
-const glowOf = (intensity) => (intensity > 10 ? 3.6 : Math.min(intensity, 1.7));
+const glowOf = (intensity) => (intensity > 10 ? 3.6 : Math.min(intensity, 2.6));
 
 const variants = new Map(); // source material + where it is used -> its baked version
 const roomMaterials = new Set();

@@ -16,6 +16,7 @@ import draco3d from "draco3dgltf";
 import sharp from "sharp";
 import { FloatType } from "three";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
+import { createLightAround, INSIDE_OUT } from "./lost-light.mjs";
 import { openSea } from "./open-sea.mjs";
 
 const [workDir, skyFile, repo] = process.argv.slice(2);
@@ -27,11 +28,12 @@ const place = JSON.parse(readFileSync(new URL("scene.json", import.meta.url)));
 // The round window is small, so a real camera (or eye) would open up a lot inside. The
 // light gets that exposure here: the rooms are lifted, the terrace and the front wall not.
 // `lift` < 1 also evens out the rooms: a corner ten times darker than the floor under the
-// window stays darker, but not ten times. Nothing gets brighter than `most`.
+// window stays darker, but not ten times. Nothing gets brighter than `most`, and nothing in
+// the rooms falls below about `least`: an eye still sees something under a desk.
 const LOOK = {
-  room: { sky: 75, sun: 600, lift: 0.6, around: 0.6, most: 5 },
+  room: { sky: 75, sun: 600, lift: 0.6, around: 0.6, most: 5, least: 0.18 },
   outside: { sky: 1, sun: 1.2 },
-  lamps: { glow: 8, plant: [80, 110, 175], lift: 0.75, around: 0.45, most: 1.8 },
+  lamps: { glow: 8, plant: [80, 110, 175], lift: 0.75, around: 0.45, most: 1.8, least: 0.14 },
   lampCasing: 0.4, // the parts of a lamp that don't glow sit right in its light: keep them calm
 };
 // stored light: 2^darkest .. 2^(darkest + stops), 8 bits
@@ -81,16 +83,18 @@ const integers = (name) => {
 };
 const LIGHTS = ["sky", "sun", "patch", "lamps", "plant"];
 const load = (kind) => Object.fromEntries(LIGHTS.map((light) => [light, readNpy(`${light}-${kind}.npy`).data]));
-const lifted = (color, { lift, around, most }) => {
-  const luminance = 0.2126 * color[0] + 0.7152 * color[1] + 0.0722 * color[2];
-  if (luminance <= 0) return color;
+const luminanceOf = (color) => 0.2126 * color[0] + 0.7152 * color[1] + 0.0722 * color[2];
+const SHADE = [1.12, 0.98, 0.84]; // the warm grey that is left in the darkest corners
+const lifted = (color, { lift, around, most, least }, inside) => {
+  const luminance = Math.max(luminanceOf(color), 1e-6);
   const wanted = around * (luminance / around) ** lift;
-  const change = wanted / (1 + wanted / most) / luminance;
-  return color.map((channel) => channel * change);
+  const light = wanted / (1 + wanted / most);
+  const rest = Math.hypot(light, least * inside) - light;
+  return color.map((channel, k) => (Math.max(channel, 0) * light) / luminance + rest * SHADE[k]);
 };
 const LAMP = /^KB3D_CPI_EmissiveLightTrim/;
 const calm = (color) => {
-  const luminance = 0.2126 * color[0] + 0.7152 * color[1] + 0.0722 * color[2];
+  const luminance = luminanceOf(color);
   return luminance > LOOK.lampCasing ? color.map((channel) => (channel * LOOK.lampCasing) / luminance) : color;
 };
 // A few panels in the back wall are open to the sky behind the house: a blue leak in a warm
@@ -108,14 +112,14 @@ function plugLeak(baked, at, z, d, l) {
 // The two layers of the site at one place. inside: 0 on the terrace .. 1 in the rooms
 function mixDay(baked, at, inside) {
   const { room, outside } = LOOK;
-  const within = lifted([0, 1, 2].map((k) => baked.sky[at + k] * room.sky + baked.patch[at + k] * room.sun), room);
+  const within = lifted([0, 1, 2].map((k) => baked.sky[at + k] * room.sky + baked.patch[at + k] * room.sun), room, 1);
   return within.map((light, k) => {
     const open = baked.sky[at + k] * outside.sky + baked.sun[at + k] * outside.sun;
     return Math.max(0, open + (light - open) * inside);
   });
 }
-const mixLamps = (baked, at) =>
-  lifted([0, 1, 2].map((k) => baked.lamps[at + k] * LOOK.lamps.glow + baked.plant[at + k] * LOOK.lamps.plant[k]), LOOK.lamps);
+const mixLamps = (baked, at, inside) =>
+  lifted([0, 1, 2].map((k) => baked.lamps[at + k] * LOOK.lamps.glow + baked.plant[at + k] * LOOK.lamps.plant[k]), LOOK.lamps, inside);
 
 // ---------- lightmaps ----------
 // how deep in the house every texel lies, from the triangle it belongs to (1-prepare)
@@ -123,10 +127,11 @@ const triangleOf = new Int32Array(integers("texel-triangle.bin").buffer);
 const weightOf = floats("texel-weights.bin");
 const cornersOf = integers("map-index.bin");
 const placeInMap = floats("map-position.bin");
-function depthAt(texel) {
-  const corner = (k) => placeInMap[cornersOf[triangleOf[texel] * 3 + k] * 3 + 2];
+const normalInMap = floats("map-normal.bin");
+function onSurface(values, texel) {
   const [u, v] = [weightOf[texel * 2], weightOf[texel * 2 + 1]];
-  return corner(0) * u + corner(1) * v + corner(2) * (1 - u - v);
+  const [a, b, c] = [0, 1, 2].map((k) => cornersOf[triangleOf[texel] * 3 + k] * 3);
+  return [0, 1, 2].map((k) => values[a + k] * u + values[b + k] * v + values[c + k] * (1 - u - v));
 }
 
 // Between the surfaces the atlas is empty. It is filled with soft averages of what is around:
@@ -182,14 +187,26 @@ const day = Buffer.alloc(SIZE * SIZE * 3);
 const lamp = Buffer.alloc(SIZE * SIZE * 3);
 const sum = { day: 0, lamp: 0, count: 0 };
 const drawn = new Uint8Array(SIZE * SIZE);
+const lightAround = createLightAround();
+const SAMPLE = 6; // every 6th texel both ways is plenty for the light around something
+const LIT = 0.12;
+const insideOut = []; // texels
+const surfaceOfVertex = new Uint32Array(placeInMap.length / 3);
+for (const { kind, id, first, count } of layout.surfaces) if (kind === "map") surfaceOfVertex.fill(id, first, first + count);
+const isInsideOut = (texel) => INSIDE_OUT.has(layout.surfaces[surfaceOfVertex[cornersOf[triangleOf[texel] * 3]]].node);
 for (let i = 0; i < SIZE * SIZE; i++) {
   if (maps.sky[i * 4 + 3] <= 0.5 || triangleOf[i] < 0) continue;
   drawn[i] = 1;
-  const z = depthAt(i);
+  const at = onSurface(placeInMap, i);
+  const z = at[2];
   const room = insideAt(z);
   const d = mixDay(maps, i * 4, room);
-  const l = onLamp(i) ? calm(mixLamps(maps, i * 4)) : mixLamps(maps, i * 4);
+  const l = onLamp(i) ? calm(mixLamps(maps, i * 4, room)) : mixLamps(maps, i * 4, room);
   plugLeak(maps, i * 4, z, d, l);
+  if (isInsideOut(i)) insideOut.push(i);
+  else if (room > 0.99 && !(i % SAMPLE) && !(Math.floor(i / SIZE) % SAMPLE)) {
+    if (luminanceOf(d) > LOOK.room.least + LIT) lightAround.add(at, onSurface(normalInMap, i), d, l);
+  }
   for (let k = 0; k < 3; k++) {
     day[i * 3 + k] = encode(d[k]);
     lamp[i * 3 + k] = encode(l[k]);
@@ -199,6 +216,14 @@ for (let i = 0; i < SIZE * SIZE; i++) {
       sum.lamp += Math.min(l[k], 2) * w;
       if (!k) sum.count++;
     }
+  }
+}
+for (const i of insideOut) {
+  const around = lightAround.at(onSurface(placeInMap, i), onSurface(normalInMap, i).map((n) => -n));
+  if (!around) continue;
+  for (let k = 0; k < 3; k++) {
+    day[i * 3 + k] = encode(around.day[k]);
+    lamp[i * 3 + k] = encode(around.lamp[k]);
   }
 }
 fillGaps(day, drawn);
@@ -215,7 +240,7 @@ const viewPixels = VIEW_WIDTH * (VIEW_WIDTH / 2);
 const views = { day: Buffer.alloc(viewPixels * 3), lamps: Buffer.alloc(viewPixels * 3) };
 for (let i = 0; i < viewPixels * 3; i += 3) {
   const d = mixDay(probes, i, 1);
-  const l = mixLamps(probes, i);
+  const l = mixLamps(probes, i, 1);
   for (let k = 0; k < 3; k++) {
     views.day[i + k] = encode(d[k]);
     views.lamps[i + k] = encode(l[k]);
@@ -259,6 +284,25 @@ const vertexLight = load("vertex-clean");
 const placeOf = { map: floats("map-position.bin"), vertex: floats("vertex-position.bin") };
 const normalOf = { map: floats("map-normal.bin"), vertex: floats("vertex-normal.bin") };
 
+// the corners of triangles so big that one buried corner darkens a whole pane
+const PANE = 0.05; // square metres
+const SET_BACK = 0.6; // a pane sits a little deeper than the wall around it
+function cornersOfPanes(prim) {
+  const { first } = layout.surfaces[prim.getExtras().surface];
+  const index = prim.getIndices().getArray();
+  const place = (v) => Array.from(placeOf.vertex.slice((first + v) * 3, (first + v) * 3 + 3));
+  const area = (a, b, c) => {
+    const [u, v] = [b, c].map((corner) => place(corner).map((p, k) => p - place(a)[k]));
+    return Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2;
+  };
+  const found = new Set();
+  for (let t = 0; t < index.length; t += 3) {
+    const [a, b, c] = [index[t], index[t + 1], index[t + 2]];
+    if (area(a, b, c) > PANE) found.add(a).add(b).add(c);
+  }
+  return found;
+}
+
 for (const mesh of root.listMeshes()) {
   for (const prim of mesh.listPrimitives()) {
     const { surface: id, light } = prim.getExtras();
@@ -266,6 +310,8 @@ for (const mesh of root.listMeshes()) {
     if (count !== prim.getAttribute("POSITION").getCount()) throw new Error(`surface ${id} changed`);
     if (light === "vertex") {
       const isLamp = LAMP.test(prim.getMaterial().getName());
+      const flipped = INSIDE_OUT.has(layout.surfaces[id].node);
+      const buried = cornersOfPanes(prim);
       const dayColors = new Uint8Array(count * 4).fill(255);
       const lampColors = new Uint8Array(count * 4).fill(255);
       for (let v = 0; v < count; v++) {
@@ -273,8 +319,14 @@ for (const mesh of root.listMeshes()) {
         const room = insideAt(z);
         const at = (first + v) * 3;
         const d = mixDay(vertexLight, at, room);
-        const l = isLamp ? calm(mixLamps(vertexLight, at)) : mixLamps(vertexLight, at);
+        const l = isLamp ? calm(mixLamps(vertexLight, at, room)) : mixLamps(vertexLight, at, room);
         plugLeak(vertexLight, at, z, d, l);
+        if (flipped || (buried.has(v) && luminanceOf(d) < LOOK.room.least + LIT)) {
+          const facing = [0, 1, 2].map((k) => normalOf.vertex[at + k] * (flipped ? -1 : 1));
+          const around = lightAround.at([0, 1, 2].map((k) => placeOf.vertex[at + k]), facing);
+          const share = flipped ? 1 : SET_BACK;
+          if (around) for (let k = 0; k < 3; k++) [d[k], l[k]] = [around.day[k] * share, around.lamp[k] * share];
+        }
         for (let k = 0; k < 3; k++) {
           dayColors[v * 4 + k] = encode(d[k]);
           lampColors[v * 4 + k] = encode(l[k]);
