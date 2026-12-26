@@ -20,6 +20,8 @@ function neededAttributes(material) {
   const names = ["position", "normal"];
   for (const channel of textureChannels(material)) names.push(channel === 0 ? "uv" : `uv${channel}`);
   if (material.vertexColors) names.push("color");
+  // where the baked light is stored (daylight/bakedLight.js)
+  if (material.userData.attributes) names.push(...material.userData.attributes);
   return names;
 }
 
@@ -42,7 +44,7 @@ function canMerge(mesh, keep) {
 /**
  * Merges the static opaque meshes under `root` per material, in `root`'s space.
  * `keepNames`: nodes (and everything under them) that must stay untouched.
- * Returns how many meshes were merged into how many.
+ * Returns how many meshes were merged, and the merged ones.
  */
 export function mergeStaticMeshes(root, keepNames) {
   root.updateMatrixWorld(true);
@@ -60,7 +62,7 @@ export function mergeStaticMeshes(root, keepNames) {
   });
 
   let before = 0;
-  let after = 0;
+  const merged = [];
   const matrix = new Matrix4();
   for (const [material, meshes] of byMaterial) {
     const attributes = neededAttributes(material);
@@ -79,11 +81,11 @@ export function mergeStaticMeshes(root, keepNames) {
         if (indexed) copy.setIndex(mesh.geometry.index.clone());
         return copy.applyMatrix4(matrix.multiplyMatrices(toRoot, mesh.matrixWorld));
       });
-      const merged = mergeGeometries(copies, false);
+      const geometry = mergeGeometries(copies, false);
       copies.forEach((copy) => copy.dispose());
-      if (!merged) continue; // incompatible attribute types: leave these alone
+      if (!geometry) continue; // incompatible attribute types: leave these alone
 
-      const mesh = new Mesh(merged, material);
+      const mesh = new Mesh(geometry, material);
       mesh.name = `merged:${material.name}`;
       mesh.castShadow = group.some((m) => m.castShadow);
       mesh.receiveShadow = group.some((m) => m.receiveShadow);
@@ -93,8 +95,8 @@ export function mergeStaticMeshes(root, keepNames) {
         original.geometry.dispose();
       }
       before += group.length;
-      after += 1;
+      merged.push(mesh);
     }
   }
-  return { before, after };
+  return { before, merged };
 }

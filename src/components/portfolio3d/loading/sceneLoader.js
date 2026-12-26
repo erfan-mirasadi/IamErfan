@@ -1,10 +1,12 @@
-import { EquirectangularReflectionMapping } from "three";
+import { ImageLoader, LinearFilter, RepeatWrapping, TextureLoader } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
-import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
-import { MODEL_URL, DRACO_DECODER_PATH, ENV_MAP_URL } from "./sceneAssets";
+import { MODEL_URL, DRACO_DECODER_PATH, ENV_MAP_URL, BAKED_LIGHT_URLS } from "./sceneAssets";
 import { mergeStaticMeshes } from "./mergeStaticMeshes";
+import { createDepthFirst } from "./createDepthFirst";
 import { KEEP_SEPARATE } from "../scene/model/houseNodes";
+import { applyBakedLight } from "../daylight/bakedLight";
+import { unpackSky } from "./skyTexture";
 
 // ---------------------------------------------------------------------------
 // Raw loading facts. A plain mutable object on purpose: the Loader reads it once
@@ -50,6 +52,28 @@ let dracoLoader = null;
 let modelPromise = null;
 let envPromise = null;
 
+// lightmaps + room panoramas: raw data (not colors), read without mipmaps so the charts of
+// the lightmap never bleed into each other
+async function loadBakedLight() {
+  const loader = new TextureLoader();
+  const entries = await Promise.all(
+    Object.entries(BAKED_LIGHT_URLS).map(async ([key, url]) => {
+      const texture = await loader.loadAsync(url);
+      if (key === "detailMap") {
+        texture.wrapS = texture.wrapT = RepeatWrapping;
+        texture.anisotropy = 4;
+        return [key, texture];
+      }
+      texture.generateMipmaps = false;
+      texture.minFilter = LinearFilter;
+      // lightmap UVs follow the glTF convention (v = 0 at the top), panoramas three's
+      texture.flipY = key.endsWith("View");
+      return [key, texture];
+    }),
+  );
+  return Object.fromEntries(entries);
+}
+
 // The house GLB (Draco geometry + WebP/JPEG textures), loaded once and cached
 export function loadHouseModel() {
   if (!modelPromise) {
@@ -58,9 +82,15 @@ export function loadHouseModel() {
     dracoLoader.preload();
     const loader = new GLTFLoader().setDRACOLoader(dracoLoader);
     modelPromise = trackPromise(
-      loader.loadAsync(MODEL_URL, trackDownload("model")).then((gltf) => {
+      Promise.all([
+        loader.loadAsync(MODEL_URL, trackDownload("model")),
+        loadBakedLight(),
+      ]).then(([gltf, bakedLight]) => {
+        gltf.bakedLight = bakedLight;
+        applyBakedLight(gltf.scene, bakedLight);
         // ~540 meshes -> one per material (draw calls are the main cost per frame)
-        mergeStaticMeshes(gltf.scene, KEEP_SEPARATE);
+        const { merged } = mergeStaticMeshes(gltf.scene, KEEP_SEPARATE);
+        gltf.scene.add(createDepthFirst(merged.filter((mesh) => mesh.geometry.index)));
         // the parser keeps every original mesh referenced, let those go
         gltf.parser?.cache?.removeAll();
         gltf.parser?.associations?.clear();
@@ -72,14 +102,14 @@ export function loadHouseModel() {
   return modelPromise;
 }
 
-// The sunset HDR used for lighting + background, loaded once and cached.
+// The sunset sky used for lighting + background, loaded once and cached.
 // It never rejects: without it the house still renders with the direct lights.
 export function loadEnvironmentMap() {
   if (!envPromise) {
     envPromise = trackPromise(
-      new HDRLoader().loadAsync(ENV_MAP_URL, trackDownload("env")).then(
-        (texture) => {
-          texture.mapping = EquirectangularReflectionMapping;
+      new ImageLoader().loadAsync(ENV_MAP_URL).then(
+        (image) => {
+          const texture = unpackSky(image);
           markParsed("env");
           return texture;
         },

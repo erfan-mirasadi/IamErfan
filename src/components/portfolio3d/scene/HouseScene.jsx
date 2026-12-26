@@ -1,14 +1,18 @@
 "use client";
 
-import { Suspense, use, useCallback, useEffect, useRef } from "react";
+import { Suspense, use, useCallback, useEffect, useMemo, useRef } from "react";
+import { Object3D } from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Center, PerformanceMonitor } from "@react-three/drei";
 import {
   EffectComposer,
   Bloom,
+  HueSaturation,
   Noise,
+  ToneMapping,
   Vignette,
 } from "@react-three/postprocessing";
+import { ToneMappingMode } from "postprocessing";
 
 import HouseModel from "./model/HouseModel";
 import DoorLockInteractable from "../interactables/DoorLockInteractable";
@@ -20,12 +24,17 @@ import SetarInteractable from "../interactables/SetarInteractable";
 import ProjectInteractable from "../interactables/ProjectInteractable";
 import { loadHouseModel } from "../loading/sceneLoader";
 import { daylight } from "../daylight/daylight";
-import { NIGHT, blendInto, captureDay, mix } from "../daylight/lighting";
+import { ADAPT, NIGHT, SUN, adapted, blendInto, captureDay, mix } from "../daylight/lighting";
+import { createSunBeam } from "../daylight/createSunBeam";
 
 // When a device can't keep up it renders a little fewer pixels instead. Turning lights
 // or post-processing off (as before) changed the look and made every material compile
 // its shaders again right when the device was already struggling (a long freeze).
 const REDUCED_DPR = 0.75;
+
+const BEAM = { color: "#ffc98a", strength: 0.16 };
+const SUN_LENGTH = Math.hypot(...SUN.from);
+const SUN_POSITION = SUN.aim.map((v, i) => v + (SUN.from[i] / SUN_LENGTH) * SUN.distance);
 
 export default function HouseScene({ activeStep = "intro" }) {
   // Wait for the model BEFORE mounting <Center>: it measures its bounds only once,
@@ -45,15 +54,18 @@ export default function HouseScene({ activeStep = "intro" }) {
   // day <-> night for the house lights and post effects: colors and intensities only
   // (uniforms), never adding or hiding a light, so nothing has to recompile
   const sunRef = useRef(null);
-  const sunDiscRef = useRef(null);
-  const shaftRef = useRef(null);
-  const windowRef = useRef(null);
   const fillRef = useRef(null);
-  const lampRef = useRef(null);
+  const sunTarget = useMemo(() => new Object3D(), []);
+  const beam = useMemo(() => {
+    const mesh = createSunBeam();
+    mesh.material.uniforms.color.value.set(BEAM.color);
+    mesh.material.uniforms.opacity.value = BEAM.strength;
+    return mesh;
+  }, []);
   const bloomRef = useRef(null);
   const vignetteRef = useRef(null);
   const dayRef = useRef(null);
-  const appliedRef = useRef(-1);
+  const appliedRef = useRef({ night: -1, adaptation: 1 });
   // callback refs: the effect wrappers JSON.stringify their props (a ref object would
   // end up holding the effect itself, which can't be stringified)
   const setBloom = useCallback((effect) => {
@@ -64,41 +76,32 @@ export default function HouseScene({ activeStep = "intro" }) {
   }, []);
 
   useFrame(() => {
-    const night = daylight.night;
-    if (night === appliedRef.current) return;
+    const { night, houseZ } = daylight;
+    const adaptation = adapted(houseZ, ADAPT.sun);
+    if (night === appliedRef.current.night && adaptation === appliedRef.current.adaptation) return;
     const sun = sunRef.current;
-    const disc = sunDiscRef.current;
-    const shaft = shaftRef.current;
-    const windowLight = windowRef.current;
     const fill = fillRef.current;
-    const lamp = lampRef.current;
     const bloom = bloomRef.current;
     const vignette = vignetteRef.current;
-    if (!sun || !disc || !shaft || !windowLight || !fill || !lamp || !bloom || !vignette) return;
+    if (!sun || !fill || !bloom || !vignette) return;
 
+    const beamLook = beam.material.uniforms;
     // the day look is whatever is declared below, read once before the first change
     if (!dayRef.current) {
       dayRef.current = {
         sun: captureDay(sun.color, sun.intensity),
-        window: captureDay(windowLight.color, windowLight.intensity),
         fill: captureDay(fill.color, fill.intensity),
-        lamp: captureDay(lamp.color, lamp.intensity),
-        shaft: captureDay(shaft.material.color, shaft.material.opacity),
-        sunGlow: disc.material.emissiveIntensity,
+        beam: captureDay(beamLook.color.value, beamLook.opacity.value),
         bloom: bloom.intensity,
         vignette: vignette.darkness,
       };
     }
     const day = dayRef.current;
-    appliedRef.current = night;
+    appliedRef.current = { night, adaptation };
 
-    sun.intensity = blendInto(sun.color, day.sun, NIGHT.sun, night);
-    windowLight.intensity = blendInto(windowLight.color, day.window, NIGHT.window, night);
+    sun.intensity = blendInto(sun.color, day.sun, NIGHT.sun, night) * adaptation;
     fill.intensity = blendInto(fill.color, day.fill, NIGHT.fill, night);
-    lamp.intensity = blendInto(lamp.color, day.lamp, NIGHT.lamp, night);
-    shaft.material.opacity = blendInto(shaft.material.color, day.shaft, NIGHT.shaft, night);
-    disc.material.emissiveIntensity = mix(day.sunGlow, NIGHT.sunGlow, night);
-    disc.visible = night < 0.999;
+    beamLook.opacity.value = blendInto(beamLook.color.value, day.beam, NIGHT.beam, night);
     bloom.intensity = mix(day.bloom, NIGHT.bloom, night);
     vignette.darkness = mix(day.vignette, NIGHT.vignette, night);
   });
@@ -112,59 +115,36 @@ export default function HouseScene({ activeStep = "intro" }) {
         onFallback={() => setDpr(REDUCED_DPR)}
       />
 
-      {/* lighting and static meshes */}
+      {/* The only light computed live: the sun. Everything else (sky, bounces, lamps,
+          screens) is baked, see daylight/bakedLight.js */}
+      <primitive object={sunTarget} position={SUN.aim} />
       <directionalLight
         ref={sunRef}
         castShadow
         color={"#f2c183"}
         intensity={6}
-        position={[-2, 5, 6.5]}
-        shadow-bias={-0.01}
-        shadow-mapSize={[1250, 1250]}
-        shadow-camera-left={-10}
-        shadow-camera-right={10}
-        shadow-camera-top={10}
-        shadow-camera-bottom={-10}
-        shadow-camera-near={0.1}
-        shadow-camera-far={25}
+        position={SUN_POSITION}
+        target={sunTarget}
+        shadow-bias={-0.0006}
+        shadow-normalBias={0.02}
+        shadow-radius={2.5}
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-13}
+        shadow-camera-right={13}
+        shadow-camera-top={12}
+        shadow-camera-bottom={-12}
+        shadow-camera-near={1}
+        shadow-camera-far={50}
       />
-      <mesh ref={sunDiscRef} name="sun" position={[-3.8, 2, 14]}>
+      {/* sunlight in the air, from the round window down to the floor */}
+      <primitive object={beam} />
+      {/* Never drawn. A white ball used to stand here as the sun, and <Center> still needs it:
+          the camera path was made with the ball inside the bounds of the house. */}
+      <mesh visible={false} position={[-3.8, 2, 14]}>
         <sphereGeometry args={[2, 32, 32]} />
-        <meshStandardMaterial
-          color="#fcfaea"
-          emissive="#fcfaea"
-          emissiveIntensity={30}
-          toneMapped={false}
-        />
       </mesh>
-      <mesh ref={shaftRef} position={[-3.9, 1.5, 11.9]}>
-        <coneGeometry args={[3, 4.7, 15, 1, true]} />
-        <meshBasicMaterial
-          transparent
-          opacity={0.09}
-          depthWrite={false}
-          color="#f2c183"
-        />
-      </mesh>
-      <rectAreaLight
-        ref={windowRef}
-        width={5.8}
-        height={5.8}
-        color={"#f2c183"}
-        intensity={6}
-        position={[-3.8, 1.9, 12]}
-        castShadow={false}
-      />
-      <ambientLight ref={fillRef} color={"#e8b880"} intensity={3} />
-      <pointLight
-        ref={lampRef}
-        color={"#f3e914"}
-        intensity={0.25}
-        distance={2.5}
-        decay={10}
-        position={[-0.2, 1.8, -11.5]}
-        castShadow={false}
-      />
+      {/* only for what has no baked light: terrace plants, railing, vines */}
+      <ambientLight ref={fillRef} color={"#e8b880"} intensity={0.8} />
 
       {/* main scene content */}
       <Suspense fallback={null}>
@@ -180,8 +160,12 @@ export default function HouseScene({ activeStep = "intro" }) {
         <ProjectInteractable targetName="Project_3" activeStep={activeStep} />
         <ProjectInteractable targetName="Project_4" activeStep={activeStep} />
 
-        <EffectComposer ref={composerRef} multisampling={0} disableNormalPass>
-          <Bloom ref={setBloom} intensity={0.1} />
+        {/* multisampling: smooth edges, paid for by the lights and the refraction pass that are gone */}
+        <EffectComposer ref={composerRef} multisampling={4} disableNormalPass>
+          <Bloom ref={setBloom} intensity={0.25} />
+          {/* film-like: bright things roll off softly instead of clipping to flat white */}
+          <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+          <HueSaturation saturation={0.14} />
           <Noise opacity={0.04} />
           <Vignette ref={setVignette} eskil={false} offset={0.1} darkness={0.9} />
         </EffectComposer>

@@ -1,0 +1,319 @@
+import * as THREE from "three";
+import data from "./bakedLight.data.json";
+
+// The house light is path traced offline (scripts/lighting) and only looked up here: soft
+// contact shadows, light bouncing off the floor, screens glowing on the desk. It comes in
+// two layers, so day and night are just two mixes of the same files:
+//   day   the sky through the windows + the bounces of the sun
+//   lamp  everything that glows inside: light strips, screens, cables
+// Big surfaces read it from a lightmap, small detailed things from their own vertices.
+// It replaces the ambient, window and plant lights the shaders used to compute per pixel.
+
+const uniforms = {
+  uDayMap: { value: null },
+  uLampMap: { value: null },
+  uDetailMap: { value: null },
+  uDayLight: { value: new THREE.Vector3(1, 1, 1) },
+  uLampLight: { value: new THREE.Vector3() },
+  uHouseOrigin: { value: new THREE.Vector3() }, // <Center> only moves the house
+  uRoomLight: { value: 1 },
+};
+
+// stored as 8 bit logarithms: the same precision in a dark corner and next to a window
+const decode = /* glsl */ `
+  vec3 decodeLight( vec3 stored ) {
+    return exp2( stored * float( ${data.stops} ) + float( ${data.darkest} ) ) - exp2( float( ${data.darkest} ) );
+  }
+`;
+const glslVec3 = (v) => `vec3( ${v.map((n) => n.toFixed(4)).join(", ")} )`;
+
+const vertexHead = /* glsl */ `
+  #ifdef BAKED_MAP
+    attribute vec2 uv1;
+    varying vec2 vBakedUv;
+  #else
+    attribute vec4 _bakedday;
+    attribute vec4 _bakedlamp;
+    varying vec3 vBakedDay;
+    varying vec3 vBakedLamp;
+    ${decode}
+  #endif
+  varying vec3 vHousePlace;
+  uniform vec3 uHouseOrigin;
+`;
+
+const vertexBody = /* glsl */ `
+  #ifdef BAKED_MAP
+    vBakedUv = uv1;
+  #else
+    vBakedDay = decodeLight( _bakedday.rgb );
+    vBakedLamp = decodeLight( _bakedlamp.rgb );
+  #endif
+  vHousePlace = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz - uHouseOrigin;
+`;
+
+const fragmentHead = /* glsl */ `
+  uniform vec3 uDayLight;
+  uniform vec3 uLampLight;
+  #ifdef BAKED_MAP
+    uniform sampler2D uDayMap;
+    uniform sampler2D uLampMap;
+    varying vec2 vBakedUv;
+    ${decode}
+  #else
+    varying vec3 vBakedDay;
+    varying vec3 vBakedLamp;
+  #endif
+  #ifdef BAKED_ROOM
+    uniform float uRoomLight;
+  #endif
+  uniform sampler2D uDetailMap;
+  varying vec3 vHousePlace;
+`;
+
+// The model's textures are 512px and go soft up close. One shared tile of grain and hairline
+// scratches, projected straight onto the surface, brings back what the eye expects there.
+// Mipmaps average it to nothing further away.
+const fragmentDetail = /* glsl */ `
+  #include <normal_fragment_maps>
+  #ifdef USE_NORMALMAP
+  {
+    vec3 facing = abs( inverseTransformDirection( nonPerturbedNormal, viewMatrix ) );
+    bool onX = facing.x > facing.y && facing.x > facing.z;
+    bool onY = ! onX && facing.y > facing.z;
+    vec2 at = onX ? vHousePlace.zy : ( onY ? vHousePlace.xz : vHousePlace.xy );
+    vec3 detail = texture2D( uDetailMap, at * 1.7 ).xyz * 2.0 - 1.0;
+    vec3 slope = onX ? vec3( 0.0, detail.y, detail.x ) : ( onY ? vec3( detail.x, 0.0, detail.y ) : vec3( detail.xy, 0.0 ) );
+    normal = normalize( normal + ( viewMatrix * vec4( slope, 0.0 ) ).xyz * 0.16 );
+    roughnessFactor = clamp( roughnessFactor * ( 1.0 + detail.z * 0.55 ), 0.05, 1.0 );
+    diffuseColor.rgb *= 1.0 + detail.z * 0.22;
+  }
+  #endif
+`;
+
+// The sun is the only live light, and most pixels never see it: they face away from it (there
+// the grain of the normal map must not catch it either, it would sparkle through the wall) or
+// lie too deep in the house. Those skip its shadow and its shading.
+const SUN_REACH = -1; // no sunbeam gets further than this house z
+const swap = (chunk, from, to) => {
+  if (!chunk.includes(from)) console.warn("bakedLight: three.js changed its light loop:", from);
+  return chunk.replace(from, to);
+};
+const fragmentSun = [
+  [
+    "#pragma unroll_loop_start\n\tfor ( int i = 0; i < NUM_DIR_LIGHTS",
+    /* glsl */ `float facesSun = vHousePlace.z > float( ${SUN_REACH} )
+      ? smoothstep( 0.0, 0.12, dot( nonPerturbedNormal, directionalLights[ 0 ].direction ) ) : 0.0;
+    if ( facesSun > 0.0 ) {
+    #pragma unroll_loop_start\n\tfor ( int i = 0; i < NUM_DIR_LIGHTS`,
+  ],
+  ["getDirectionalLightInfo( directionalLight, directLight );", "getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.color *= facesSun;"],
+].reduce((chunk, [from, to]) => swap(chunk, from, to), THREE.ShaderChunk.lights_fragment_begin);
+// close the branch right after the loop over the directional lights
+const loopEnd = "#pragma unroll_loop_end";
+const sunLoopEnd = fragmentSun.indexOf(loopEnd, fragmentSun.indexOf("facesSun")) + loopEnd.length;
+const fragmentLights = `${fragmentSun.slice(0, sunLoopEnd)}\n\t}\n${fragmentSun.slice(sunLoopEnd)}`;
+
+const fragmentLight = /* glsl */ `
+  #ifdef BAKED_MAP
+    vec3 bakedLight = decodeLight( texture2D( uDayMap, vBakedUv ).rgb ) * uDayLight
+      + decodeLight( texture2D( uLampMap, vBakedUv ).rgb ) * uLampLight;
+  #else
+    vec3 bakedLight = vBakedDay * uDayLight + vBakedLamp * uLampLight;
+  #endif
+
+  // the baked light only knows the flat surface: let the normal map catch it from above
+  vec3 lightFrom = normalize( ( viewMatrix * vec4( 0.15, 0.9, 0.4, 0.0 ) ).xyz );
+  float relief = clamp( 1.0 + 0.9 * dot( normal - nonPerturbedNormal, lightFrom ), 0.35, 1.8 );
+  irradiance = bakedLight * relief * PI;
+
+  #ifdef BAKED_ROOM
+    // reflections of the room itself, moved to where this pixel really is
+    vec3 mirror = reflect( - geometryViewDir, geometryNormal );
+    mirror = normalize( mix( mirror, geometryNormal, pow4( material.roughness ) ) );
+    mirror = inverseTransformDirection( mirror, viewMatrix );
+    vec3 place = clamp( vHousePlace, ROOM_MIN + 0.05, ROOM_MAX - 0.05 );
+    vec3 toWalls = ( mix( ROOM_MIN, ROOM_MAX, step( 0.0, mirror ) ) - place )
+      / ( mix( vec3( - 1.0 ), vec3( 1.0 ), step( 0.0, mirror ) ) * max( abs( mirror ), 1e-4 ) );
+    float reach = min( min( toWalls.x, toWalls.y ), toWalls.z );
+    mirror = mix( place + mirror * reach - ROOM_EYE, mirror, 0.25 * material.roughness );
+    radiance += textureCubeUV( envMap, normalize( mirror ), material.roughness ).rgb;
+    // a dark corner has nothing bright to reflect either
+    float seen = clamp( luminance( bakedLight ) / uRoomLight, 0.0, 1.6 );
+    radiance *= mix( 1.0, seen, 0.45 + 0.4 * material.roughness );
+  #elif defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
+    radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );
+  #endif
+`;
+
+// floors and walls seen at a flat angle stay sharp instead of melting into a blur
+const ANISOTROPY = 4;
+
+// Screens came with a glow of 5 and light strips with 50. What they give to the room is baked,
+// so here they only have to look bright: closer to white they lose their color and their
+// edges turn jagged.
+const glowOf = (intensity) => (intensity > 10 ? 3.6 : Math.min(intensity, 1.7));
+
+const variants = new Map(); // source material + where it is used -> its baked version
+const roomMaterials = new Set();
+
+function bakedVariant(source, { light, zone }) {
+  const inMap = light === "map";
+  const inRoom = zone !== "outside";
+  const key = `${source.uuid}|${inMap}|${inRoom}`;
+  if (variants.has(key)) return variants.get(key);
+
+  if (source.map) source.map.anisotropy = ANISOTROPY;
+  const material = source.clone();
+  material.name = source.name;
+  material.emissiveIntensity = glowOf(source.emissiveIntensity);
+  material.userData.plain = source;
+  material.userData.attributes = inMap ? ["uv1"] : ["_bakedday", "_bakedlamp"];
+  material.defines = {
+    ...material.defines,
+    ...(inMap && { BAKED_MAP: "" }),
+    ...(inRoom && {
+      BAKED_ROOM: "",
+      ROOM_MIN: glslVec3(data.room.min),
+      ROOM_MAX: glslVec3(data.room.max),
+      ROOM_EYE: glslVec3(data.room.eye),
+    }),
+  };
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", `#include <common>\n${vertexHead}`)
+      .replace("#include <project_vertex>", `#include <project_vertex>\n${vertexBody}`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <lights_pars_begin>", `#include <lights_pars_begin>\n${fragmentHead}`)
+      .replace("#include <normal_fragment_maps>", fragmentDetail)
+      .replace("#include <lights_fragment_begin>", fragmentLights)
+      .replace("#include <lights_fragment_maps>", fragmentLight);
+  };
+  material.customProgramCacheKey = () => "baked-light";
+  if (inRoom) roomMaterials.add(material);
+  variants.set(key, material);
+  return material;
+}
+
+/** Gives every surface of the house the material version that reads its baked light. */
+export function applyBakedLight(house, { dayMap, lampMap, detailMap }) {
+  uniforms.uDetailMap.value = detailMap;
+  uniforms.uDayMap.value = dayMap;
+  uniforms.uLampMap.value = lampMap;
+  house.traverse((object) => {
+    const info = object.geometry?.userData;
+    if (object.isMesh && info?.light) object.material = bakedVariant(object.material, info);
+  });
+}
+
+// ---------- reflections of the room ----------
+// Two small panoramas (day, lamps) of the living room, prefiltered once. A third one holds
+// the current mix, so the shaders read a single texture and a change costs one draw call.
+const quadVertex = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = vec4( position.xy, 0.0, 1.0 );
+  }
+`;
+
+export function createRoomReflections(gl, { dayView, lampView }) {
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
+  quad.frustumCulled = false;
+  const scene = new THREE.Scene().add(quad);
+  const draw = (material, target) => {
+    const previous = gl.getRenderTarget();
+    const autoClear = gl.autoClear;
+    quad.material = material;
+    gl.autoClear = false;
+    gl.setRenderTarget(target);
+    gl.render(scene, camera);
+    gl.setRenderTarget(previous);
+    gl.autoClear = autoClear;
+  };
+  const pass = (fragmentShader, values) =>
+    new THREE.ShaderMaterial({
+      vertexShader: quadVertex,
+      fragmentShader,
+      uniforms: Object.fromEntries(Object.entries(values).map(([k, value]) => [k, { value }])),
+      blending: THREE.NoBlending,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
+    });
+
+  const pmrem = new THREE.PMREMGenerator(gl);
+  const prefilter = (view) => {
+    const { width, height } = view.image;
+    const panorama = new THREE.WebGLRenderTarget(width, height, {
+      type: THREE.HalfFloatType,
+      depthBuffer: false,
+      generateMipmaps: false,
+    });
+    panorama.texture.mapping = THREE.EquirectangularReflectionMapping;
+    const material = pass(
+      /* glsl */ `
+        uniform sampler2D tView;
+        varying vec2 vUv;
+        ${decode}
+        void main() { gl_FragColor = vec4( decodeLight( texture2D( tView, vUv ).rgb ), 1.0 ); }
+      `,
+      { tView: view },
+    );
+    draw(material, panorama);
+    const result = pmrem.fromEquirectangular(panorama.texture);
+    material.dispose();
+    panorama.dispose();
+    return result;
+  };
+  const day = prefilter(dayView);
+  const lamp = prefilter(lampView);
+  const mixed = day.clone();
+  pmrem.dispose();
+
+  const blend = pass(
+    /* glsl */ `
+      uniform sampler2D tDay;
+      uniform sampler2D tLamp;
+      uniform vec3 uDayLight;
+      uniform vec3 uLampLight;
+      varying vec2 vUv;
+      void main() {
+        gl_FragColor = vec4( texture2D( tDay, vUv ).rgb * uDayLight + texture2D( tLamp, vUv ).rgb * uLampLight, 1.0 );
+      }
+    `,
+    {
+      tDay: day.texture,
+      tLamp: lamp.texture,
+      uDayLight: uniforms.uDayLight.value,
+      uLampLight: uniforms.uLampLight.value,
+    },
+  );
+  for (const material of roomMaterials) material.envMap = mixed.texture;
+
+  return {
+    update: () => draw(blend, mixed),
+    dispose() {
+      for (const target of [day, lamp, mixed]) target.dispose();
+      blend.dispose();
+      quad.geometry.dispose();
+    },
+  };
+}
+
+const luminance = (v) => 0.2126 * v.x + 0.7152 * v.y + 0.0722 * v.z;
+
+/** dayLight / lampLight: linear [r, g, b] strength of each layer. */
+export function setBakedLight(dayLight, lampLight) {
+  uniforms.uDayLight.value.fromArray(dayLight);
+  uniforms.uLampLight.value.fromArray(lampLight);
+  uniforms.uRoomLight.value =
+    data.average.day * luminance(uniforms.uDayLight.value) +
+    data.average.lamp * luminance(uniforms.uLampLight.value);
+}
+
+export function placeBakedLight(house) {
+  return uniforms.uHouseOrigin.value.setFromMatrixPosition(house.matrixWorld);
+}

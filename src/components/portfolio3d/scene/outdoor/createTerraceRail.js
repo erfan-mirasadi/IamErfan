@@ -76,7 +76,10 @@ function postsAlong(a, b) {
 function findMaterial(house, name) {
   let found = null;
   house.traverse((object) => {
-    if (!found && object.isMesh && object.material?.name === name) found = object.material;
+    // the version without baked light: these new meshes have none
+    if (!found && object.isMesh && object.material?.name === name) {
+      found = object.material.userData.plain ?? object.material;
+    }
   });
   return found;
 }

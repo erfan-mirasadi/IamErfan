@@ -7,7 +7,8 @@
 const NIGHT_FROM = 19; // local hour the house switches to night
 const NIGHT_UNTIL = 6; // local hour the morning comes back
 
-export const daylight = { night: 0 };
+// houseZ: how far the camera is into the house (> 12 = still on the terrace)
+export const daylight = { night: 0, houseZ: 20 };
 
 const listeners = new Set();
 let manual = null; // "day" | "night" after the visitor picked one (this visit only)

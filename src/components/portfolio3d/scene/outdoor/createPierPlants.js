@@ -117,8 +117,10 @@ export function createPierPlants(house) {
   group.name = "PierPlants";
 
   // the terrace palms move in the wind (the kitchen one indoors stays still)
-  const wind = windyLeaves(palm.material);
-  const materials = [planter.material, wind.material];
+  // both without the light baked for the kitchen
+  const plain = (mesh) => mesh.material.userData.plain ?? mesh.material;
+  const wind = windyLeaves(plain(palm));
+  const materials = [plain(planter), wind.material];
 
   const meshes = parts.map(({ source }, part) => {
     const mesh = new THREE.InstancedMesh(source.geometry, materials[part], SPOTS.length);

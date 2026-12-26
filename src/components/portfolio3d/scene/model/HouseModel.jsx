@@ -12,7 +12,7 @@ export default function HouseModel({ onLoad, ...props }) {
     if (!scene || loadedRef.current) return;
     loadedRef.current = true;
     scene.traverse((object) => {
-      if (object.isMesh) {
+      if (object.isMesh && object.name !== "depthFirst") {
         object.castShadow = true;
         object.receiveShadow = true;
       }

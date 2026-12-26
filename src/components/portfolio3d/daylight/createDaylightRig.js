@@ -1,19 +1,40 @@
 import { daylight, getMode } from "./daylight";
-import { NIGHT, mix } from "./lighting";
+import { ADAPT, BAKED, NIGHT, adapted, mix, mixAll } from "./lighting";
+import { createRoomReflections, placeBakedLight, setBakedLight } from "./bakedLight";
 import { createNightSky } from "./createNightSky";
 
 const SMOOTHING = 0.35; // seconds: the switch starts at once and settles in about a second
 
 // Drives `daylight.night` toward the current mode and applies the parts of the night
-// look that belong to the whole scene: the sky dome and the light coming from the sky.
+// look that belong to the whole scene: the sky dome, the light coming from the sky and the
+// mix of the baked light in the rooms.
 // (The house lights and post effects are blended in HouseScene, where they live.)
-export function createDaylightRig() {
+export function createDaylightRig(gl, house) {
   const sky = createNightSky();
+  let reflections = createRoomReflections(gl, house.bakedLight);
 
   // open the page straight in the right mode, no fade on load
   daylight.night = getMode() === "night" ? 1 : 0;
   let applied = -1;
-  let expectedBackground = 1;
+  let appliedBackground = 1;
+
+  const applyBaked = (night) => {
+    const { dayLayer, lampLayer } = BAKED;
+    setBakedLight(
+      mixAll(dayLayer.day, dayLayer.night, night),
+      mixAll(lampLayer.day, lampLayer.night, night),
+    );
+    reflections.update();
+  };
+  applyBaked(daylight.night);
+
+  // a lost + restored WebGL context comes back with empty render targets
+  const rebuild = () => {
+    reflections.dispose();
+    reflections = createRoomReflections(gl, house.bakedLight);
+    applied = -1;
+  };
+  gl.domElement.addEventListener("webglcontextrestored", rebuild);
 
   return {
     object: sky.object,
@@ -25,17 +46,24 @@ export function createDaylightRig() {
       daylight.night = night;
 
       sky.update(state.camera, state.gl, state.clock.elapsedTime, night);
+      const origin = placeBakedLight(house.scene);
+      daylight.houseZ = state.camera.position.z - origin.z;
 
       const { scene } = state;
+      const background = mix(adapted(daylight.houseZ, ADAPT.sky), NIGHT.background, night);
       // also re-apply if something else (e.g. <Environment>) reset the scene values
-      if (night === applied && scene.backgroundIntensity === expectedBackground) return;
+      if (scene.backgroundIntensity !== appliedBackground || background !== appliedBackground) {
+        scene.backgroundIntensity = appliedBackground = background;
+        scene.environmentIntensity = mix(1, NIGHT.environment, night);
+      }
+      if (night === applied) return;
+      applyBaked(night);
       applied = night;
-      expectedBackground = mix(1, NIGHT.background, night);
-      scene.backgroundIntensity = expectedBackground;
-      scene.environmentIntensity = mix(1, NIGHT.environment, night);
     },
     dispose() {
+      gl.domElement.removeEventListener("webglcontextrestored", rebuild);
       sky.dispose();
+      reflections.dispose();
     },
   };
 }
