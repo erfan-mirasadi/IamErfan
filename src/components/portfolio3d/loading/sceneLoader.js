@@ -61,7 +61,6 @@ async function loadBakedLight() {
       const texture = await loader.loadAsync(url);
       if (key === "detailMap") {
         texture.wrapS = texture.wrapT = RepeatWrapping;
-        texture.anisotropy = 4;
         return [key, texture];
       }
       texture.generateMipmaps = false;

@@ -147,7 +147,7 @@ const fragmentLight = /* glsl */ `
 `;
 
 // floors and walls seen at a flat angle stay sharp instead of melting into a blur
-const ANISOTROPY = 4;
+const ANISOTROPY = 2;
 
 // Screens came with a glow of 5 and light strips with 50. What they give to the room is baked,
 // so here they only have to look bright: closer to white they lose their color and their
