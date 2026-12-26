@@ -67,37 +67,18 @@
   transition: opacity 0.4s, visibility 0.4s;
 }
 .bp-head[data-away="true"] { opacity: 0; visibility: hidden; }
-.bp-light {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
+.bp-light { position: relative; padding: 0; border: 0; border-radius: 50%; background: none; }
+.bp-light canvas { position: relative; display: block; width: 58px; height: 58px; }
+/* no face and no edge: only a shade that fades out, so the light reads on a bright wall */
+.bp-light::before {
+  content: "";
+  position: absolute;
+  inset: -14px;
+  background: var(--paper);
+  mask: radial-gradient(closest-side, rgb(0 0 0 / 0.92) 30%, rgb(0 0 0 / 0.84) 46%, rgb(0 0 0 / 0.64) 60%, rgb(0 0 0 / 0.36) 74%, rgb(0 0 0 / 0.12) 88%, transparent);
+  transition: background 0.8s;
 }
-.bp-light canvas { display: block; width: 44px; height: 44px; border-radius: 50%; }
-.bp-light-row { display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; line-height: 1; text-shadow: var(--halo); }
-.bp-light svg {
-  display: block;
-  width: 12px;
-  height: 12px;
-  overflow: visible;
-  fill: transparent;
-  stroke: var(--ink);
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  filter: drop-shadow(0 0 1px var(--paper)) drop-shadow(0 0 2px var(--paper));
-  opacity: 0.5;
-  transition: opacity 0.5s, fill 0.5s;
-}
-.bp-light[data-shown="day"] .bp-light-sun, .bp-light[data-shown="night"] .bp-light-moon { opacity: 1; fill: var(--ink); }
-/* one word at a time, they pass each other on the way */
-.bp-light-word { display: grid; width: 29px; justify-items: center; }
-.bp-light-word span { grid-area: 1 / 1; transition: opacity 0.35s, translate 0.6s var(--ease); }
-.bp-light[data-shown="day"] .bp-light-word span:last-child { opacity: 0; translate: 0 7px; }
-.bp-light[data-shown="night"] .bp-light-word span:first-child { opacity: 0; translate: 0 -7px; }
+.bp-light[data-dark="true"]::before { background: #161518; }
 .bp-case { stroke: var(--paper) !important; opacity: 1 !important; }
 
 .bp-scroll {

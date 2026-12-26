@@ -4,6 +4,7 @@ import { createRoomReflections, placeBakedLight, setBakedLight } from "./bakedLi
 import { createNightSky } from "./createNightSky";
 
 const SMOOTHING = 0.35; // seconds: the switch starts at once and settles in about a second
+const PEEK = 0.45; // how far the light leans over while the pointer is on the switch
 
 // Drives `daylight.night` toward the current mode and applies the parts of the night
 // look that belong to the whole scene: the sky dome, the light coming from the sky and the
@@ -39,7 +40,8 @@ export function createDaylightRig(gl, house) {
   return {
     object: sky.object,
     update(state, delta) {
-      const target = getMode() === "night" ? 1 : 0;
+      const mode = getMode() === "night" ? 1 : 0;
+      const target = daylight.peek ? mix(mode, 1 - mode, PEEK) : mode;
       const k = 1 - Math.exp(-Math.min(delta, 0.1) / SMOOTHING);
       let night = daylight.night + (target - daylight.night) * k;
       if (Math.abs(night - target) < 0.002) night = target;

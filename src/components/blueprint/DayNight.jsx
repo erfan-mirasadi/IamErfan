@@ -1,22 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { getMode, getServerMode, subscribe, toggleMode } from "../portfolio3d/daylight/daylight";
+import { daylight, getMode, getServerMode, subscribe, toggleMode } from "../portfolio3d/daylight/daylight";
 import { drawDial } from "./dial";
 
-const SIZE = 44;
-const RAYS = Array.from({ length: 8 }, (_, i) => {
-  const [x, y] = [Math.sin((i * Math.PI) / 4), Math.cos((i * Math.PI) / 4)];
-  return `M${(x * 6).toFixed(2)} ${(y * 6).toFixed(2)}L${(x * 7.6).toFixed(2)} ${(y * 7.6).toFixed(2)}`;
-}).join("");
+const SIZE = 58; // of the canvas, with room for the glow
+const RADIUS = 25;
 const other = (mode) => (mode === "night" ? "day" : "night");
 
 /**
- * Day and night in the house: a small black clock with the time of the visitor. Under the pointer
- * it runs twelve hours ahead and the light goes over from the sun to the moon (or back): that is
- * what a click does to the house.
+ * Day and night in the house: a small clock made of light, with the time of the visitor. Under the
+ * pointer it runs twelve hours ahead, its sun turns into the moon (or back) and the house already
+ * leans to that light: that is what a click does.
  */
-export default function DayNight() {
+export default function DayNight({ outside }) {
   const mode = useSyncExternalStore(subscribe, getMode, getServerMode);
   const [ahead, setAhead] = useState(false); // shows what a click would do
   const shown = ahead ? other(mode) : mode;
@@ -25,7 +22,9 @@ export default function DayNight() {
 
   useEffect(() => {
     goal.current = shown === "night" ? 1 : 0;
-  }, [shown]);
+    daylight.peek = ahead;
+    return () => void (daylight.peek = false);
+  }, [shown, ahead]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -53,7 +52,7 @@ export default function DayNight() {
       const time = new Date(); // the visitor's own time, the house starts with the light of that hour
       const second = time.getSeconds() + (calm.matches ? 0 : time.getMilliseconds() / 1000);
       const minute = time.getMinutes() + second / 60;
-      drawDial(ctx, SIZE, {
+      drawDial(ctx, SIZE, RADIUS, {
         hour: (time.getHours() + minute / 60) / 12 + at,
         minute: minute / 60 + at * 3,
         second: second / 60,
@@ -69,7 +68,7 @@ export default function DayNight() {
       type="button"
       className="bp-light"
       data-ui
-      data-shown={shown}
+      data-dark={mode === "night" && !outside}
       role="switch"
       aria-checked={mode === "night"}
       aria-label="Night in the house"
@@ -81,19 +80,6 @@ export default function DayNight() {
       }}
     >
       <canvas ref={canvasRef} width={SIZE} height={SIZE} aria-hidden="true" />
-      <span className="bp-light-row" aria-hidden="true">
-        <svg className="bp-light-sun" viewBox="-9 -9 18 18">
-          <circle r="3.2" />
-          <path d={RAYS} />
-        </svg>
-        <span className="bp-light-word">
-          <span>Day</span>
-          <span>Night</span>
-        </span>
-        <svg className="bp-light-moon" viewBox="-9 -9 18 18">
-          <path d="M-1.6 -6.4A6.6 6.6 0 1 0 6.4 1.6A5.4 5.4 0 0 1 -1.6 -6.4Z" />
-        </svg>
-      </span>
     </button>
   );
 }

@@ -122,7 +122,7 @@ export default function Interface({ activeStep, ready, failed, sizes }) {
       <div className="bp-cover" aria-hidden="true" />
       {!loading && (
         <div className="bp-head" data-away={Boolean(open || map)}>
-          <DayNight />
+          <DayNight outside={activeStep === "intro"} />
         </div>
       )}
       {(ui.stuck || failed) && (
