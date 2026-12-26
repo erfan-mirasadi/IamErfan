@@ -30,7 +30,8 @@ const fragmentShader = /* glsl */ `
   varying vec3 vView;
   void main() {
     float through = abs( dot( normalize( vNormalView ), normalize( vView ) ) );
-    float fade = smoothstep( 0.0, 0.08, vAlong ) * pow( 1.0 - vAlong, 1.4 );
+    float fade = smoothstep( 0.0, 0.08, vAlong ) * pow( max( 1.0 - vAlong, 0.0 ), 1.4 );
+    // max: an edge pixel can read a little past the end, and pow of a negative is not a number
     float near = smoothstep( 0.5, 4.5, length( vView ) );
     gl_FragColor = vec4( color * opacity * through * through * fade * near, 1.0 );
   }
@@ -69,7 +70,12 @@ export function createSunBeam() {
     vertexShader,
     fragmentShader,
     uniforms: { color: { value: new THREE.Color() }, opacity: { value: 0 } },
-    blending: THREE.AdditiveBlending,
+    // added on top, but the alpha of the picture stays as it is (see keepReal in blueprint/)
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneFactor,
+    blendSrcAlpha: THREE.ZeroFactor,
+    blendDstAlpha: THREE.OneFactor,
     side: THREE.DoubleSide,
     transparent: true,
     depthWrite: false,

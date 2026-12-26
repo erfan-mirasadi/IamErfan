@@ -92,12 +92,12 @@ export const viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
-  themeColor: "#000000",
+  themeColor: "#38373a",
 };
 
 export default function RootLayout({ children }) {
-  // Self-hosted VT323 (latin) is what the loading screen uses, fetch it right away
-  preload("/fonts/vt323-latin.woff2", {
+  // the font of the big titles and the floor plan, fetched right away
+  preload("/fonts/anybody-latin.woff2", {
     as: "font",
     type: "font/woff2",
     crossOrigin: "anonymous",

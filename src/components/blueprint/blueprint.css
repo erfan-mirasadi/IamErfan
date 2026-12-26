@@ -1,0 +1,411 @@
+@font-face {
+  font-family: "Anybody";
+  src: url("/fonts/anybody-latin.woff2") format("woff2");
+  font-weight: 600 900;
+  font-stretch: 70% 150%;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Hanken Grotesk";
+  src: url("/fonts/hanken-latin.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+.bp {
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --edge: clamp(16px, 2.2vw, 32px);
+  --instrument: 104px;
+  --vh: 100vh;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  color: var(--ink);
+  font: 500 17px/1.45 "Hanken Grotesk", "Helvetica Neue", Arial, sans-serif;
+}
+.bp [data-ui] {
+  pointer-events: auto;
+}
+.bp button,
+.bp a {
+  color: inherit;
+  cursor: pointer;
+}
+.bp :focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+@supports (height: 100dvh) {
+  .bp { --vh: 100dvh; } /* phones: without the address bar */
+}
+
+/* solid colour while loading: the drawing of the house has the same colour behind it */
+.bp-cover {
+  position: absolute;
+  inset: 0;
+  background: var(--paper);
+  transition: opacity 0.9s ease;
+}
+.bp:not([data-phase="loading"]) .bp-cover {
+  opacity: 0;
+}
+
+/* text on the picture: no box, a soft matte black edge keeps it readable on every wall */
+.bp { --halo: 0 0 2px var(--paper), 0 0 2px var(--paper), 0 0 3px var(--paper), 0 0 3px var(--paper), 0 0 5px var(--paper), 0 0 8px var(--paper), 0 1px 14px var(--paper); }
+
+/* the visitor's clock, and the switch between day and night: over the floor plan, same axis */
+.bp-head {
+  position: absolute;
+  top: calc(var(--edge) - 6px);
+  right: calc(var(--edge) + 10px);
+  width: var(--instrument);
+  display: flex;
+  justify-content: center;
+  animation: bp-in 0.7s 0.2s var(--ease) both;
+  transition: opacity 0.4s, visibility 0.4s;
+}
+.bp-head[data-away="true"] { opacity: 0; visibility: hidden; }
+.bp-clock {
+  width: 60px;
+  height: 60px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+}
+.bp-clock svg { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--ink); stroke-linecap: round; }
+.bp-clock-ring { stroke-width: 2.2; }
+.bp-clock-ring.bp-case { stroke-width: 5.6; }
+.bp-clock-tick { stroke-width: 1.4; }
+.bp-clock-tick.bp-case { stroke-width: 4; }
+.bp-clock-hand { stroke-width: 2; }
+.bp-clock-hand.bp-case { stroke-width: 4.8; }
+.bp-clock-sun {
+  fill: var(--ink);
+  stroke: var(--paper);
+  stroke-width: 3;
+  paint-order: stroke;
+  transform-origin: 28px 28px;
+  transform: rotate(45deg); /* never in the way of a hand at 12, and no stopwatch */
+  transition: transform 1s var(--ease), fill 0.4s 0.3s, stroke 0.4s 0.3s;
+}
+.bp-clock:hover .bp-clock-sun { transform: rotate(63deg); }
+/* the moon: only its outline */
+.bp-clock[aria-checked="true"] .bp-clock-sun { transform: rotate(225deg); fill: var(--paper); stroke: var(--ink); stroke-width: 2.2; paint-order: normal; }
+.bp-clock[aria-checked="true"]:hover .bp-clock-sun { transform: rotate(243deg); }
+.bp-case { stroke: var(--paper) !important; opacity: 1 !important; }
+
+.bp-scroll {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--edge) + 34px);
+  margin: 0;
+  translate: -50% 0;
+  font-weight: 700;
+  white-space: nowrap;
+  text-shadow: var(--halo);
+  animation: bp-in 0.7s 1.2s var(--ease) both;
+}
+.bp-scroll::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 1px);
+  top: calc(100% + 6px);
+  width: 2px;
+  height: 28px;
+  background: var(--ink);
+  box-shadow: 0 0 0 1.5px var(--paper);
+  transform-origin: top;
+  animation: bp-draw 2.4s 1.8s var(--ease) infinite both;
+}
+@keyframes bp-draw { 0% { scale: 1 0; } 55% { scale: 1 1; opacity: 1; } 100% { scale: 1 1; opacity: 0; } }
+
+/* the name next to a hole in the picture */
+.bp-thing {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+}
+.bp-thing::before {
+  content: "";
+  position: absolute;
+  width: 56px;
+  height: 56px;
+  left: -28px;
+  top: -28px;
+  border-radius: 50%;
+}
+/* a note on a drawing: a line out of the hole, the name on top of it */
+.bp-thing { --lead: 22px; --out: calc((var(--r, 24px) + var(--lead)) * 0.7071); }
+.bp-thing::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: -1px;
+  width: var(--lead);
+  height: 2px;
+  background: var(--ink);
+  box-shadow: 0 0 0 1.5px var(--paper);
+  transform-origin: 0 50%;
+  transform: rotate(-45deg) translateX(var(--r, 24px));
+}
+.bp-thing span {
+  position: absolute;
+  left: var(--out);
+  bottom: calc(var(--out) - 1px);
+  padding: 8px 4px 6px;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+  text-shadow: var(--halo);
+}
+.bp-thing span::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--ink);
+  box-shadow: 0 0 0 1.5px var(--paper);
+}
+.bp-thing[data-side="left"]::after { transform: rotate(-135deg) translateX(var(--r, 24px)); }
+.bp-thing[data-side="left"] span { left: auto; right: var(--out); }
+
+/* a thing, opened */
+.bp-story {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  padding: calc(var(--edge) * 1.6);
+}
+.bp-story > div {
+  width: 44vw;
+  animation: bp-in 0.8s 0.35s var(--ease) both;
+}
+.bp-story h2 {
+  margin: 0 0 0.24em -0.03em;
+  font: 900 min(230px, calc(41vw / (var(--letters) * var(--em)))) / 0.86 "Anybody", "Arial Black", sans-serif;
+  font-stretch: var(--wide);
+  letter-spacing: -0.02em;
+  animation: bp-stretch 1.1s 0.35s var(--ease) both;
+}
+.bp-story p {
+  max-width: 36ch;
+  margin: 0 0 0.7em;
+  font-size: clamp(18px, 1.65vw, 25px);
+  line-height: 1.36;
+  text-wrap: pretty;
+}
+.bp-story-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 26px;
+}
+.bp-solid,
+.bp-line {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 22px;
+  border: 2px solid var(--ink);
+  border-radius: 24px;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.2s, color 0.2s;
+}
+.bp a.bp-solid,
+.bp .bp-line:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+.bp a.bp-solid:hover {
+  background: none;
+  color: var(--ink);
+}
+
+/* contact: three words, each stretches under the pointer */
+.bp-contact {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 0 calc(var(--edge) * 1.6);
+}
+.bp-contact p {
+  margin: 0 0 0.7em;
+  font-size: clamp(20px, 2.2vw, 34px);
+  font-weight: 600;
+  line-height: 1;
+  animation: bp-in 0.9s var(--ease) both;
+}
+.bp-contact a {
+  --wide: 84%;
+  font-family: "Anybody", "Arial Black", sans-serif;
+  font-size: min(13.4vw, 25vh);
+  font-weight: 900;
+  font-stretch: var(--wide);
+  line-height: 0.94;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+  transition: font-stretch 0.55s var(--ease);
+  animation: bp-in 0.9s var(--ease) both;
+}
+.bp-contact a:nth-of-type(2) { animation-delay: 0.08s; }
+.bp-contact a:nth-of-type(3) { animation-delay: 0.16s; }
+.bp-contact a:hover,
+.bp-contact a:focus-visible {
+  --wide: 146%;
+}
+
+/* the plan: loading, small, large */
+.bp-plan {
+  --w: var(--instrument);
+  --h: calc(var(--w) * 300 / 214);
+  position: absolute;
+  width: var(--w);
+  height: var(--h);
+  left: calc(100vw - var(--w) - var(--edge) - 10px);
+  top: calc(var(--vh) - var(--h) - var(--edge) - 44px);
+  transition: left 1s var(--ease), top 1s var(--ease), width 1s var(--ease), height 1s var(--ease), opacity 0.4s;
+}
+.bp-plan[data-view="loading"],
+.bp-plan[data-view="large"] {
+  --w: min(78vw, 52vh);
+  left: calc(50vw - var(--w) / 2);
+  top: calc((var(--vh) - var(--h)) / 2);
+}
+.bp-plan[data-view="away"] {
+  opacity: 0;
+  visibility: hidden;
+  /* fades where it is, then waits in its corner */
+  transition: opacity 0.4s, visibility 0s 0.4s, left 0s 0.4s, top 0s 0.4s, width 0s 0.4s, height 0s 0.4s;
+}
+.bp-plan svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: var(--ink);
+}
+/* widths are in plan units: --thin makes them the same on screen at every size */
+.bp-plan { --thin: 2; }
+.bp-plan[data-view="loading"],
+.bp-plan[data-view="large"] { --thin: 0.62; }
+.bp-plan-pencil { stroke-width: calc(1.2px * var(--thin)); opacity: 0.32; }
+.bp-plan-walls { stroke-width: calc(2.4px * var(--thin)); stroke-linejoin: round; stroke-linecap: round; }
+.bp-plan-walls.bp-case { stroke-width: calc(6.4px * var(--thin)); }
+.bp-plan[data-view="loading"] .bp-plan-walls { stroke-dasharray: 1; stroke-dashoffset: 1; stroke-linecap: butt; }
+.bp-plan-rooms { stroke-width: calc(1.4px * var(--thin)); }
+.bp-plan-rooms.bp-case { stroke-width: calc(4.4px * var(--thin)); }
+.bp-plan-things { stroke-width: calc(1px * var(--thin)); opacity: 0.55; }
+.bp-plan[data-view="small"] :is(.bp-plan-things, .bp-plan-route) { opacity: 0; }
+.bp-plan-route { stroke-width: calc(1px * var(--thin)); opacity: 0.4; }
+.bp-plan-walked { stroke-width: calc(1.6px * var(--thin)); opacity: 0.9; }
+.bp-plan-stop { fill: var(--paper); stroke-width: calc(1.2px * var(--thin)); }
+.bp-plan[data-view="small"] .bp-plan-stop { opacity: 0; }
+.bp-plan-you path { fill: var(--ink); fill-opacity: 0.5; stroke: none; }
+.bp-plan-you circle { fill: var(--ink); stroke: var(--paper); stroke-width: calc(2px * var(--thin)); paint-order: stroke; }
+.bp-plan[data-view="loading"] :is(.bp-plan-rooms, .bp-plan-things, .bp-plan-route, .bp-plan-walked, .bp-plan-stop, .bp-plan-you) { opacity: 0 !important; }
+.bp-plan :is(.bp-plan-rooms, .bp-plan-things, .bp-plan-route, .bp-plan-walked, .bp-plan-stop, .bp-plan-you) { transition: opacity 0.6s; }
+.bp-plan-open {
+  position: absolute;
+  inset: 0 -6px -36px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 900 16px/28px "Anybody", "Arial Black", sans-serif;
+  font-stretch: 100%;
+  text-shadow: var(--halo);
+  transition: font-stretch 0.5s var(--ease);
+}
+.bp-plan-open:hover { font-stretch: 140%; }
+.bp-plan-percent {
+  position: absolute;
+  left: 50%;
+  bottom: -52px;
+  translate: -50% 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  transition: opacity 0.3s;
+}
+.bp-plan:not([data-view="loading"]) .bp-plan-percent { opacity: 0; }
+.bp-plan-room {
+  position: absolute;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  --wide: 100%;
+  font-family: "Anybody", "Arial Black", sans-serif;
+  font-size: clamp(16px, 3.1vh, 34px);
+  font-weight: 900;
+  font-stretch: var(--wide);
+  line-height: 44px;
+  text-shadow: 0 0 6px var(--paper), 0 0 6px var(--paper), 0 0 10px var(--paper);
+  white-space: nowrap;
+  transition: font-stretch 0.4s var(--ease);
+  animation: bp-fade 0.5s 0.5s both;
+}
+.bp-plan-room:hover,
+.bp-plan-room:focus-visible,
+.bp-plan-room[aria-current] { --wide: 150%; }
+.bp-plan-room[data-side="right"] { translate: 0 -50%; }
+.bp-plan-room[data-side="left"] { translate: -100% -50%; }
+.bp-plan-room[data-side="below"] { translate: -50% 2px; }
+.bp-plan-room[data-side="above"] { translate: -50% calc(-100% - 2px); }
+.bp-close {
+  position: absolute;
+  left: 50%;
+  bottom: var(--edge);
+  translate: -50% 0;
+  z-index: 2;
+}
+
+@keyframes bp-in { from { opacity: 0; transform: translateY(28px); } }
+@keyframes bp-fade { from { opacity: 0; } }
+@keyframes bp-stretch { from { font-stretch: 70%; } }
+
+@media (max-aspect-ratio: 1) {
+  .bp-contact a { font-size: 21vw; line-height: 1.06; }
+  .bp-story { padding: var(--edge) var(--edge) calc(var(--edge) * 1.5); }
+  .bp-story > div { width: 100%; }
+  .bp-story h2 { font-size: min(150px, calc(88vw / (var(--letters) * var(--em)))); }
+}
+/* a phone on its side */
+@media (max-height: 500px) and (min-aspect-ratio: 1) {
+  .bp-story { padding: var(--edge); }
+  .bp-story h2 { font-size: min(27vh, calc(41vw / (var(--letters) * var(--em)))); }
+  .bp-story p { margin-bottom: 0.5em; font-size: 15px; }
+}
+@media (max-width: 700px), (max-aspect-ratio: 1), (max-height: 500px) {
+  .bp { --instrument: 78px; }
+  .bp-clock { width: 54px; height: 54px; }
+  .bp-plan-open { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bp *, .bp-plan { animation: none !important; transition-duration: 0.01s !important; }
+}
+@media (hover: none) {
+  .bp-contact a:hover { --wide: 84%; }
+}

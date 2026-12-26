@@ -1,7 +1,6 @@
 "use client";
 
 import { Suspense, use, useCallback, useState, useMemo, useRef } from "react";
-import Image from "next/image";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Environment, ScrollControls, useScroll } from "@react-three/drei";
 import * as THREE from "three";
@@ -9,20 +8,14 @@ import { setConsoleFunction } from "three";
 import HouseScene from "./scene/HouseScene";
 import TerraceLife from "./scene/TerraceLife";
 import DayNightController from "./daylight/DayNightController";
-import DayNightToggle from "./overlays/DayNightToggle";
 import { getProject, val } from "@theatre/core";
 import { SheetProvider, PerspectiveCamera } from "@theatre/r3f";
 import animationState from "../../lib/Portfolio.theatre-project-state.json";
-import RoadmapSidebar from "./overlays/RoadmapSidebar";
-import { steps } from "./overlays/step";
-import Loader from "./Loader";
-import IntroScrollWrapper from "./overlays/IntroScrollWrapper";
-import Hint from "./overlays/Hint";
-import ContactMe from "./overlays/ContactMe";
-import DirtyWindowOverlay from "./overlays/DirtyWindowOverlay";
+import Blueprint, { useBlueprintEffect } from "../blueprint/Blueprint";
+import Interface from "../blueprint/Interface";
+import { PLACES } from "../blueprint/things";
 import SmoothKeyboardNavigation from "./SmoothKeyboardNavigation";
 import CameraDragOrbit from "./CameraDragOrbit";
-import CustomCursor from "./CustomCursor";
 import SceneWarmup from "./loading/SceneWarmup";
 import SceneErrorBoundary from "./loading/SceneErrorBoundary";
 import {
@@ -79,9 +72,9 @@ function AnimatedScene({ onActiveStepUpdate }) {
 
     // Find active step
     let newActiveStep = "intro";
-    for (let i = steps.length - 1; i >= 0; i--) {
-      if (position >= steps[i].time) {
-        newActiveStep = steps[i].id;
+    for (let i = PLACES.length - 1; i >= 0; i--) {
+      if (position >= PLACES[i].time) {
+        newActiveStep = PLACES[i].id;
         break;
       }
     }
@@ -107,6 +100,7 @@ export default function PortfolioViewer({ assetBytes }) {
   const [sceneWarm, setSceneWarm] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
   const [loadError, setLoadError] = useState(null);
+  const blueprint = useBlueprintEffect();
 
   const canvasProps = useMemo(
     () => ({
@@ -126,11 +120,6 @@ export default function PortfolioViewer({ assetBytes }) {
 
   return (
     <>
-      <CustomCursor />
-
-      {/* stays on top until the house is really on screen (no black gaps) */}
-      <Loader ready={sceneReady} error={loadError} assetBytes={assetBytes} />
-
       {/* The Canvas is mounted once and never unmounted while assets load */}
       <div
         style={{
@@ -145,7 +134,6 @@ export default function PortfolioViewer({ assetBytes }) {
             // nothing is drawn while loading, rendering starts after the warm-up
             frameloop={sceneWarm ? "always" : "never"}
           >
-            {/* <ContextLostHandler onContextLost={() => setSceneReady(false)} /> */}
             {/* lower resolution on slow devices: see PerformanceMonitor in HouseScene */}
             <ScrollControls
               pages={val(sheet.sequence.pointer.length) || 0}
@@ -154,13 +142,14 @@ export default function PortfolioViewer({ assetBytes }) {
             >
               <SheetProvider sheet={sheet}>
                 <Suspense fallback={null}>
-                  <HouseScene activeStep={activeStep} />
+                  <HouseScene blueprint={blueprint} />
                   {/* before SceneWarmup, so their shaders are compiled behind the loader */}
                   <DayNightController />
                   <TerraceLife />
                   <AnimatedScene onActiveStepUpdate={setActiveStep} />
                   <SmoothKeyboardNavigation />
                   <CameraDragOrbit />
+                  <Blueprint effect={blueprint} />
                   <SceneWarmup
                     onWarm={handleSceneWarm}
                     onReady={handleSceneReady}
@@ -171,45 +160,7 @@ export default function PortfolioViewer({ assetBytes }) {
           </Canvas>
         </SceneErrorBoundary>
 
-        {/* Dirty Window Overlay */}
-        <Image
-          src="/images/dirty-window-6.jpg"
-          alt="dirty-window-6"
-          fill
-          style={{
-            objectFit: "cover",
-            objectPosition: "center",
-            pointerEvents: "none",
-            mixBlendMode: "multiply",
-            opacity: 0.05,
-            zIndex: 0,
-            transform: "scale(1.1)",
-          }}
-          sizes="100vw"
-        />
-        <Image
-          src="/images/dirty-window-3.jpg"
-          alt="dirty-window-3"
-          fill
-          // opacity in CSS: it fades down at night (globals.css)
-          className="dirty-glass-glow"
-          style={{
-            objectFit: "cover",
-            objectPosition: "center",
-            pointerEvents: "none",
-            mixBlendMode: "screen",
-            zIndex: 0,
-          }}
-          sizes="100vw"
-        />
-
-        {/* UI Overlays */}
-        <DirtyWindowOverlay activeStep={activeStep} />
-        <IntroScrollWrapper activeStep={activeStep} />
-        <RoadmapSidebar activeStep={activeStep} />
-        <Hint activeStep={activeStep} />
-        <ContactMe activeStep={activeStep} />
-        <DayNightToggle />
+        <Interface activeStep={activeStep} ready={sceneReady} failed={Boolean(loadError)} sizes={assetBytes} />
       </div>
     </>
   );

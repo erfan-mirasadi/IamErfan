@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useScroll } from "@react-three/drei";
+import { getUi } from "../blueprint/state";
 
 // Arrow keys walk through the tour (ArrowUp = forward, as the intro hint shows).
 // Speeds are in screen heights per second, so it feels the same at 60Hz or 144Hz.
@@ -89,8 +90,8 @@ export default function SmoothKeyboardNavigation() {
         event.stopPropagation();
         event.stopImmediatePropagation();
 
-        // keep the scene still while a terminal modal is open
-        if (document.body.classList.contains("modal-open")) return;
+        // keep the scene still while a story or the floor plan is open
+        if (getUi().open || getUi().map) return;
 
         // Prevent key repeat issues - only handle if key wasn't already pressed
         const press = pressed.get(event.key);

@@ -15,13 +15,6 @@ import {
 import { ToneMappingMode } from "postprocessing";
 
 import HouseModel from "./model/HouseModel";
-import DoorLockInteractable from "../interactables/DoorLockInteractable";
-import PlanetsInteractable from "../interactables/PlanetsInteractable";
-import BookInteractable from "../interactables/BookInteractable";
-import BodyBuldingInteractable from "../interactables/BodyBuldingInteractable";
-import BikeInteractable from "../interactables/BikeInteractable";
-import SetarInteractable from "../interactables/SetarInteractable";
-import ProjectInteractable from "../interactables/ProjectInteractable";
 import { loadHouseModel } from "../loading/sceneLoader";
 import { daylight } from "../daylight/daylight";
 import { ADAPT, NIGHT, SUN, adapted, blendInto, captureDay, mix } from "../daylight/lighting";
@@ -36,7 +29,19 @@ const BEAM = { color: "#ffc98a", strength: 0.16 };
 const SUN_LENGTH = Math.hypot(...SUN.from);
 const SUN_POSITION = SUN.aim.map((v, i) => v + (SUN.from[i] / SUN_LENGTH) * SUN.distance);
 
-export default function HouseScene({ activeStep = "intro" }) {
+// One broken pixel (infinite: the sun exactly on polished metal, or not a number) is spread
+// over the whole screen by the bloom blur and turns everything black. It stops here.
+function keepBloomSane(material) {
+  const read = "vec4 texel=texture2D(inputBuffer,vUv);";
+  if (!material.fragmentShader.includes(read)) return;
+  material.fragmentShader = material.fragmentShader.replace(
+    read,
+    `${read}texel.rgb=mix(vec3(0.0),min(texel.rgb,vec3(1000.0)),greaterThanEqual(texel.rgb,vec3(0.0)));`,
+  );
+  material.needsUpdate = true;
+}
+
+export default function HouseScene({ blueprint }) {
   // Wait for the model BEFORE mounting <Center>: it measures its bounds only once,
   // and the Theatre camera keyframes were made with the house inside those bounds.
   use(loadHouseModel());
@@ -70,10 +75,30 @@ export default function HouseScene({ activeStep = "intro" }) {
   // end up holding the effect itself, which can't be stringified)
   const setBloom = useCallback((effect) => {
     bloomRef.current = effect;
+    if (effect) keepBloomSane(effect.luminancePass.fullscreenMaterial);
   }, []);
   const setVignette = useCallback((effect) => {
     vignetteRef.current = effect;
   }, []);
+
+  // One and the same element forever: a new one makes the composer build and compile all its
+  // passes again. That was a hitch at every resolution change, and a crash (black for good)
+  // when it happened while the browser had taken the graphics card away for a moment.
+  const effects = useMemo(
+    () => (
+      <EffectComposer ref={composerRef} multisampling={4} disableNormalPass>
+        <Bloom ref={setBloom} intensity={0.25} />
+        {/* film-like: bright things roll off softly instead of clipping to flat white */}
+        <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+        <HueSaturation saturation={0.14} />
+        <Noise opacity={0.04} />
+        <Vignette ref={setVignette} eskil={false} offset={0.1} darkness={0.9} />
+        {/* last, so the drawing keeps its exact colour */}
+        <primitive object={blueprint} />
+      </EffectComposer>
+    ),
+    [blueprint, setBloom, setVignette],
+  );
 
   useFrame(() => {
     const { night, houseZ } = daylight;
@@ -149,26 +174,9 @@ export default function HouseScene({ activeStep = "intro" }) {
       {/* main scene content */}
       <Suspense fallback={null}>
         <HouseModel />
-        <DoorLockInteractable activeStep={activeStep} />
-        <PlanetsInteractable activeStep={activeStep} />
-        <BookInteractable activeStep={activeStep} />
-        <BodyBuldingInteractable activeStep={activeStep} />
-        <BikeInteractable activeStep={activeStep} />
-        <SetarInteractable activeStep={activeStep} />
-        <ProjectInteractable targetName="Project_1" activeStep={activeStep} />
-        <ProjectInteractable targetName="Project_2" activeStep={activeStep} />
-        <ProjectInteractable targetName="Project_3" activeStep={activeStep} />
-        <ProjectInteractable targetName="Project_4" activeStep={activeStep} />
 
         {/* multisampling: smooth edges, paid for by the lights and the refraction pass that are gone */}
-        <EffectComposer ref={composerRef} multisampling={4} disableNormalPass>
-          <Bloom ref={setBloom} intensity={0.25} />
-          {/* film-like: bright things roll off softly instead of clipping to flat white */}
-          <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-          <HueSaturation saturation={0.14} />
-          <Noise opacity={0.04} />
-          <Vignette ref={setVignette} eskil={false} offset={0.1} darkness={0.9} />
-        </EffectComposer>
+        {effects}
       </Suspense>
     </Center>
   );

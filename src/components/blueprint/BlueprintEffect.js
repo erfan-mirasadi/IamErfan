@@ -1,0 +1,186 @@
+import { BlendFunction, Effect, EffectAttribute } from "postprocessing";
+import { Color, Matrix4, Uniform, Vector2, Vector3, Vector4 } from "three";
+import { MAX_LENSES } from "./state";
+import { CREST, LINE, PAPER, SHADE } from "./colors";
+
+// Draws the house as its own blueprint, from nothing but the depth of the finished picture:
+// no second render of the scene, no extra draw call. It shows through round lenses, or
+// spreads through the rooms as a wave in real 3D space.
+const REACH = "46.0"; // meters: lines fade out before it
+const fragmentShader = /* glsl */ `
+  uniform mat4 uUnproject;
+  uniform mat4 uCameraWorld;
+  uniform vec2 uSize;
+  uniform vec2 uPixel;
+  uniform float uPixelTan;
+  uniform float uLinear;
+  uniform float uTime;
+  uniform vec3 uLens[ ${MAX_LENSES} ];
+  uniform vec3 uWaveFrom;
+  uniform float uWave;
+  uniform float uCalm;
+  uniform float uTall;
+  uniform float uQuiet;
+  uniform float uHush; // fainter lines, for the opening
+  uniform float uKeep;
+  uniform vec3 uPaper;
+  uniform vec3 uShade;
+  uniform vec3 uInk;
+  uniform vec3 uCrest;
+  uniform vec4 uPort; // the round window: center, radius. Only what is behind it is real
+
+  vec3 viewAt( const in vec2 uv, const in float depth ) {
+    vec4 p = uUnproject * vec4( vec3( uv, depth ) * 2.0 - 1.0, 1.0 );
+    return p.xyz / p.w;
+  }
+  float brightness( const in vec2 uv ) {
+    return log2( 0.03 + min( dot( texture2D( inputBuffer, uv ).rgb, vec3( 0.2126, 0.7152, 0.0722 ) ), 40.0 ) );
+  }
+  // a line that is always about one pixel wide, every \`every\` meters
+  float ruler( const in float at, const in float every, const in float pixel ) {
+    float off = abs( fract( at / every - 0.5 ) - 0.5 ) * every;
+    return ( 1.0 - smoothstep( 0.4 * pixel, 1.6 * pixel, off ) ) * ( 1.0 - smoothstep( 0.05, 0.3, pixel / every ) );
+  }
+
+  void mainImage( const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor ) {
+    // 1. the lenses: circles that melt into each other when they come close
+    vec2 at = uv * uSize;
+    float field = 0.0;
+    float nearest = 1e4;
+    for ( int i = 0; i < ${MAX_LENSES}; i ++ ) {
+      vec3 lens = uLens[ i ];
+      if ( lens.z < 0.5 ) continue;
+      vec2 off = at - lens.xy;
+      float turn = atan( off.y, off.x );
+      float r = lens.z * ( 1.0 + 0.022 * sin( turn * 3.0 + uTime * 1.7 + float( i ) ) + 0.02 * sin( turn * 5.0 - uTime * 2.3 ) );
+      float d = length( off ) - r;
+      field += exp( - d / 16.0 );
+    }
+    float edge = field > 0.0 ? - 16.0 * log( field ) : 1e4;
+    float lensMask = 1.0 - smoothstep( - 0.6, 0.6, edge );
+    float rim = 1.0 - smoothstep( 0.7, 1.9, abs( edge + 1.2 ) );
+
+    // 2. the wave: everything closer to its start than uWave
+    vec3 view = viewAt( uv, depth );
+    float far = - view.z;
+    if ( far > ${ REACH } + 2.0 ) view *= ( ${ REACH } + 2.0 ) / far;
+    vec3 place = ( uCameraWorld * vec4( view, 1.0 ) ).xyz;
+    float fromStart = distance( place, uWaveFrom );
+    fromStart += 0.05 * min( fromStart, 3.0 ) * ( sin( place.x * 2.1 + uTime ) + sin( place.y * 2.7 - uTime ) + sin( place.z * 1.9 ) );
+    float front = uWave - fromStart;
+    float waveMask = smoothstep( 0.0, max( 0.02, 0.012 * uWave ), front );
+
+    // the opening: a black house with one real window
+    float glow = 0.0;
+    float opening = 0.0;
+    vec3 eye = uCameraWorld[ 3 ].xyz;
+    bool outside = uPort.w > 0.0 && eye.z > uPort.z; // inside everything is real
+    if ( outside ) {
+      vec3 ray = place - eye;
+      float k = ( uPort.z - eye.z ) / ray.z;
+      float off = k > 0.0 ? length( eye.xy + ray.xy * k - uPort.xy ) - uPort.w : 1e3;
+      opening = smoothstep( - 0.004, 0.004, off );
+      glow = exp( - max( off, 0.0 ) * 2.4 ) * opening;
+    }
+    waveMask = max( waveMask, opening );
+    float crest = uWave > 0.001 && uWave < 60.0 ? exp( - abs( front ) / ( 0.03 + 0.02 * uWave ) ) : 0.0;
+
+    // 3. the one thing that stays real wrote its place into the alpha of the picture (keepReal)
+    float kept = far > ${ REACH } ? 0.0 : uKeep * ( 1.0 - clamp( texture2D( inputBuffer, uv ).a, 0.0, 1.0 ) );
+
+    vec3 color = inputColor.rgb;
+    if ( max( lensMask, waveMask ) > 0.001 ) {
+      // 1 / distance is linear across a flat surface, so whatever is left after taking the
+      // neighbours away is a fold or an outline. The depth buffer already stores 1 / distance.
+      vec2 px = vec2( uPixel.x, 0.0 );
+      vec2 py = vec2( 0.0, uPixel.y );
+      float l = readDepth( uv - px ), r = readDepth( uv + px ), b = readDepth( uv - py ), t = readDepth( uv + py );
+      float scale = uLinear * min( far, ${ REACH } + 2.0 ) / uPixelTan;
+      float fold = max( abs( l + r - 2.0 * depth ), abs( b + t - 2.0 * depth ) ) * scale;
+      float fade = 1.0 - smoothstep( ${ REACH } - 20.0, ${ REACH }, far );
+      float ink = smoothstep( 0.35, 1.1, fold ) * fade;
+
+      // which way the surface looks, from the calmer neighbour on each side
+      vec3 dx = abs( l - depth ) < abs( r - depth ) ? view - viewAt( uv - px, l ) : viewAt( uv + px, r ) - view;
+      vec3 dy = abs( b - depth ) < abs( t - depth ) ? view - viewAt( uv - py, b ) : viewAt( uv + py, t ) - view;
+      vec3 across = cross( dx, dy );
+      vec3 normal = far > ${ REACH } ? vec3( 0.0, 1.0, 0.0 ) : mat3( uCameraWorld ) * across / max( length( across ), 1e-9 );
+      float mask = waveMask * ( 1.0 - kept );
+      // the lens shows the other one: the drawing under the house, or the house under the drawing
+      mask = mix( mask, outside ? 1.0 - mask : 1.0, lensMask );
+
+      // what is only painted on (screens, posters, pages): drawn thinner
+      float paint = abs( brightness( uv - px ) - brightness( uv + px ) ) + abs( brightness( uv - py ) - brightness( uv + py ) );
+      ink = max( ink, 0.42 * smoothstep( 0.9, 2.2, paint ) * fade );
+
+      // measuring lines on the surfaces
+      float pixel = far * uPixelTan;
+      vec3 away = abs( normal );
+      float grid = away.y > 0.8
+        ? max( ruler( place.x, 0.5, pixel ), ruler( place.z, 0.5, pixel ) )
+        : ruler( place.y, 0.25, pixel );
+      ink = max( ink, 0.2 * grid * fade );
+
+      float shade = far > ${ REACH } ? 0.0 : 0.5 - 0.5 * dot( normal, normalize( vec3( 0.35, 0.8, 0.5 ) ) );
+      vec3 paper = mix( uPaper, uShade, shade * 0.75 );
+      // faint lines behind the text: left on a wide screen, below on a tall one
+      float beside = uTall > 0.5 ? smoothstep( 0.42, 0.56, uv.y ) : smoothstep( 0.4, 0.6, uv.x );
+      float strength = mix( 1.0, mix( 0.1, 0.5, beside * ( 1.0 - uQuiet ) ), uCalm * ( 1.0 - lensMask ) );
+      vec3 drawing = mix( paper, uInk, ink * strength * ( 1.0 - uHush * ( 1.0 - glow ) ) );
+      drawing += vec3( 1.0, 0.66, 0.36 ) * glow * 0.34; // the lit room warms the wall around the window
+      color = mix( color, drawing, mask );
+    }
+    color = mix( color, uInk, rim * step( 1e-3, field ) );
+    color = mix( color, uCrest, crest * 0.9 );
+    outputColor = vec4( color, 1.0 );
+  }
+`;
+
+export class BlueprintEffect extends Effect {
+  constructor() {
+    super("BlueprintEffect", fragmentShader, {
+      blendFunction: BlendFunction.SRC,
+      uniforms: new Map(
+        Object.entries({
+          uUnproject: new Matrix4(),
+          uCameraWorld: new Matrix4(),
+          uSize: new Vector2(1, 1),
+          uPixel: new Vector2(1, 1),
+          uPixelTan: 0.002,
+          uLinear: 1,
+          uTime: 0,
+          uLens: Array.from({ length: MAX_LENSES }, () => new Vector3()),
+          uWaveFrom: new Vector3(),
+          uWave: 100,
+          uCalm: 0,
+          uTall: 0,
+          uQuiet: 0,
+          uHush: 0,
+          uPort: new Vector4(),
+          uKeep: 0,
+          uPaper: new Color(PAPER),
+          uShade: new Color(SHADE),
+          uInk: new Color(LINE),
+          uCrest: new Color(CREST),
+        }).map(([name, value]) => [name, new Uniform(value)]),
+      ),
+    });
+  }
+
+  update(renderer, inputBuffer) {
+    const u = (name) => this.uniforms.get(name);
+    const { camera } = this;
+    if (!camera) return;
+    u("uUnproject").value.copy(camera.projectionMatrixInverse);
+    u("uCameraWorld").value.copy(camera.matrixWorld);
+    u("uLinear").value = (camera.far - camera.near) / (camera.far * camera.near);
+    u("uPixel").value.set(1 / inputBuffer.width, 1 / inputBuffer.height);
+    u("uPixelTan").value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / inputBuffer.height;
+  }
+
+  // Asked for here and not in the options: effects that announce DEPTH are moved to the front
+  // of the pass, and this one has to come last so tone mapping leaves its colour alone.
+  getAttributes() {
+    return EffectAttribute.DEPTH;
+  }
+}

@@ -75,7 +75,7 @@ const domeFragment = /* glsl */ `
     vec3 n = normalize(vec3(w * (0.035 + 0.045 * fade), 1.0).xzy);
     vec3 r = reflect(d, n);
     r.y = abs(r.y);
-    float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(n, -d), 0.0), 5.0);
+    float fresnel = 0.02 + 0.98 * pow(1.0 - clamp(dot(n, -d), 0.0, 1.0), 5.0);
     return mix(vec3(0.0015, 0.003, 0.009), skyColor(r), fresnel);
   }
 

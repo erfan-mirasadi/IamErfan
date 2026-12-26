@@ -4,6 +4,10 @@ import { useRef, useEffect } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { isTouchDevice, startGyroLook } from "./gyroLook";
+import { focusCamera } from "../blueprint/Blueprint";
+import { look as blueprint } from "../blueprint/state";
+
+const _focusQuat = new THREE.Quaternion();
 
 const _offsetQuat = new THREE.Quaternion();
 const _pitchQuat = new THREE.Quaternion();
@@ -66,8 +70,8 @@ export default function CameraDragOrbit() {
     const onPointerMove = (e) => {
       // touch screens scroll with the finger, there is no hover to follow
       if (e.pointerType === "touch") return;
-      // keep the view still while a terminal modal is being read
-      if (document.body.classList.contains("modal-open")) return;
+      // keep the view still while a story is being read
+      if (blueprint.focus.aim) return;
 
       const rect = gl.domElement.getBoundingClientRect();
       const dx = e.clientX - (rect.left + rect.width / 2);
@@ -166,11 +170,16 @@ export default function CameraDragOrbit() {
     _rollQuat.setFromAxisAngle(_zAxis, motion.current.bank);
     _offsetQuat.copy(_yawQuat).multiply(_pitchQuat).multiply(_rollQuat);
     camera.quaternion.copy(baseQuat.current).multiply(_offsetQuat);
+    let fov = baseFov.current + motion.current.fovKick;
+    if (blueprint.focus.t) {
+      camera.fov = fov;
+      fov = focusCamera(camera, _focusQuat, state.size.width, state.size.height);
+      camera.quaternion.slerp(_focusQuat, blueprint.focus.t);
+    }
     // Remember for next frame's comparison
     lastAppliedQuat.current.copy(camera.quaternion);
 
-    const fov = baseFov.current + motion.current.fovKick;
-    if (camera.fov !== fov) {
+    if (camera.fov !== fov || blueprint.focus.t) {
       camera.fov = fov;
       camera.updateProjectionMatrix();
     }

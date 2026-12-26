@@ -5,6 +5,7 @@ import { MODEL_URL, DRACO_DECODER_PATH, ENV_MAP_URL, BAKED_LIGHT_URLS } from "./
 import { mergeStaticMeshes } from "./mergeStaticMeshes";
 import { createDepthFirst } from "./createDepthFirst";
 import { KEEP_SEPARATE } from "../scene/model/houseNodes";
+import { printBook } from "../scene/model/bookPages";
 import { applyBakedLight } from "../daylight/bakedLight";
 import { unpackSky } from "./skyTexture";
 
@@ -86,6 +87,7 @@ export function loadHouseModel() {
         loadBakedLight(),
       ]).then(([gltf, bakedLight]) => {
         gltf.bakedLight = bakedLight;
+        printBook(gltf.scene);
         applyBakedLight(gltf.scene, bakedLight);
         // ~540 meshes -> one per material (draw calls are the main cost per frame)
         const { merged } = mergeStaticMeshes(gltf.scene, KEEP_SEPARATE);

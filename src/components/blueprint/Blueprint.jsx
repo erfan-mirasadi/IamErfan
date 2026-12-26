@@ -1,0 +1,384 @@
+"use client";
+
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import { useScroll } from "@react-three/drei";
+import {
+  Box3,
+  CustomBlending,
+  MathUtils,
+  Matrix4,
+  NormalBlending,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
+  Quaternion,
+  Raycaster,
+  SrcAlphaFactor,
+  Vector2,
+  Vector3,
+  ZeroFactor,
+} from "three";
+import { BlueprintEffect } from "./BlueprintEffect";
+import { THINGS } from "./things";
+import { getUi, look, setUi, subscribeUi } from "./state";
+
+const WAVE_REACH = 58; // meters: further than anything in the house
+// the round window by the gate, in world meters
+const WINDOW = { x: -2.59, y: -0.13, z: 12.3, radius: 1.3 };
+const IDLE = 2600; // ms without moving, then the lens closes and leaves the picture alone
+const damp = (from, to, smoothing, dt) => from + (to - from) * (1 - Math.exp(-dt / smoothing));
+
+const _box = new Box3();
+const _toNode = new Matrix4();
+const _point = new Vector3();
+const _mouse = new Vector2();
+const _raycaster = new Raycaster();
+
+/** The bounds of a node in its own space, so a tilted screen gets a tight box. */
+function boundsOf(node) {
+  if (node.userData.bounds) return node.userData.bounds;
+  node.updateWorldMatrix(true, true);
+  const inverse = node.matrixWorld.clone().invert();
+  const bounds = new Box3();
+  node.traverse((object) => {
+    if (!object.isMesh) return;
+    object.geometry.computeBoundingBox();
+    _toNode.multiplyMatrices(inverse, object.matrixWorld);
+    bounds.union(_box.copy(object.geometry.boundingBox).applyMatrix4(_toNode));
+  });
+  const center = bounds.getCenter(new Vector3()).applyMatrix4(node.matrixWorld);
+  const corner = bounds.max.clone().applyMatrix4(node.matrixWorld);
+  return (node.userData.bounds = { center, radius: center.distanceTo(corner) });
+}
+
+/**
+ * Lets a node mark its own pixels: while `uAlpha` is 0 they carry alpha 0 through the picture,
+ * and the effect leaves them real. Same shaders otherwise, and nothing extra is drawn.
+ */
+function keepReal(node) {
+  const alpha = { value: 1 };
+  const seeThrough = [];
+  const mark = (source) => {
+    const material = source.clone();
+    if (source.transparent) {
+      // leaves and strings keep their own alpha, only the way it is stored changes
+      material.onBeforeCompile = source.onBeforeCompile;
+      material.customProgramCacheKey = source.customProgramCacheKey;
+      if (source.blending !== NormalBlending || source.premultipliedAlpha) return source;
+      material.blending = CustomBlending;
+      material.blendSrc = SrcAlphaFactor;
+      material.blendDst = OneMinusSrcAlphaFactor;
+      material.blendSrcAlpha = OneFactor;
+      material.blendDstAlpha = OneMinusSrcAlphaFactor;
+      seeThrough.push(material);
+      return material;
+    }
+    material.defines = { ...source.defines };
+    material.onBeforeCompile = (shader, gl) => {
+      source.onBeforeCompile(shader, gl);
+      shader.uniforms.uAlpha = alpha;
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nuniform float uAlpha;")
+        .replace("#include <dithering_fragment>", "#include <dithering_fragment>\ngl_FragColor.a = uAlpha;");
+    };
+    material.customProgramCacheKey = () => `${source.customProgramCacheKey()}|keep`;
+    return material;
+  };
+  node.traverse((object) => {
+    if (!object.isMesh) return;
+    object.material = Array.isArray(object.material) ? object.material.map(mark) : mark(object.material);
+  });
+  return (real) => {
+    alpha.value = real ? 0 : 1;
+    for (const material of seeThrough) material.blendSrcAlpha = real ? ZeroFactor : OneFactor;
+  };
+}
+
+/** Sends the blueprint out of a point (aim 1) or lets it run back into it (aim 0). */
+export function sendWave(from, aim, seconds = 1.3) {
+  const { wave } = look;
+  if (from) wave.from.copy(from);
+  wave.aim = aim;
+  wave.seconds = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0.15 : seconds;
+}
+
+export function useBlueprintEffect() {
+  return useMemo(() => new BlueprintEffect(), []);
+}
+
+/** Moves the lenses, the wave and the camera focus. Lives in the canvas, draws nothing itself. */
+export default function Blueprint({ effect }) {
+  const { scene, camera, gl, size } = useThree();
+  const scroll = useScroll();
+  const nodes = useRef(new Map());
+  const hovered = useRef(-1);
+
+  const find = (name) => {
+    if (!nodes.current.has(name)) nodes.current.set(name, scene.getObjectByName(name));
+    return nodes.current.get(name);
+  };
+
+  useEffect(() => {
+    look.scroll.el = scroll.el;
+  }, [scroll]);
+
+  // before SceneWarmup compiles the scene
+  const alphas = useRef(new Map());
+  useLayoutEffect(() => {
+    for (const { node: name } of Object.values(THINGS).flat()) {
+      const node = find(name);
+      if (node && !alphas.current.has(name)) alphas.current.set(name, keepReal(node));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scene]);
+
+  // opening and closing things, the map and the contact page all come down to one wave
+  useEffect(() => {
+    let last = getUi();
+    const ahead = (meters) => camera.getWorldDirection(new Vector3()).multiplyScalar(meters).add(camera.position);
+    return subscribeUi(() => {
+      const ui = getUi();
+      const before = last;
+      last = ui;
+      if (ui.open !== before.open) {
+        const node = find((ui.open ?? before.open).node);
+        const { center } = boundsOf(node);
+        if (ui.open) {
+          look.keep.node = node;
+          look.keep.t = 1;
+          look.focus.node = node;
+        }
+        look.focus.aim = ui.open ? 1 : 0;
+        sendWave(center, ui.open ? 1 : 0);
+      } else if (ui.map !== before.map) {
+        look.keep.t = 0;
+        if (ui.map) sendWave(ahead(1.5), 1, 1);
+        else if (!look.scroll.goal && ui.step !== "contact") sendWave(ahead(4), 0, 1.1);
+      } else if (ui.step !== before.step && !ui.map && look.scroll.goal === null) {
+        const arrives = ui.step === "contact";
+        if (arrives || before.step === "contact") {
+          look.keep.t = 0;
+          sendWave(ahead(2.5), arrives ? 1 : 0, 1.4);
+        }
+      } else if (ui.phase === "real" && before.phase !== "real") {
+        sendWave(ahead(1.6), 0, 2.2); // the drawing pours back into the window: the house is real
+      }
+      look.calm.aim = ui.open || ui.map || (ui.step === "contact" && look.scroll.goal === null) ? 1 : 0;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scene, camera]);
+
+  // The graphics card can drop a page (sleep, too many tabs). That is a black hole in the page:
+  // show the plan again until the picture is back, and offer a reload if it does not come back.
+  useEffect(() => {
+    const canvas = gl.domElement;
+    let timer;
+    let was;
+    const lost = () => {
+      was = getUi().phase;
+      setUi({ phase: "loading", open: null, map: false });
+      timer = setTimeout(() => setUi({ stuck: true }), 5000);
+    };
+    const back = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => setUi({ phase: was === "loading" ? was : "real", stuck: false }), 900);
+    };
+    canvas.addEventListener("webglcontextlost", lost);
+    canvas.addEventListener("webglcontextrestored", back);
+    return () => {
+      clearTimeout(timer);
+      canvas.removeEventListener("webglcontextlost", lost);
+      canvas.removeEventListener("webglcontextrestored", back);
+    };
+  }, [gl]);
+
+  // the pointer
+  useEffect(() => {
+    const { pointer } = look;
+    const move = (e) => {
+      const canvas = gl.domElement.getBoundingClientRect();
+      pointer.x = e.clientX - canvas.left;
+      pointer.y = e.clientY - canvas.top;
+      pointer.movedAt = performance.now();
+      pointer.inside = !(e.target instanceof Element && e.target.closest("[data-ui]"));
+      pointer.touch = e.pointerType === "touch";
+    };
+    const leave = (e) => {
+      if (!e.relatedTarget) pointer.inside = false;
+    };
+    // a click on the thing itself opens it, not only its label
+    let down = null;
+    const press = (e) => {
+      down = { x: e.clientX, y: e.clientY };
+      move(e);
+    };
+    const release = (e) => {
+      const ui = getUi();
+      const tapped = down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 8;
+      down = null;
+      if (!tapped || ui.open || ui.map || ui.phase !== "real") return;
+      if (e.target instanceof Element && e.target.closest("[data-ui]")) return;
+      const things = THINGS[ui.step] ?? [];
+      const index = pick(things);
+      if (index >= 0) setUi({ open: things[index] });
+    };
+    window.addEventListener("pointermove", move, { passive: true });
+    window.addEventListener("pointerdown", press, { passive: true });
+    window.addEventListener("pointerup", release, { passive: true });
+    window.addEventListener("pointerout", leave);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerdown", press);
+      window.removeEventListener("pointerup", release);
+      window.removeEventListener("pointerout", leave);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gl, scene, camera, size]);
+
+  // which thing is under the pointer: its lens first, then its real shape
+  function pick(things) {
+    const { pointer, lenses } = look;
+    for (let i = 0; i < things.length; i++) {
+      const lens = lenses[i + 1];
+      if (lens.r > 1 && Math.hypot(pointer.x - lens.x, pointer.y - lens.y) < Math.max(lens.r, 24)) return i;
+    }
+    _mouse.set((pointer.x / size.width) * 2 - 1, 1 - (pointer.y / size.height) * 2);
+    _raycaster.setFromCamera(_mouse, camera);
+    let best = -1;
+    let closest = Infinity;
+    things.forEach((thing, i) => {
+      const node = find(thing.node);
+      if (!node) return;
+      const hit = _raycaster.intersectObject(node, true)[0];
+      if (hit && hit.distance < closest) {
+        closest = hit.distance;
+        best = i;
+      }
+    });
+    return best;
+  }
+
+  const lastPick = useRef(0);
+  useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.1);
+    const now = performance.now();
+    const ui = getUi();
+    const { pointer, lenses, wave, calm, keep, focus } = look;
+    camera.updateMatrixWorld();
+    effect.camera = camera;
+
+    // travelling: a place picked on the map, the house stays a drawing on the way there
+    look.scroll.at = scroll.offset;
+    if (look.scroll.goal !== null && Math.abs(scroll.offset - look.scroll.goal) < 0.0015) {
+      look.scroll.goal = null;
+      if (ui.step === "contact") look.calm.aim = 1;
+      else {
+        camera.getWorldDirection(_point).multiplyScalar(3).add(camera.position);
+        sendWave(_point, 0, 1.5);
+      }
+    }
+
+    // lenses
+    const things = ui.phase === "real" && !ui.open && !ui.map ? (THINGS[ui.step] ?? []) : [];
+    if (things.length && pointer.inside && now - lastPick.current > 60) {
+      lastPick.current = now;
+      hovered.current = pick(things);
+      document.body.style.cursor = hovered.current >= 0 ? "pointer" : "";
+    } else if (!things.length && hovered.current >= 0) {
+      hovered.current = -1;
+      document.body.style.cursor = "";
+    }
+    const small = size.width < 700;
+    const breathe = Math.sin(state.clock.elapsedTime * 2.2);
+    for (let i = 1; i < lenses.length; i++) {
+      const lens = lenses[i];
+      const node = things[i - 1] && find(things[i - 1].node);
+      lens.aim = 0;
+      if (node) {
+        _point.copy(boundsOf(node).center).project(camera);
+        const seen = _point.z < 1 && Math.abs(_point.x) < 1.05 && Math.abs(_point.y) < 1.05;
+        lens.x = (_point.x * 0.5 + 0.5) * size.width;
+        lens.y = (0.5 - _point.y * 0.5) * size.height;
+        if (seen) lens.aim = (hovered.current === i - 1 || ui.near === i - 1 ? (small ? 60 : 92) : small ? 20 : 24) + breathe * 2.5;
+      }
+      lens.r = damp(lens.r, lens.aim, 0.13, dt);
+      const label = document.getElementById(`thing-${i - 1}`);
+      if (label && node) {
+        label.style.transform = `translate3d(${lens.x}px, ${lens.y}px, 0)`;
+        label.style.opacity = lens.aim > 0 ? 1 : 0;
+        label.style.setProperty("--r", `${lens.r}px`);
+        // the tag changes sides instead of running off the screen
+        const tag = label.firstElementChild;
+        const room = (tag.widthWas ||= tag.offsetWidth) + (lens.r + 22) * 0.71 + 12;
+        const fitsRight = lens.x + room < size.width;
+        const fitsLeft = lens.x - room > 0;
+        const side = things[i - 1].side === "left" ? (fitsLeft ? "left" : "right") : fitsRight || !fitsLeft ? "right" : "left";
+        if (label.dataset.side !== side) label.dataset.side = side;
+      }
+    }
+    const lead = lenses[0];
+    const k = lead.r < 1 ? 1 : 1 - Math.exp(-dt / 0.055);
+    const speed = Math.hypot(pointer.x - lead.x, pointer.y - lead.y);
+    lead.x += (pointer.x - lead.x) * k;
+    lead.y += (pointer.y - lead.y) * k;
+    const awake = pointer.inside && !pointer.touch && now - pointer.movedAt < IDLE;
+    lead.aim = awake && hovered.current < 0 && wave.t < 0.5 ? 58 + Math.min(speed * 0.35, 46) : 0;
+    lead.r = damp(lead.r, lead.aim, awake ? 0.14 : 0.35, dt);
+
+    // the wave
+    const step = dt / wave.seconds;
+    wave.t += MathUtils.clamp(wave.aim - wave.t, -step, step);
+    if (wave.aim === 0 && wave.t === 0 && !ui.open) keep.t = 0;
+    calm.t = damp(calm.t, calm.aim, 0.25, dt);
+    focus.t = damp(focus.t, focus.aim, 0.32, dt);
+    if (Math.abs(focus.t - focus.aim) < 0.0005) focus.t = focus.aim;
+
+    // hand it all to the shader
+    const u = (name) => effect.uniforms.get(name);
+    u("uSize").value.set(size.width, size.height);
+    u("uTime").value = state.clock.elapsedTime;
+    lenses.forEach((lens, i) => u("uLens").value[i].set(lens.x, size.height - lens.y, lens.r));
+    u("uWaveFrom").value.copy(wave.from);
+    u("uWave").value = wave.t === 1 ? 1000 : WAVE_REACH * wave.t ** 2.6;
+    u("uCalm").value = calm.t;
+    u("uTall").value = size.width < size.height ? 1 : 0;
+    u("uQuiet").value = damp(u("uQuiet").value, ui.open ? 0 : 1, 0.25, dt);
+    u("uKeep").value = keep.t;
+
+    // the opening gives way to the real house while the camera walks in
+    const gone = MathUtils.smootherstep(scroll.offset * 10, 0.05, 0.62);
+    const port = gone < 1 && !ui.open && !ui.map && ui.phase !== "loading";
+    u("uPort").value.set(WINDOW.x, WINDOW.y, WINDOW.z, port ? WINDOW.radius + 14 * gone ** 3 : 0);
+    u("uHush").value = port ? 0.72 * (1 - gone) : 0;
+    for (const [name, setReal] of alphas.current) setReal(keep.t > 0 && keep.node?.name === name);
+    // for the small map
+    camera.getWorldDirection(_point);
+    look.camera.yaw = Math.atan2(_point.x, -_point.z);
+  });
+
+  return null;
+}
+
+/** Turns the camera to the open thing and zooms in. Runs last, on top of the camera path. */
+const _aim = new Vector3();
+const _turn = new Matrix4();
+export function focusCamera(camera, quaternion, width, height) {
+  const { focus } = look;
+  if (!focus.t || !focus.node) return camera.fov;
+  const { center, radius } = boundsOf(focus.node);
+  const ease = focus.t;
+  const distance = camera.position.distanceTo(center);
+  const wide = width > height;
+  const fit = wide ? 1.3 : 1.9 * (height / width) * 0.55;
+  const fov = MathUtils.clamp(MathUtils.radToDeg(2 * Math.atan((radius * fit) / distance)), 14, wide ? 75 : camera.fov);
+  _turn.lookAt(camera.position, center, _aim.set(0, 1, 0));
+  quaternion.setFromRotationMatrix(_turn);
+  const half = Math.tan(MathUtils.degToRad(fov / 2));
+  // the thing sits on the right of the text on a wide screen, above it on a phone
+  if (wide) quaternion.multiply(_yaw.setFromAxisAngle(_up, Math.atan(half * (width / height) * 0.48)));
+  else quaternion.multiply(_yaw.setFromAxisAngle(_side, -Math.atan(half * 0.36)));
+  return MathUtils.lerp(camera.fov, fov, ease);
+}
+const _yaw = new Quaternion();
+const _up = new Vector3(0, 1, 0);
+const _side = new Vector3(1, 0, 0);

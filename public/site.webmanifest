@@ -4,8 +4,8 @@
   "description": "An award-winning 3D experience. Walk through a fully interactive 3D house built with Three.js, React & Blender. Explore projects, skills, and stories in an immersive WebGL experience — by Erfan Mirasadi.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#38373a",
+  "theme_color": "#38373a",
   "orientation": "landscape-primary",
   "icons": [
     {

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { look as blueprint } from "../blueprint/state";
 import { loadingProgress } from "./loading/sceneLoader";
 
 // Phones and tablets: the gyroscope turns the view the way the cursor does on desktop.
@@ -54,8 +55,8 @@ export function startGyroLook(onLook) {
     const steady = Math.abs(pitch) < NEAR_VERTICAL;
     const now = performance.now();
 
-    // first reading, or a terminal is open (the view stays still): start from here
-    if (!rest || document.body.classList.contains("modal-open")) {
+    // first reading, or a story is open (the view stays still): start from here
+    if (!rest || blueprint.focus.aim) {
       rest = { yaw, pitch };
       lastTime = now;
       return;
