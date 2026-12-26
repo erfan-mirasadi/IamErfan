@@ -14,10 +14,28 @@ export const INTERACTIVE_NODES = [
   "Project_2",
   "Project_3",
   "Project_4",
+  "Project_5", // the television that is added to the workshop, see screens.js
+];
+
+// screens in the lab that tell a story. Only the glass is kept apart (one draw call each),
+// the case around it is merged with the rest.
+export const SKILL_SCREENS = [
+  { name: "ScreenNuke", node: "Monitor_6" },
+  { name: "ScreenMaya", node: "Monitor_15" },
+  { name: "ScreenThree", node: "Monitor_7" },
+  { name: "ScreenReact", node: "Monitor_11" },
+  // JavaScript and Next.js side by side, once on each side of the room
+  { name: "ScreenNext", node: "KB3D_CPI_IntGarage031" },
+  { name: "ScreenNextLeft", node: "KB3D_CPI_IntGarage021" },
 ];
 
 // the kitchen palm, copied onto the terrace (scene/outdoor/createPierPlants.js)
 export const PALM_PLANTER = "PLANTER_TERRA_BASE_PLANTER_BOTTOM_CROSS_Mat_0001";
 export const PALM_LEAVES = "LIVISTONA_CHINENSIS_LIVISTONA_CHINENSIS_Mat_0002";
 
-export const KEEP_SEPARATE = [...INTERACTIVE_NODES, PALM_PLANTER, PALM_LEAVES];
+export const KEEP_SEPARATE = [
+  ...INTERACTIVE_NODES,
+  ...SKILL_SCREENS.map(({ name }) => name),
+  PALM_PLANTER,
+  PALM_LEAVES,
+];

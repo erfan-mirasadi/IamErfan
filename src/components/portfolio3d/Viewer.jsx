@@ -12,6 +12,7 @@ import { getProject, val } from "@theatre/core";
 import { SheetProvider, PerspectiveCamera } from "@theatre/r3f";
 import animationState from "../../lib/Portfolio.theatre-project-state.json";
 import Blueprint, { useBlueprintEffect } from "../blueprint/Blueprint";
+import Clips from "../blueprint/Clips";
 import Interface from "../blueprint/Interface";
 import { PLACES } from "../blueprint/things";
 import SmoothKeyboardNavigation from "./SmoothKeyboardNavigation";
@@ -150,6 +151,7 @@ export default function PortfolioViewer({ assetBytes }) {
                   <SmoothKeyboardNavigation />
                   <CameraDragOrbit />
                   <Blueprint effect={blueprint} />
+                  <Clips />
                   <SceneWarmup
                     onWarm={handleSceneWarm}
                     onReady={handleSceneReady}

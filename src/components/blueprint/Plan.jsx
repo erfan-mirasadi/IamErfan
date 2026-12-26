@@ -44,7 +44,7 @@ function progressAt(seconds, sizes) {
 }
 
 /** A line that reads on every background: matte black with paper white in the middle, like tape. */
-export function Cased({ ref, className, ...line }) {
+function Cased({ ref, className, ...line }) {
   return (
     <>
       <path className={`${className} bp-case`} {...line} />

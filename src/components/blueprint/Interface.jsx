@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CONTACT, PLACES, THINGS } from "./things";
 import { getUi, look, setUi, subscribeUi } from "./state";
-import Clock from "./Clock";
+import DayNight from "./DayNight";
 import Plan from "./Plan";
 import { INK, PAPER } from "./colors";
 import "./blueprint.css";
@@ -122,7 +122,7 @@ export default function Interface({ activeStep, ready, failed, sizes }) {
       <div className="bp-cover" aria-hidden="true" />
       {!loading && (
         <div className="bp-head" data-away={Boolean(open || map)}>
-          <Clock />
+          <DayNight />
         </div>
       )}
       {(ui.stuck || failed) && (

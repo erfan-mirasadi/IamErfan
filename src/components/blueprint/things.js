@@ -10,6 +10,24 @@ export const PLACES = [
   { id: "contact", name: "Contact", time: 9.9, stop: 9.99, at: [42, 219], side: "below" },
 ];
 
+// Nuke and Maya open the same story
+const VFX = {
+  title: "VFX",
+  text: [
+    "Four years in visual effects, as a compositor and as a project manager. Nuke on one screen, Maya on the other.",
+    "It taught me how light, depth and a camera really behave. You are walking through the result.",
+  ],
+};
+
+// and so do the two JavaScript and Next.js stations
+const WEB = {
+  title: "Next.js",
+  text: [
+    "Next.js and JavaScript carry all of my work on the web, from the first sketch to the live site.",
+    "Menu 3D, Sably, Voleryn Labs and the house you are standing in are all built with it.",
+  ],
+};
+
 // node = name in the house model
 export const THINGS = {
   Key: [
@@ -69,18 +87,52 @@ export const THINGS = {
       ],
     },
   ],
-  Workshop: [
+  // from / to: where on the path the screen faces the camera
+  laboratory: [
+    { node: "ScreenNuke", label: "Nuke", from: 5.9, to: 6.75, ...VFX },
+    { node: "ScreenMaya", label: "Maya", from: 6.75, to: 7.3, ...VFX },
     {
-      node: "Project_1",
-      label: "Movie Project",
-      title: "Movie Project",
+      node: "ScreenThree",
+      label: "Three.js",
+      from: 5.9,
+      to: 6.75,
+      title: "Three.js",
       text: [
-        "A team project for a movie website you can subscribe to.",
-        "Contributed on UI/UX and frontend, making the platform simple and fast.",
+        "This whole house runs on it: one camera path, light baked into every wall, and shaders I write by hand.",
+        "The hard part is keeping it quick on a phone. That is the part I like.",
       ],
     },
     {
+      node: "ScreenReact",
+      label: "React",
+      from: 6.3,
+      to: 7.3,
+      side: "left",
+      title: "React",
+      text: [
+        "The way I build everything you can press, from this house to a restaurant’s kitchen screen.",
+        "In Menu 3D one order shows up live for the guest, the waiter, the kitchen and the till.",
+      ],
+    },
+    { node: "ScreenNext", label: "Next.js & JavaScript", from: 7.3, to: 7.95, ...WEB },
+    { node: "ScreenNextLeft", label: "Next.js & JavaScript", from: 7.95, to: 9, ...WEB },
+  ],
+  Workshop: [
+    {
+      node: "Project_1",
+      pin: [0.84, 0.8],
+      label: "Menu 3D",
+      zoom: 1.35,
+      title: "Menu 3D",
+      text: [
+        "A QR menu where the dishes are real 3D scans. Guests turn the plate, set it on their own table and order.",
+        "The waiter, the kitchen, the till and the owner see that order at the same moment. Next.js, Supabase and Three.js.",
+      ],
+      link: { name: "Visit menu-3d.com", url: "https://menu-3d.com" },
+    },
+    {
       node: "Project_2",
+      pin: [0.85, 0.8],
       label: "Sably",
       title: "Sably",
       text: [
@@ -91,22 +143,47 @@ export const THINGS = {
     },
     {
       node: "Project_3",
-      label: "LumiLuxe",
-      title: "LumiLuxe",
+      pin: [0.6, 0.16],
+      label: "Voleryn Labs",
+      zoom: 1.35,
+      title: "Voleryn Labs",
       text: [
-        "A fashion website with elegance in every pixel.",
-        "React, Vite and GSAP powering smooth UX with a golden aesthetic.",
+        "Fire, smoke and explosions for VFX artists and compositors, simulated in real 3D right in the browser. Orbit it, direct it, place it in your own footage.",
+        "Then take it to Nuke: multilayer EXR with fire, smoke, depth and motion vectors. Also video with alpha and flipbooks for games. Built on WebGPU.",
       ],
-      link: { name: "Visit lumiluxe.studio", url: "https://lumiluxe.studio/" },
+      link: { name: "Visit Voleryn Labs", url: "https://voleryn-labs.vercel.app/" },
+    },
+    {
+      node: "Project_5",
+      pin: [0.18, 0.7],
+      label: "Paper Menu",
+      side: "left",
+      zoom: 1.35,
+      title: "Paper Menu",
+      text: [
+        "The menu of a restaurant that does not exist, on paper that behaves like paper.",
+        "You scroll: wine soaks through the sheet, the cover unfolds, light moves over the pages. Design and code by me, in React Three Fiber.",
+      ],
     },
     {
       node: "Project_4",
+      pin: [0.2, 0.12],
       label: "Next one",
       side: "left",
+      zoom: 1.2,
       title: "Next one",
       text: ["Project under construction. Actually it’s building in laboratory."],
     },
   ],
+};
+
+// what plays on the screens of the workshop: public/videos/<file>.mp4 and its still .webp
+export const CLIPS = {
+  Project_1: { file: "menu-3d", size: [720, 424] },
+  Project_3: { file: "voleryn-labs", size: [720, 490] },
+  Project_5: { file: "paper-menu", size: [720, 424] },
+  // written live, see liveCode.js; the model shows the picture of this glass the wrong way round
+  Project_4: { code: true, mirrored: true },
 };
 
 export const CONTACT = [

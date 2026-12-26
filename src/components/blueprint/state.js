@@ -1,7 +1,7 @@
 import { Vector3 } from "three";
 
 // Everything the picture reads every frame. React never re-renders for it.
-export const MAX_LENSES = 6;
+export const MAX_LENSES = 7;
 export const look = {
   pointer: { x: -999, y: -999, movedAt: -1e9, inside: false },
   // holes in the picture, in CSS pixels: [0] follows the pointer, the rest sit on the things

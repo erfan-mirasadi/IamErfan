@@ -6,6 +6,7 @@ import { mergeStaticMeshes } from "./mergeStaticMeshes";
 import { createDepthFirst } from "./createDepthFirst";
 import { KEEP_SEPARATE } from "../scene/model/houseNodes";
 import { printBook } from "../scene/model/bookPages";
+import { hangClips, hangTelevision, nameSkillScreens } from "../scene/model/screens";
 import { applyBakedLight } from "../daylight/bakedLight";
 import { unpackSky } from "./skyTexture";
 
@@ -88,7 +89,10 @@ export function loadHouseModel() {
       ]).then(([gltf, bakedLight]) => {
         gltf.bakedLight = bakedLight;
         printBook(gltf.scene);
+        nameSkillScreens(gltf.scene);
+        hangTelevision(gltf.scene);
         applyBakedLight(gltf.scene, bakedLight);
+        hangClips(gltf.scene);
         // ~540 meshes -> one per material (draw calls are the main cost per frame)
         const { merged } = mergeStaticMeshes(gltf.scene, KEEP_SEPARATE);
         gltf.scene.add(createDepthFirst(merged.filter((mesh) => mesh.geometry.index)));

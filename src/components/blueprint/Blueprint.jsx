@@ -51,6 +51,30 @@ function boundsOf(node) {
   return (node.userData.bounds = { center, radius: center.distanceTo(corner) });
 }
 
+/** The spot where the hole of a thing sits: its middle, or a `pin` on its picture (0..1 across and down). */
+function spotOf(node, pin) {
+  if (!pin) return boundsOf(node).center;
+  if (node.userData.spot) return node.userData.spot;
+  const { uv, position } = node.geometry.attributes;
+  const u = Array.from({ length: uv.count }, (_, i) => uv.getX(i));
+  const v = Array.from({ length: uv.count }, (_, i) => uv.getY(i));
+  const [left, right, top, bottom] = [Math.min(...u), Math.max(...u), Math.min(...v), Math.max(...v)];
+  // the glass is flat: its corners give the place of any point on it
+  const corner = (x, y) => {
+    let best = 0;
+    let closest = Infinity;
+    for (let i = 0; i < u.length; i++) {
+      const far = Math.hypot((u[i] - left) / (right - left) - x, (v[i] - top) / (bottom - top) - y);
+      if (far < closest) [best, closest] = [i, far];
+    }
+    return new Vector3().fromBufferAttribute(position, best);
+  };
+  const start = corner(0, 0);
+  const across = corner(1, 0).sub(start).multiplyScalar(pin[0]);
+  const down = corner(0, 1).sub(start).multiplyScalar(pin[1]);
+  return (node.userData.spot = start.add(across).add(down).applyMatrix4(node.matrixWorld));
+}
+
 /**
  * Lets a node mark its own pixels: while `uAlpha` is 0 they carry alpha 0 through the picture,
  * and the effect leaves them real. Same shaders otherwise, and nothing extra is drawn.
@@ -147,6 +171,7 @@ export default function Blueprint({ effect }) {
           look.keep.node = node;
           look.keep.t = 1;
           look.focus.node = node;
+          look.focus.zoom = ui.open.zoom;
         }
         look.focus.aim = ui.open ? 1 : 0;
         sendWave(center, ui.open ? 1 : 0);
@@ -240,14 +265,14 @@ export default function Blueprint({ effect }) {
     const { pointer, lenses } = look;
     for (let i = 0; i < things.length; i++) {
       const lens = lenses[i + 1];
-      if (lens.r > 1 && Math.hypot(pointer.x - lens.x, pointer.y - lens.y) < Math.max(lens.r, 24)) return i;
+      if (lens.aim > 0 && Math.hypot(pointer.x - lens.x, pointer.y - lens.y) < Math.max(lens.r, 24)) return i;
     }
     _mouse.set((pointer.x / size.width) * 2 - 1, 1 - (pointer.y / size.height) * 2);
     _raycaster.setFromCamera(_mouse, camera);
     let best = -1;
     let closest = Infinity;
     things.forEach((thing, i) => {
-      const node = find(thing.node);
+      const node = lenses[i + 1].aim > 0 && find(thing.node);
       if (!node) return;
       const hit = _raycaster.intersectObject(node, true)[0];
       if (hit && hit.distance < closest) {
@@ -295,8 +320,10 @@ export default function Blueprint({ effect }) {
       const node = things[i - 1] && find(things[i - 1].node);
       lens.aim = 0;
       if (node) {
-        _point.copy(boundsOf(node).center).project(camera);
-        const seen = _point.z < 1 && Math.abs(_point.x) < 1.05 && Math.abs(_point.y) < 1.05;
+        _point.copy(spotOf(node, things[i - 1].pin)).project(camera);
+        const { from = -1, to = 99 } = things[i - 1];
+        const faces = scroll.offset * 10 >= from && scroll.offset * 10 <= to;
+        const seen = faces && _point.z < 1 && Math.abs(_point.x) < 1.05 && Math.abs(_point.y) < 1.05;
         lens.x = (_point.x * 0.5 + 0.5) * size.width;
         lens.y = (0.5 - _point.y * 0.5) * size.height;
         if (seen) lens.aim = (hovered.current === i - 1 || ui.near === i - 1 ? (small ? 60 : 92) : small ? 20 : 24) + breathe * 2.5;
@@ -305,7 +332,7 @@ export default function Blueprint({ effect }) {
       const label = document.getElementById(`thing-${i - 1}`);
       if (label && node) {
         label.style.transform = `translate3d(${lens.x}px, ${lens.y}px, 0)`;
-        label.style.opacity = lens.aim > 0 ? 1 : 0;
+        label.style.visibility = lens.aim > 0 ? "visible" : "hidden";
         label.style.setProperty("--r", `${lens.r}px`);
         // the tag changes sides instead of running off the screen
         const tag = label.firstElementChild;
@@ -369,7 +396,7 @@ export function focusCamera(camera, quaternion, width, height) {
   const ease = focus.t;
   const distance = camera.position.distanceTo(center);
   const wide = width > height;
-  const fit = wide ? 1.3 : 1.9 * (height / width) * 0.55;
+  const fit = (wide ? 1.3 : 1.9 * (height / width) * 0.55) / (focus.zoom ?? 1);
   const fov = MathUtils.clamp(MathUtils.radToDeg(2 * Math.atan((radius * fit) / distance)), 14, wide ? 75 : camera.fov);
   _turn.lookAt(camera.position, center, _aim.set(0, 1, 0));
   quaternion.setFromRotationMatrix(_turn);
