@@ -1,5 +1,6 @@
 import { preload } from "react-dom";
-import { DESCRIPTION, JSON_LD, KEYWORDS, PREVIEW, SITE, TITLE } from "./seo";
+import Script from "next/script";
+import { DESCRIPTION, GOOGLE, JSON_LD, KEYWORDS, PREVIEW, SITE, TITLE } from "./seo";
 import "./globals.css";
 
 export const metadata = {
@@ -46,6 +47,7 @@ export const metadata = {
     apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
   manifest: "/site.webmanifest",
+  ...(GOOGLE.verification && { verification: { google: GOOGLE.verification } }),
   category: "technology",
 };
 
@@ -55,6 +57,18 @@ export const viewport = {
   maximumScale: 1,
   themeColor: "#38373a",
 };
+
+/** Visitor statistics. Last of all, so the house never waits for them. */
+function Analytics({ id }) {
+  return (
+    <>
+      <Script src={`https://www.googletagmanager.com/gtag/js?id=${id}`} strategy="lazyOnload" />
+      <Script id="analytics" strategy="lazyOnload">
+        {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag("js",new Date());gtag("config","${id}");`}
+      </Script>
+    </>
+  );
+}
 
 export default function RootLayout({ children }) {
   // the font of the big titles and the floor plan, fetched right away
@@ -69,7 +83,10 @@ export default function RootLayout({ children }) {
       <head>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }} />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        {GOOGLE.analytics && <Analytics id={GOOGLE.analytics} />}
+      </body>
     </html>
   );
 }

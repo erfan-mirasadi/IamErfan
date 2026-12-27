@@ -4,7 +4,7 @@
  * site uses and writes the files it downloads.
  *
  * Usage: node 4-pack.mjs <work dir> <sky.hdr> <repo root>
- * Writes public/models/house.glb, public/textures/{light,room,sky}-*.webp and
+ * Writes scripts/lighting/house.glb (for step 5), public/textures/{light,room,sky}-*.webp and
  * src/components/portfolio3d/daylight/bakedLight.data.json
  */
 import { readFileSync, statSync, writeFileSync } from "node:fs";
@@ -427,7 +427,7 @@ doc.createExtension(KHRDracoMeshCompression).setRequired(true).setEncoderOptions
   quantizationBits: { POSITION: 12, NORMAL: 8, COLOR: 8, TEX_COORD: 12, GENERIC: 7 },
   quantizationVolume: "mesh",
 });
-const model = join(repo, "public/models/house.glb");
+const model = join(repo, "scripts/lighting/house.glb");
 await io.write(model, doc);
 
 writeFileSync(

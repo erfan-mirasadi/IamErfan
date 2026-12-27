@@ -15,7 +15,7 @@ function getAssetBytes() {
   const sizes = {};
   for (const [key, url] of Object.entries(TRACKED_ASSETS)) {
     try {
-      sizes[key] = statSync(path.join(process.cwd(), "public", url)).size;
+      sizes[key] = statSync(path.join(process.cwd(), "public", url.split("?")[0])).size;
     } catch {
       sizes[key] = 0;
     }

@@ -2,6 +2,8 @@
 
 import { use, useLayoutEffect, useRef } from "react";
 import { loadHouseModel } from "../../loading/sceneLoader";
+import { castShadows } from "./castShadows";
+import Bicycle from "./Bicycle";
 
 // the model is preloaded (with download progress) in loading/sceneLoader.js
 export default function HouseModel({ onLoad, ...props }) {
@@ -11,12 +13,7 @@ export default function HouseModel({ onLoad, ...props }) {
   useLayoutEffect(() => {
     if (!scene || loadedRef.current) return;
     loadedRef.current = true;
-    scene.traverse((object) => {
-      if (object.isMesh && object.name !== "depthFirst") {
-        object.castShadow = true;
-        object.receiveShadow = true;
-      }
-    });
+    castShadows(scene);
     // trigger ready callback when model is fully processed
     if (onLoad) {
       onLoad();
@@ -24,5 +21,10 @@ export default function HouseModel({ onLoad, ...props }) {
     // console.log("[Model] ✅ main.glb loaded & optimized");
   }, [scene, onLoad]);
 
-  return <primitive object={scene} {...props} />;
+  return (
+    <>
+      <primitive object={scene} {...props} />
+      <Bicycle house={scene} />
+    </>
+  );
 }

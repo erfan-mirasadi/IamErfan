@@ -19,6 +19,7 @@ node scripts/lighting/1-prepare.mjs public/models/main-draco.glb $WORK
 python scripts/lighting/2-bake.py $WORK $SKY
 python scripts/lighting/3-denoise.py $WORK
 node scripts/lighting/4-pack.mjs $WORK $SKY .
+node scripts/lighting/5-split.mjs .
 ```
 
 `SAMPLES_MAP=16 SAMPLES_VERTEX=16 SAMPLES_PROBE=32` makes a quick, noisy draft. A single job
@@ -31,21 +32,25 @@ one light denoised again with `3-denoise.py $WORK sun`.
 | `2-bake.py` | path traces five lights on their own: `sky`, `sun` (bounces outside), `patch` (bounces of the sunny spot in the room), `lamps`, `plant` |
 | `3-denoise.py` | fills texels the bake missed and removes the noise |
 | `4-pack.mjs` | mixes the lights into the *day* and *lamp* layers and writes the files of the site |
+| `5-split.mjs` | takes the house apart: the shape loads first, then the pictures on it in the order of the walk (`picture-order.json`), the bicycle last |
 | `lost-light.mjs` | used by step 4: gives light back to surfaces the bake left black (modelled inside out, or panes with their corners buried in a frame) |
 | `open-sea.mjs` | used by step 4: the photographed sky shows a city, this continues its sea all around |
 | `detail-texture.mjs` | makes `surface-detail.webp`, the grain shared by all surfaces (run on its own: `node scripts/lighting/detail-texture.mjs .`) |
 
 ## Where to change what
 
-- Brightness and warmth of the rooms: `LOOK` in `4-pack.mjs` (only step 4 again, seconds).
+- Brightness and warmth of the rooms: `LOOK` in `4-pack.mjs` (only steps 4 and 5 again, seconds).
 - Balance between day and night: `BAKED` and `NIGHT` in
   `src/components/portfolio3d/daylight/lighting.js` (no bake needed).
-- Direction of the sun, turn of the sky, windows: `scene.json` (steps 2 to 4).
+- Direction of the sun, turn of the sky, windows: `scene.json` (steps 2 to 5).
 - The model itself: everything, starting with step 1.
 
 ## Files it writes
 
-- `public/models/house.glb`: the house with its light on the vertices of detailed things
+- `scripts/lighting/house.glb`: the whole house with its light on the vertices of detailed things. Not served, step 5 reads it
+- `public/models/house.*`, `bicycle.*`: the shape of the house and of the bicycle, a small description and the geometry
+- `public/textures/house/`: the pictures on their surfaces, named after their content
+- `src/components/portfolio3d/loading/pictures.data.json`: the list of those pictures
 - `public/textures/light-day.webp`, `light-lamps.webp`: the two lightmaps
 - `public/textures/room-day.webp`, `room-lamps.webp`: panoramas of the living room, for reflections
 - `public/textures/sky-day.webp`: the sunset sky (instead of the 1.4MB `.hdr`)

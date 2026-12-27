@@ -4,9 +4,10 @@ import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { HalfFloatType, WebGLRenderTarget } from "three";
 import { loadingProgress } from "./sceneLoader";
+import { showNextPictures } from "./pictures";
 
 const WARMUP_TIMEOUT = 15000; // a slow driver must never keep the loader up forever
-const TEXTURES_PER_FRAME = 4;
+const TEXTURES_PER_FRAME = 32; // tiny ones, the real pictures come later (pictures.js)
 const FRAMES_BEFORE_REVEAL = 3;
 // The only refractive surfaces are fully frosted (roughness 1), so the copy of the
 // scene they blur can be half size: same picture, a quarter of the pixels to draw.
@@ -31,12 +32,33 @@ function collectTextures(scene) {
 }
 
 /**
- * Runs once everything is downloaded, while the Loader still covers the canvas:
+ * Compiles the shaders of `object` without stopping the page. EffectComposer draws the scene
+ * into a render target, so one is bound here to get exactly the same shader variants (linear
+ * output, no tone mapping). `scene`: where its lights are, if it isn't in there yet.
+ */
+export async function compileQuietly(gl, object, camera, scene = null) {
+  const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
+  const previousTarget = gl.getRenderTarget();
+  let compiling = Promise.resolve();
+  try {
+    gl.setRenderTarget(target);
+    compiling = gl.compileAsync(object, camera, scene);
+  } catch (error) {
+    console.warn("[Loader] shader warm-up skipped", error);
+  } finally {
+    gl.setRenderTarget(previousTarget);
+  }
+  await Promise.race([compiling.catch(() => {}), delay(WARMUP_TIMEOUT)]);
+  target.dispose();
+}
+
+/**
+ * Runs once the shape of the house is there, while the Loader still covers the canvas:
  * 1. compiles every shader (in parallel where KHR_parallel_shader_compile exists)
- * 2. uploads every texture to the GPU, a few per frame
- * 3. starts the render loop (onWarm) and reveals the scene (onReady) only after
- *    real frames were drawn — so the first thing users see is the finished house,
- *    never a black canvas or a frozen first frame.
+ * 2. uploads the small stand-ins of all textures to the GPU
+ * 3. starts the render loop (onWarm) and reveals the drawing of the house (onReady) only
+ *    after real frames were drawn, never a black canvas or a frozen first frame
+ * 4. hands the real pictures to the GPU as they arrive, a few per frame
  */
 export default function SceneWarmup({ onWarm, onReady }) {
   const get = useThree((state) => state.get);
@@ -49,21 +71,8 @@ export default function SceneWarmup({ onWarm, onReady }) {
     (async () => {
       const { gl, scene, camera } = get();
 
-      // 1) EffectComposer draws the scene into a render target, so compile with one
-      //    bound to get exactly the same shader variants (linear output, no tone mapping)
-      const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
-      const previousTarget = gl.getRenderTarget();
-      let compiling = Promise.resolve();
-      try {
-        gl.setRenderTarget(target);
-        compiling = gl.compileAsync(scene, camera);
-      } catch (error) {
-        console.warn("[Loader] shader warm-up skipped", error);
-      } finally {
-        gl.setRenderTarget(previousTarget);
-      }
-      await Promise.race([compiling.catch(() => {}), delay(WARMUP_TIMEOUT)]);
-      target.dispose();
+      // 1) all shaders
+      await compileQuietly(gl, scene, camera);
       if (cancelled) return;
       loadingProgress.warmup = 0.1;
 
@@ -107,8 +116,10 @@ export default function SceneWarmup({ onWarm, onReady }) {
     return () => canvas.removeEventListener("webglcontextrestored", redrawShadows);
   }, [get]);
 
-  useFrame(() => {
-    if (framesRef.current < 0 || framesRef.current >= FRAMES_BEFORE_REVEAL) return;
+  useFrame(({ gl }) => {
+    if (framesRef.current < 0) return;
+    showNextPictures(gl);
+    if (framesRef.current >= FRAMES_BEFORE_REVEAL) return;
     framesRef.current += 1;
     if (framesRef.current === FRAMES_BEFORE_REVEAL) {
       loadingProgress.ready = true;

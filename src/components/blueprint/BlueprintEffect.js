@@ -23,6 +23,7 @@ const fragmentShader = /* glsl */ `
   uniform float uQuiet;
   uniform float uHush; // fainter lines, for the opening
   uniform float uKeep;
+  uniform float uDrawn; // meters: how far the pen has come
   uniform vec3 uPaper;
   uniform vec3 uShade;
   uniform vec3 uInk;
@@ -105,6 +106,9 @@ const fragmentShader = /* glsl */ `
       float scale = uLinear * min( far, ${ REACH } + 2.0 ) / uPixelTan;
       float fold = max( abs( l + r - 2.0 * depth ), abs( b + t - 2.0 * depth ) ) * scale;
       float fade = 1.0 - smoothstep( ${ REACH } - 20.0, ${ REACH }, far );
+      // while the pictures load the house draws itself, from the visitor into the distance
+      float pen = distance( place, eye ) - uDrawn;
+      fade *= 1.0 - smoothstep( - 0.12 * uDrawn, 0.0, pen );
       float ink = smoothstep( 0.35, 1.1, fold ) * fade;
 
       // which way the surface looks, from the calmer neighbour on each side
@@ -128,7 +132,7 @@ const fragmentShader = /* glsl */ `
         : ruler( place.y, 0.25, pixel );
       ink = max( ink, 0.2 * grid * fade );
 
-      float shade = far > ${ REACH } ? 0.0 : 0.5 - 0.5 * dot( normal, normalize( vec3( 0.35, 0.8, 0.5 ) ) );
+      float shade = far > ${ REACH } || pen > 0.0 ? 0.0 : 0.5 - 0.5 * dot( normal, normalize( vec3( 0.35, 0.8, 0.5 ) ) );
       vec3 paper = mix( uPaper, uShade, shade * 0.75 );
       // faint lines behind the text: left on a wide screen, below on a tall one
       float beside = uTall > 0.5 ? smoothstep( 0.42, 0.56, uv.y ) : smoothstep( 0.4, 0.6, uv.x );
@@ -166,6 +170,7 @@ export class BlueprintEffect extends Effect {
           uPort: new Vector4(),
           uOpen: 0,
           uKeep: 0,
+          uDrawn: 1e4,
           uPaper: new Color(PAPER),
           uShade: new Color(SHADE),
           uInk: new Color(LINE),

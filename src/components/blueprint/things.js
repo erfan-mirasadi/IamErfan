@@ -165,6 +165,7 @@ export const THINGS = {
         "The menu of a restaurant that does not exist, on paper that behaves like paper.",
         "You scroll: wine soaks through the sheet, the cover unfolds, light moves over the pages. Design and code by me, in React Three Fiber.",
       ],
+      link: { name: "Visit Paper Menu", url: "https://velin-dor.vercel.app/", unlisted: true }, // only on its button, not in the search data
     },
     {
       node: "Project_5",

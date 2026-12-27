@@ -1,8 +1,8 @@
 "use client";
 
-import { Suspense, use, useCallback, useState, useMemo, useRef } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
-import { Environment, ScrollControls, useScroll } from "@react-three/drei";
+import { Suspense, use, useCallback, useLayoutEffect, useState, useMemo, useRef } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { ScrollControls, useScroll } from "@react-three/drei";
 import * as THREE from "three";
 import { setConsoleFunction } from "three";
 import HouseScene from "./scene/HouseScene";
@@ -62,6 +62,10 @@ function AnimatedScene({ onActiveStepUpdate }) {
   const lastPositionRef = useRef(-1);
   // self-hosted "sunset" HDR (null if it failed, the scene still works without it)
   const envMap = use(loadEnvironmentMap());
+  const scene = useThree((state) => state.scene);
+  useLayoutEffect(() => {
+    scene.background = scene.environment = envMap;
+  }, [scene, envMap]);
 
   useFrame(() => {
     if (!sheet) return;
@@ -86,12 +90,7 @@ function AnimatedScene({ onActiveStepUpdate }) {
     }
   });
 
-  return (
-    <>
-      <PerspectiveCamera theatreKey="Camera" makeDefault />
-      {envMap && <Environment map={envMap} background />}
-    </>
-  );
+  return <PerspectiveCamera theatreKey="Camera" makeDefault />;
 }
 
 export default function PortfolioViewer({ assetBytes }) {

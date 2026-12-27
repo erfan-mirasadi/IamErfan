@@ -158,6 +158,7 @@ const glowOf = (intensity) => (intensity > 10 ? 3.6 : Math.min(intensity, 2.6));
 
 const variants = new Map(); // source material + where it is used -> its baked version
 const roomMaterials = new Set();
+let roomView = null; // what they mirror, see createRoomReflections
 
 function bakedVariant(source, { light, zone }) {
   const inMap = light === "map";
@@ -193,7 +194,10 @@ function bakedVariant(source, { light, zone }) {
       .replace("#include <lights_fragment_maps>", fragmentLight);
   };
   material.customProgramCacheKey = () => "baked-light";
-  if (inRoom) roomMaterials.add(material);
+  if (inRoom) {
+    roomMaterials.add(material);
+    if (roomView) material.envMap = roomView.texture; // a late one, like the bicycle
+  }
   variants.set(key, material);
   return material;
 }
@@ -272,7 +276,8 @@ export function createRoomReflections(gl, { dayView, lampView }) {
   };
   const day = prefilter(dayView);
   const lamp = prefilter(lampView);
-  const mixed = day.clone();
+  // the same one for good: the things in the lenses wear copies of these materials
+  const mixed = (roomView ??= day.clone());
   pmrem.dispose();
 
   const blend = pass(

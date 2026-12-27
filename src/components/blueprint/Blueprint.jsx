@@ -22,11 +22,13 @@ import { BlueprintEffect } from "./BlueprintEffect";
 import { THINGS } from "./things";
 import { getUi, look, setUi, subscribeUi } from "./state";
 import { placeAt } from "../portfolio3d/journey";
+import { paintProgress } from "../portfolio3d/loading/pictures";
 
 const WAVE_REACH = 58; // meters: further than anything in the house
 // the round window by the gate, in world meters
 const WINDOW = { x: -2.59, y: -0.13, z: 12.3, radius: 1.3 };
 const IDLE = 2600; // ms without moving, then the lens closes and leaves the picture alone
+const DRAWING = 1.1; // seconds: the house never draws itself faster, even if everything is there
 const damp = (from, to, smoothing, dt) => from + (to - from) * (1 - Math.exp(-dt / smoothing));
 
 const _box = new Box3();
@@ -119,6 +121,15 @@ function keepReal(node) {
   };
 }
 
+const alphas = new Map(); // node -> its switch
+/** Gives everything under `root` that can be opened its switch. Before its shaders are compiled. */
+export function prepareThings(root) {
+  for (const { node: name } of Object.values(THINGS).flat()) {
+    const node = root.getObjectByName(name);
+    if (node && !alphas.has(node)) alphas.set(node, keepReal(node));
+  }
+}
+
 /** Sends the blueprint out of a point (aim 1) or lets it run back into it (aim 0). */
 export function sendWave(from, aim, seconds = 1.3) {
   const { wave } = look;
@@ -139,7 +150,11 @@ export default function Blueprint({ effect }) {
   const hovered = useRef(-1);
 
   const find = (name) => {
-    if (!nodes.current.has(name)) nodes.current.set(name, scene.getObjectByName(name));
+    if (!nodes.current.has(name)) {
+      const node = scene.getObjectByName(name);
+      if (!node) return undefined; // the bicycle comes later
+      nodes.current.set(name, node);
+    }
     return nodes.current.get(name);
   };
 
@@ -148,14 +163,7 @@ export default function Blueprint({ effect }) {
   }, [scroll]);
 
   // before SceneWarmup compiles the scene
-  const alphas = useRef(new Map());
-  useLayoutEffect(() => {
-    for (const { node: name } of Object.values(THINGS).flat()) {
-      const node = find(name);
-      if (node && !alphas.current.has(name)) alphas.current.set(name, keepReal(node));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scene]);
+  useLayoutEffect(() => prepareThings(scene), [scene]);
 
   // opening and closing things, the map and the contact page all come down to one wave
   useEffect(() => {
@@ -374,6 +382,14 @@ export default function Blueprint({ effect }) {
     u("uQuiet").value = damp(u("uQuiet").value, ui.open ? 0 : 1, 0.25, dt);
     u("uKeep").value = keep.t;
 
+    // The loading bar is the house itself: the more of its pictures have arrived, the further
+    // the pen has come. When the last line is drawn everything is there, and it turns real.
+    if (ui.phase === "lines") {
+      look.drawn = Math.min(look.drawn + dt / DRAWING, 0.3 + 0.7 * paintProgress());
+      if (look.drawn >= 1) setUi({ phase: "real" });
+    }
+    u("uDrawn").value = look.drawn < 1 ? 0.8 * 90 ** look.drawn : 1e4;
+
     // The opening: the first bit of scrolling already opens the window, and it keeps growing until
     // nothing of the drawing is left. The terrace and the sea are real before the camera has
     // stepped back to look at them.
@@ -382,7 +398,7 @@ export default function Blueprint({ effect }) {
     u("uPort").value.set(WINDOW.x, WINDOW.y, WINDOW.z, port ? WINDOW.radius * (1 + 2 * gone) : 0);
     u("uOpen").value = 2.2 * gone;
     u("uHush").value = port ? 0.72 * (1 - gone) : 0;
-    for (const [name, setReal] of alphas.current) setReal(keep.t > 0 && keep.node?.name === name);
+    for (const [node, setReal] of alphas) setReal(keep.t > 0 && keep.node === node);
     // for the small map
     camera.getWorldDirection(_point);
     look.camera.yaw = Math.atan2(_point.x, -_point.z);

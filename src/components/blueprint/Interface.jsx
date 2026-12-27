@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CONTACT, PLACES, THINGS } from "./things";
 import { getUi, look, setUi, subscribeUi } from "./state";
 import { scrollFor } from "../portfolio3d/journey";
+import { paintProgress } from "../portfolio3d/loading/pictures";
 import DayNight from "./DayNight";
 import Plan from "./Plan";
 import { INK, PAPER } from "./colors";
@@ -20,6 +21,18 @@ function goTo(place) {
   look.scroll.goal = goal;
   el.scrollTop = goal * (el.scrollHeight - el.clientHeight);
   setUi({ map: false });
+}
+
+/** Only on a slow connection: what the drawing is waiting for. */
+function Painting() {
+  const ref = useRef(null);
+  useEffect(() => {
+    const write = () => (ref.current.textContent = `Colouring in, ${Math.round(paintProgress() * 100)}%`);
+    write();
+    const timer = setInterval(write, 200);
+    return () => clearInterval(timer);
+  }, []);
+  return <p ref={ref} className="bp-painting" />;
 }
 
 function Things({ step, last }) {
@@ -93,14 +106,11 @@ export default function Interface({ activeStep, ready, failed, sizes }) {
 
   useEffect(() => setUi({ step: activeStep }), [activeStep]);
 
-  // loading (solid colour) -> lines (the house as a drawing) -> real
+  // loading (solid colour) -> lines (the house draws itself) -> real, see Blueprint.jsx
   useEffect(() => {
     if (!ready) return;
-    const timers = [
-      setTimeout(() => setUi({ phase: "lines" }), 500),
-      setTimeout(() => setUi({ phase: "real" }), 2300),
-    ];
-    return () => timers.forEach(clearTimeout);
+    const timer = setTimeout(() => setUi({ phase: "lines" }), 250);
+    return () => clearTimeout(timer);
   }, [ready]);
 
   // a place picked on the plan: contact and the small plan wait until the camera is there
@@ -117,7 +127,7 @@ export default function Interface({ activeStep, ready, failed, sizes }) {
 
   const { phase, step, open, map } = ui;
   const loading = phase === "loading";
-  const contact = phase === "real" && step === "contact" && arrived && !map;
+  const contact = phase === "real" && step === "contact" && arrived && !map && !open;
   return (
     <div className="bp" data-phase={phase} style={COLORS}>
       <div className="bp-cover" aria-hidden="true" />
@@ -132,6 +142,7 @@ export default function Interface({ activeStep, ready, failed, sizes }) {
         </button>
       )}
       {phase === "real" && !open && !map && <Things step={step} last={last} />}
+      {phase === "lines" && <Painting />}
       {phase === "real" && step === "intro" && !map && <p className="bp-scroll">Scroll to walk in</p>}
       {contact && (
         <section className="bp-contact" aria-label="Contact">

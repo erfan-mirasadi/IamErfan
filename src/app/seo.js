@@ -2,6 +2,11 @@ import { CONTACT, THINGS } from "@/components/blueprint/things";
 
 // What search engines and link previews get to know about the site. Nothing here is drawn.
 export const SITE = "https://iamerfan.me";
+// The two codes Google gives to the owner of the site. Empty: nothing of Google is loaded.
+export const GOOGLE = {
+  verification: "", // Search Console > HTML tag, only the text in content="..."
+  analytics: "", // Analytics > Data stream > Measurement ID, "G-..."
+};
 export const TITLE = "Erfan Mirasadi | Immersive 3D Portfolio, Three.js Developer";
 export const DESCRIPTION =
   "Walk through an immersive 3D house: the interactive portfolio of Erfan Mirasadi, creative front-end developer. Built with Three.js, React and WebGL.";
@@ -9,7 +14,7 @@ export const PREVIEW = {
   url: "/images/preview.jpg",
   width: 1200,
   height: 630,
-  alt: "The house by the sea: a terrace with palms, and a round window that shows the real room inside.",
+  alt: "Inside the 3D house: a lab full of glowing screens, and a round window with the sea behind it.",
 };
 
 export const KEYWORDS = [
@@ -52,7 +57,7 @@ const TECHNIQUES = [
   "Blender",
 ];
 
-const projects = THINGS.Workshop.filter(({ link }) => link).map(({ title, text, link }) => ({
+const projects = THINGS.Workshop.filter(({ link }) => link && !link.unlisted).map(({ title, text, link }) => ({
   "@type": "WebSite",
   name: title,
   url: link.url,

@@ -92,6 +92,18 @@
   text-shadow: var(--halo);
   animation: bp-in 0.7s 1.2s var(--ease) both;
 }
+.bp-painting {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--edge) + 34px);
+  margin: 0;
+  translate: -50% 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-shadow: var(--halo);
+  animation: bp-in 0.7s 1.8s var(--ease) both;
+}
 .bp-scroll::after {
   content: "";
   position: absolute;
@@ -380,8 +392,11 @@
 /* a phone on its side */
 @media (max-height: 500px) and (min-aspect-ratio: 1) {
   .bp-story { padding: var(--edge); }
-  .bp-story h2 { font-size: min(27vh, calc(41vw / (var(--letters) * var(--em)))); }
-  .bp-story p { margin-bottom: 0.5em; font-size: 15px; }
+  .bp-story > div { width: 50vw; }
+  .bp-story h2 { font-size: min(21vh, calc(41vw / (var(--letters) * var(--em)))); }
+  .bp-story p { max-width: 48ch; margin-bottom: 0.5em; font-size: 15px; }
+  .bp-story-actions { flex-wrap: nowrap; gap: 10px; margin-top: 14px; white-space: nowrap; }
+  .bp-solid, .bp-line { min-height: 44px; padding: 0 16px; font-size: 15px; }
 }
 @media (max-width: 700px), (max-aspect-ratio: 1), (max-height: 500px) {
   .bp { --instrument: 78px; }

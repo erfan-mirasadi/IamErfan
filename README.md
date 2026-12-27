@@ -1,5 +1,5 @@
 <div align="center">
-  <a href="https://iamerfan.me"><img src="docs/outside.jpg" width="100%" alt="The house by the sea: a terrace with palms, and a round window that shows the real room inside" /></a>
+  <a href="https://iamerfan.me"><img src="docs/house.jpg" width="100%" alt="Inside the house: a lab full of glowing screens, a round window with the sea behind it, a book and a setar on the floor" /></a>
   <br /><br />
   <img src="public/icons/icon.svg" width="64" alt="" />
   <h1>Erfan Mirasadi, the house</h1>
@@ -38,6 +38,7 @@ Everything that tells a story keeps a small hole in reality, where the drawing s
 | **Drawing** | One post-processing pass finds the edges of the scene from its depth and colours, and decides for every pixel whether it is drawn or real. |
 | **Camera** | A Theatre.js path. Every part of it has its own scroll distance, so there is time where there is something to see. |
 | **Screens** | Short films as video textures. They load late and only play while someone is looking. |
+| **Loading** | The drawing of the house needs only its shape, so that comes first and the house draws itself while the pictures on its walls arrive. How far the pen has come is the loading bar. |
 | **Weight** | About 540 meshes become one mesh per material while loading. Geometry is compressed with Draco, pictures with WebP. |
 
 Built with [Next.js](https://nextjs.org) 16, [React](https://react.dev) 19, [Three.js](https://threejs.org), [React Three Fiber](https://r3f.docs.pmnd.rs) 9, [Theatre.js](https://www.theatrejs.com), [postprocessing](https://github.com/pmndrs/postprocessing), GLSL, Tailwind CSS 4 and Blender.
