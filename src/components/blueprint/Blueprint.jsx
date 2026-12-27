@@ -23,6 +23,7 @@ import { THINGS } from "./things";
 import { getUi, look, setUi, subscribeUi } from "./state";
 import { placeAt } from "../portfolio3d/journey";
 import { paintProgress } from "../portfolio3d/loading/pictures";
+import { facadeUniforms } from "../portfolio3d/daylight/facade";
 
 const WAVE_REACH = 58; // meters: further than anything in the house
 // the round window by the gate, in world meters
@@ -398,6 +399,7 @@ export default function Blueprint({ effect }) {
     u("uPort").value.set(WINDOW.x, WINDOW.y, WINDOW.z, port ? WINDOW.radius * (1 + 2 * gone) : 0);
     u("uOpen").value = 2.2 * gone;
     u("uHush").value = port ? 0.72 * (1 - gone) : 0;
+    facadeUniforms.uFacadeSketch.value = port ? 1 - gone : 0; // the pen finds the holes in the wall by their light
     for (const [node, setReal] of alphas) setReal(keep.t > 0 && keep.node === node);
     // for the small map
     camera.getWorldDirection(_point);

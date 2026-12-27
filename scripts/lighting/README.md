@@ -36,6 +36,7 @@ one light denoised again with `3-denoise.py $WORK sun`.
 | `lost-light.mjs` | used by step 4: gives light back to surfaces the bake left black (modelled inside out, or panes with their corners buried in a frame) |
 | `open-sea.mjs` | used by step 4: the photographed sky shows a city, this continues its sea all around |
 | `detail-texture.mjs` | makes `surface-detail.webp`, the grain shared by all surfaces (run on its own: `node scripts/lighting/detail-texture.mjs .`) |
+| `boards-texture.mjs` | makes `boards.webp`, the planks of the terrace floor (`node scripts/lighting/boards-texture.mjs .`) |
 
 ## Where to change what
 

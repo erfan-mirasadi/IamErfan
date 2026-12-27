@@ -38,7 +38,7 @@ export function createTerrace(house) {
       cameraInHouse.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(toHouse);
       plants?.update(cameraInHouse, time);
       lights?.update(time, night);
-      vines.update(time, night);
+      vines.update(cameraInHouse);
       facadeUniforms.uFacadeTime.value = time;
       facadeUniforms.uFacadeNight.value = night;
     },

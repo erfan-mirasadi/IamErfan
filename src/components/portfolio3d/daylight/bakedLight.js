@@ -127,8 +127,9 @@ const facadeLights = [
     /* glsl */ `getDirectionalLightInfo( directionalLight, directLight );
       directLight.direction = ( viewMatrix * vec4( OUTSIDE_SUN, 0.0 ) ).xyz;
       directLight.color = sunOutside;
-      directLight.color *= smoothstep( 0.0, 0.12, dot( nonPerturbedNormal, directLight.direction ) )
-        * leafLight( vHousePlace ) * portalLight( vHousePlace ) * facadeShade;`,
+      float facesSun = smoothstep( 0.0, 0.12, dot( nonPerturbedNormal, directLight.direction ) ) * facadeShade;
+      facadeSun = facesSun > 0.0 ? leafLight( vHousePlace ) * portalLight( vHousePlace ) : 0.0;
+      directLight.color *= facesSun * facadeSun;`,
   ],
   // its shadows are written there too
   [/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^;]*;/, ""],

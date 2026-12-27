@@ -3,11 +3,18 @@ import { PLANTERS } from "../scene/outdoor/planters";
 
 // What the outside of the house is made of. The model's own pictures are too small for a wall
 // that fills the screen, so out here every surface is written in the shader instead, in real
-// size: smooth colored concrete with a few long joints, a portal of dark bronze turned on a
-// lathe and a floor of wet wooden boards. One program for all of it. The sun comes through
-// the palms of the terrace: their shadow moves over the wall.
+// size: sheets of black metal cut like the rays of a sun around the portal, pierced by rows of
+// holes that get smaller toward the end of each ray, a portal of dark bronze turned on a lathe
+// and a floor of wet wooden boards. At night the light behind the metal comes through: an
+// eclipse. One program for all of it. The sun comes through the palms of the terrace and the
+// ivy on the roof edge: their shadows move over the wall.
 
 const PORTAL = [-3.77, 1.91]; // middle of the round window (house coordinates)
+export const WALL_Z = 12.1; // front of the wall
+// later in the day than in the rooms: the light rakes over the wall instead of hitting it flat
+export const OUTSIDE_SUN = new THREE.Vector3(-0.56, 0.47, 0.682);
+// the piece of wall that uVineShade covers, see outdoor/createHangingVines.js
+export const VINE_SHADE = { x: -4.2, y: 1.4, width: 13, height: 4.9, pixels: 1024 };
 
 const POTS = PLANTERS.map(({ x, z, pot: [width] }) => `vec3( ${[x, z, width].map((n) => n.toFixed(2)).join(", ")} )`);
 
@@ -15,22 +22,25 @@ export const facadeUniforms = {
   uBoardMap: { value: null }, // red/green: slope, blue: tone. Eight boards on top of each other
   uDetailMap: { value: null }, // grain of all big surfaces, see bakedLight.js
   uLeafShade: { value: null }, // shadow of the terrace palms
+  uVineShade: { value: null }, // shadow of the ivy
   uFacadeTime: { value: 0 },
   uFacadeNight: { value: 0 },
-  uWallColor: { value: new THREE.Color("#a88775") },
+  uFacadeSketch: { value: 0 }, // 1 while the house is still a drawing, see Blueprint.jsx
+  uWallColor: { value: new THREE.Color("#3c3d41") },
   uFloorColor: { value: new THREE.Color("#6a5a4c") },
   uBronzeColor: { value: new THREE.Color("#4f4a46") },
   uHaloColor: { value: new THREE.Color("#ffb066") },
   uHaloDay: { value: 0.05 },
   uHaloNight: { value: 0.5 },
-  uStyle: { value: 1 },
 };
 
 export const facadeHead = /* glsl */ `
   uniform sampler2D uBoardMap;
   uniform sampler2D uLeafShade;
+  uniform sampler2D uVineShade;
   uniform float uFacadeTime;
   uniform float uFacadeNight;
+  uniform float uFacadeSketch;
   uniform vec3 uWallColor;
   uniform vec3 uFloorColor;
   uniform vec3 uBronzeColor;
@@ -41,10 +51,9 @@ export const facadeHead = /* glsl */ `
 
   const vec2 PORTAL = vec2( ${PORTAL.map((n) => n.toFixed(3)).join(", ")} );
   const float RIM = 1.767; // radius of the bronze
-  const float WALL_Z = 12.1;
+  const float WALL_Z = ${WALL_Z.toFixed(2)};
   const float RIM_Z = 12.2;
-  // later in the day than in the rooms: the light rakes over the wall instead of hitting it flat
-  const vec3 OUTSIDE_SUN = vec3( -0.560, 0.470, 0.682 );
+  const vec3 OUTSIDE_SUN = vec3( ${OUTSIDE_SUN.toArray().map((n) => n.toFixed(3)).join(", ")} );
 
   // x, z, width of the planters (outdoor/createPierPlants.js)
   const vec3 POTS[ ${POTS.length} ] = vec3[ ${POTS.length} ]( ${POTS.join(", ")} );
@@ -90,49 +99,65 @@ export const facadeHead = /* glsl */ `
     return vec4( slope, tone, gap );
   }
 
-  uniform float uStyle;
-  float around( float x, float period ) { return abs( fract( x / period ) - 0.5 ) * period; } // distance to the middle of a cell
+  // ---- the wall: twenty short sheets of metal around the portal, twenty long ones around those
+  const float SHEET = 6.2831853 / 20.0; // angle of one
+  const float INNER = RIM + 0.86; // the short ones end here
+  const float PITCH = 0.062; // from hole to hole
+  const float ROW = PITCH * 0.866;
 
-  // size of a hole in the pierced metal, 0..1: a corona that streams away from the portal
-  float corona( vec2 q ) {
-    vec2 d = q - PORTAL; float r = length( d ), a = atan( d.y, d.x );
-    float rays = 0.5 + 0.5 * sin( a * 9.0 + sin( r * 1.1 ) * 1.4 ) * sin( a * 5.0 - r * 0.7 + 1.0 );
-    return clamp( exp( - ( r - RIM ) * mix( 0.95, 0.24, rays ) ) * 1.08, 0.0, 1.0 );
-  }
-  const float HOLE = 0.062;
-  vec3 holeAt( vec2 q ) { // to its middle, radius
-    float row = floor( q.y / ( HOLE * 0.866 ) );
-    vec2 cell = vec2( ( floor( q.x / HOLE - 0.5 * mod( row, 2.0 ) ) + 0.5 + 0.5 * mod( row, 2.0 ) ) * HOLE, ( row + 0.5 ) * HOLE * 0.866 );
-    float size = corona( cell );
-    return vec3( q - cell, size < 0.16 || length( cell - PORTAL ) < RIM + 0.10 ? 0.0 : HOLE * 0.43 * size );
+  // size of the holes, 0..1. reach: length of the ray, wide: 0 in the middle of the sheet, 1 at its edge
+  float rayAt( float reach, float wide, float r ) {
+    return r < INNER
+      ? mix( 1.0, 0.68, ( r - RIM ) / ( INNER - RIM ) ) * ( 1.0 - 0.22 * wide * wide )
+      : 0.74 * ( 1.0 - ( r - INNER ) / ( reach * ( 1.0 - 0.72 * wide * sqrt( wide ) ) ) );
   }
 
-  // sunburst: distance to the nearest joint, number of the sheet
-  vec2 burst( vec2 q ) {
-    vec2 d = q - PORTAL; float r = length( d ), a = atan( d.y, d.x ) / 6.2831853;
-    float inner = RIM + 0.85;
-    float n = 20.0, turn = r < inner ? 0.0 : 0.5;
-    float at = a * n + turn;
-    float ray = abs( fract( at ) - 0.5 ); ray = ( 0.5 - ray ) * 6.2831853 / n * r;
-    return vec2( min( ray, abs( r - inner ) ), mod( floor( at ), n ) + ( r < inner ? 0.0 : 40.0 ) );
+  struct Sheet {
+    float number; // which sheet
+    float angle; // around the portal, in sheets
+    float joint; // distance to its edge
+    vec2 hole; // from the middle of the nearest hole, along the row and across it
+    float size; // radius of that hole
+    float ray; // how open the metal is around here
+  };
+  Sheet sheetAt( vec2 q ) {
+    vec2 d = q - PORTAL;
+    float r = length( d );
+    Sheet s;
+    s.angle = atan( d.y, d.x ) / SHEET;
+    float a = s.angle + ( r < INNER ? 0.0 : 0.5 );
+    s.number = mod( floor( a ), 20.0 ) + ( r < INNER ? 0.0 : 40.0 );
+    float turn = ( fract( a ) - 0.5 ) * SHEET;
+    s.joint = min( ( 0.5 * SHEET - abs( turn ) ) * r, abs( r - INNER ) );
+    // every long sheet carries one ray of the corona, long and short in turn
+    float reach = mix( 1.0, 2.3, hash1( vec2( s.number, 3.0 ) ) ) * ( mod( s.number, 2.0 ) < 0.5 ? 1.55 : 0.75 );
+    s.ray = max( rayAt( reach, abs( turn ) / ( 0.5 * SHEET ), r ), 0.0 );
+    // rows of holes around the portal, every second one moved by half a step
+    float row = floor( ( r - RIM - 0.09 ) / ROW );
+    float rowR = RIM + 0.09 + ( row + 0.5 ) * ROW;
+    float odd = 0.5 * mod( row, 2.0 );
+    float along = turn * rowR;
+    float middle = ( floor( along / PITCH + odd ) + 0.5 - odd ) * PITCH;
+    float room = 0.5 * SHEET * rowR - 0.042;
+    float size = rayAt( reach, abs( middle ) / ( 0.5 * SHEET * rowR ), rowR );
+    bool none = size < 0.17 || row < 0.0 || abs( middle ) > room || abs( rowR - INNER ) < 0.046;
+    s.hole = vec2( along - middle, r - rowR );
+    s.size = none ? 0.0 : size * PITCH * 0.42;
+    return s;
   }
 
-  // how deep the wall lies behind its front, in meters
-  float wallDepth( vec2 q ) {
-    float r = length( q - PORTAL ), t = r - RIM - 0.05;
-    if ( t < 0.0 ) return 0.0;
-    if ( uStyle < 1.5 ) return 0.085 * exp( - t * 0.17 ) * ( 0.5 - 0.5 * cos( 6.2831853 * t / 0.40 ) );
-    if ( uStyle < 2.5 ) return 0.014 * ( 1.0 - smoothstep( 0.004, 0.007, burst( q ).x ) );
-    float open = smoothstep( 0.06, 0.062, t );
-    if ( uStyle < 3.5 ) return 0.055 * open * smoothstep( 0.0275, 0.0295, around( q.x, 0.085 ) );
-    if ( uStyle < 4.5 ) { float x = around( q.x, 0.17 ) / 0.085; return 0.075 * open * ( 1.0 - sqrt( max( 1.0 - x * x, 0.0 ) ) ); }
-    if ( uStyle < 5.5 ) { vec3 h = holeAt( q ); return 0.012 * step( length( h.xy ), h.z ); }
-    return 0.02 * ( 1.0 - smoothstep( 0.008, 0.010, 0.775 - around( q.x + 0.42, 1.55 ) ) );
+  // the light behind the metal: hot next to the portal, embers at the end of the rays
+  vec3 lightBehind( float r, float sheet ) {
+    float far = r - RIM;
+    float breath = 0.86 + 0.14 * sin( r * 2.1 - uFacadeTime * 0.55 + sheet * 1.7 ); // slow waves run outward
+    vec3 color = mix( uHaloColor, vec3( 1.0, 0.24, 0.05 ), smoothstep( 0.2, 3.0, far ) );
+    return color * breath * mix( 0.045, 1.45, max( uFacadeNight, uFacadeSketch * 0.7 ) ) * ( 0.24 + 1.5 * exp( - far * 0.8 ) );
   }
 
   // where the sun's ray through this point meets the plane of the wall
   vec2 alongSun( vec3 p, float z ) { return p.xy + OUTSIDE_SUN.xy / OUTSIDE_SUN.z * ( z - p.z ); }
 
+  float facadeSun = 0.0; // how much sun gets here past the leaves and the portal
   // palm leaves between the sun and the house, moving in the wind
   float leafLight( vec3 p ) {
     vec2 at = alongSun( p, WALL_Z );
@@ -141,8 +166,12 @@ export const facadeHead = /* glsl */ `
     float near = textureLod( uLeafShade, uv + sway, 0.7 ).r;
     float far = textureLod( uLeafShade, uv * 0.62 + vec2( 0.37, 0.11 ) - sway * 0.6, 2.7 ).r;
     float light = ( 1.0 - near * 0.94 ) * ( 1.0 - far * 0.75 );
-    float roof = smoothstep( 2.0, 4.2, at.y ) * smoothstep( -2.6, -1.4, at.x );
-    if ( roof > 0.0 ) light *= 1.0 - roof * 0.9 * textureLod( uLeafShade, at * 0.52 + sway * 1.5, 1.8 ).r;
+    if ( light < 0.05 ) return light;
+    vec2 ivy = ( at - vec2( ${VINE_SHADE.x.toFixed(2)}, ${VINE_SHADE.y.toFixed(2)} ) ) / vec2( ${VINE_SHADE.width.toFixed(2)}, ${VINE_SHADE.height.toFixed(2)} );
+    if ( ivy.x > 0.0 && ivy.y > 0.0 && ivy.x < 1.0 && ivy.y < 1.0 ) {
+      ivy.x += sin( uFacadeTime * 1.25 + at.x * 2.0 + at.y ) * 0.0016 * ( 1.0 - ivy.y );
+      light *= 1.0 - 0.9 * textureLod( uVineShade, ivy, 0.8 ).r;
+    }
     return light;
   }
 
@@ -163,7 +192,6 @@ export const facadeSurface = /* glsl */ `
   float facadeShade = 1.0;
   float facadeMetal = 0.0;
   float facadeSheet = 0.0;
-  float facadeGlass = 0.0;
   bool facadeFloor = false;
   {
     vec3 p = vHousePlace;
@@ -203,76 +231,63 @@ export const facadeSurface = /* glsl */ `
       facadeGroove = vec3( - outward.y, outward.x, 0.0 );
       facadeMetal = 1.0;
     } else {
-      // ---- wall
+      // ---- wall: black metal
       bool side = facing.x > facing.z;
       bool top = facing.y > 0.7;
       vec3 q = top ? p.xzy : ( side ? p.zyx : p );
       bool front = ! side && ! top && p.z > 11.8;
-      float shade = 1.0, deep = 0.0, most = uStyle < 1.5 ? 0.085 : uStyle < 2.5 ? 0.014 : uStyle < 3.5 ? 0.055 : uStyle < 4.5 ? 0.075 : uStyle < 5.5 ? 0.012 : 0.02;
-      if ( ! side && ! top && flat3.z > 0.7 ) {
-        // follow the eye into the relief
-        vec3 eye = inverseTransformDirection( normalize( vViewPosition ), viewMatrix );
-        vec2 slide = - eye.xy / max( eye.z, 0.12 );
-        float before = 0.0, step1 = most / 14.0;
-        for ( int i = 0; i < 14; i ++ ) { if ( wallDepth( q.xy + slide * deep ) <= deep ) break; before = deep; deep += step1; }
-        for ( int i = 0; i < 4; i ++ ) { float mid = ( before + deep ) * 0.5; if ( wallDepth( q.xy + slide * mid ) <= mid ) deep = mid; else before = mid; }
-        q.xy += slide * deep;
-        // and the sun out of it
-        vec2 toSun = OUTSIDE_SUN.xy / OUTSIDE_SUN.z;
-        if ( deep > 0.0005 ) for ( int i = 1; i < 9; i ++ ) {
-          float up = deep * float( i ) / 8.0;
-          float under = ( deep - up ) - wallDepth( q.xy + toSun * up );
-          shade = min( shade, 1.0 - smoothstep( 0.0, most * 0.10, under - most * 0.02 ) );
-        }
-        float e = max( pixel, 0.0012 );
-        slope.x = clamp( ( wallDepth( q.xy + vec2( e, 0.0 ) ) - wallDepth( q.xy - vec2( e, 0.0 ) ) ) / ( 2.0 * e ), - 4.0, 4.0 );
-        slope.y = clamp( ( wallDepth( q.xy + vec2( 0.0, e ) ) - wallDepth( q.xy - vec2( 0.0, e ) ) ) / ( 2.0 * e ), - 4.0, 4.0 );
-      }
-      float sunk = deep / most;
-      vec3 fine = grainAt( q.xy * 1.7, 1.7, pixel );
-      float cloud = grainAt( q.xy * 0.061 + 0.3, 0.061, pixel ).z * 0.5 + 0.5;
-      float dirt = smoothstep( 0.2, - 1.05, p.y + ( cloud - 0.5 ) * 1.2 ) * 0.2;
-      vec2 bump = vec2( 0.0 );
-      metalnessFactor = 0.0;
-      facadeShade = shade;
+      float dirt = smoothstep( 0.2, - 1.05, p.y ) * 0.2;
       diffuseColor.rgb = uWallColor * ( 1.0 - dirt );
-      if ( uStyle < 1.5 ) { // white plaster, waves
-        diffuseColor.rgb *= 1.0 + ( cloud - 0.5 ) * 0.16 + fine.z * 0.05;
-        diffuseColor.rgb *= 1.0 - 0.22 * sunk;
-        roughnessFactor = 0.82; bump = fine.xy * 0.06;
-      } else if ( uStyle < 2.5 ) { // black sheets, brushed along the rays
-        vec2 b2 = burst( q.xy ); float id = hash1( vec2( b2.y, 4.0 ) );
-        vec2 along = normalize( q.xy - PORTAL );
-        vec3 brush = grainAt( vec2( atan( along.y, along.x ) * 6.0, r * 0.05 ), 1.2, pixel );
-        diffuseColor.rgb *= ( 0.8 + 0.4 * id + brush.z * 0.12 ) * ( 1.0 - 0.9 * sunk );
-        metalnessFactor = 0.6; roughnessFactor = 0.40 + ( id - 0.5 ) * 0.12 + brush.z * 0.06 + ( cloud - 0.5 ) * 0.2;
-        bump = ( vec2( hash1( vec2( b2.y, 1.0 ) ), hash1( vec2( b2.y, 2.0 ) ) ) - 0.5 ) * 0.09 + fine.xy * 0.02;
-        slope *= 0.5; facadeSheet = 1.0;
-        if ( front ) facadeGlow = uHaloColor * smoothstep( 0.3, 0.9, sunk ) * uFacadeNight * 5.0 * exp( - ( r - RIM ) * 0.75 ); // light in the joints
-      } else if ( uStyle < 3.5 ) { // wooden battens
-        float id = floor( q.x / 0.085 ), tint = hash1( vec2( id, 7.0 ) );
-        vec3 wood = grainAt( vec2( q.x * 2.6 + tint * 5.0 + sin( q.y * 1.7 + id ) * 0.02, q.y * 0.10 + tint * 3.0 ), 2.6, pixel );
-        diffuseColor.rgb *= mix( vec3( 0.78, 0.70, 0.62 ), vec3( 1.18, 1.16, 1.14 ), tint ) * ( 1.0 + wood.z * 0.75 );
-        diffuseColor.rgb *= sunk > 0.96 ? 0.05 : 1.0 - 0.75 * sunk;
-        roughnessFactor = 0.6 - wood.z * 0.15; bump = vec2( wood.x * 0.16, 0.0 );
-        facadeShade *= 1.0 - 0.5 * sunk;
-      } else if ( uStyle < 4.5 ) { // fluted concrete
-        diffuseColor.rgb *= ( 1.0 + ( cloud - 0.5 ) * 0.3 + fine.z * 0.09 ) * ( 1.0 - 0.5 * sunk * sunk );
-        roughnessFactor = 0.78; bump = fine.xy * 0.10;
-      } else if ( uStyle < 5.5 ) { // pierced metal, lit from inside
-        vec3 h = holeAt( q.xy ); float inside = sunk > 0.5 ? 1.0 : 0.0;
-        inside = mix( inside, smoothstep( pixel, - pixel, length( h.xy ) - h.z ), 0.6 );
-        diffuseColor.rgb *= ( 1.0 + ( cloud - 0.5 ) * 0.5 + fine.z * 0.08 ) * ( 1.0 - 0.96 * inside );
-        metalnessFactor = 0.7 * ( 1.0 - inside ); roughnessFactor = 0.5 + ( cloud - 0.5 ) * 0.3;
-        bump = fine.xy * 0.03; slope *= 0.25; facadeSheet = 1.0 - inside;
-        if ( ! side && ! top ) facadeGlow = uHaloColor * inside * mix( 0.12, 1.5, uFacadeNight ) * ( 0.25 + 1.6 * exp( - ( r - RIM ) * 0.55 ) );
-      } else { // dark glass
-        float id = floor( ( q.x + 0.42 ) / 1.55 );
-        bump = ( vec2( hash1( vec2( id, 1.0 ) ), hash1( vec2( id, 2.0 ) ) ) - 0.5 ) * 0.035 + vec2( sin( q.y * 1.9 + id * 2.0 ), sin( q.x * 2.3 + q.y * 0.8 + id ) ) * 0.004;
-        diffuseColor.rgb *= 1.0 - sunk;
-        metalnessFactor = 1.0 - sunk; roughnessFactor = mix( 0.045, 0.8, sunk ); facadeGlass = 1.0 - sunk; slope = vec3( 0.0 );
+      metalnessFactor = 0.6;
+      roughnessFactor = 0.42;
+      vec2 bump = vec2( 0.0 );
+      facadeSheet = 1.0;
+      if ( max( facing.z, max( facing.x, facing.y ) ) < 0.95 ) { // the rounded rail along the roof is powder coated
+        metalnessFactor = 0.2;
+        roughnessFactor = 0.75;
+        diffuseColor.rgb *= 0.6;
       }
-      slope = top ? vec3( bump.x, 0.0, bump.y ) : ( side ? vec3( 0.0, bump.y, bump.x ) : slope + vec3( bump, 0.0 ) );
+      if ( flat3.y < - 0.7 ) { // nothing shines on an underside
+        metalnessFactor = 0.0;
+        roughnessFactor = 0.9;
+        facadeShade = 0.15;
+      }
+      if ( ! side && ! top && flat3.z > 0.7 ) {
+        Sheet s = sheetAt( p.xy );
+        float tilt = hash1( vec2( s.number, 4.0 ) );
+        // brushed from the portal outward, no sheet hangs quite like the next one
+        vec3 brush = grainAt( vec2( s.angle * SHEET * 6.0, r * 0.05 ), 1.2, pixel );
+        float tone = tilt - 0.5;
+        diffuseColor.rgb *= 0.82 + 0.36 * tilt + brush.z * 0.12;
+        roughnessFactor += tone * 0.12 + brush.z * 0.06;
+        bump = vec2( tone, fract( tilt * 7.31 ) - 0.5 ) * 0.09;
+
+        // the joints, never thinner than a pixel but fainter instead
+        float wide = max( 0.0055, pixel * 0.7 );
+        float joint = ( 1.0 - smoothstep( wide * 0.7, wide * 1.3, s.joint ) ) * 0.0055 / wide * step( RIM + 0.04, r );
+
+        // the holes: the metal is as thick as a finger, seen from the side its cut shows
+        vec3 eye = inverseTransformDirection( normalize( vViewPosition ), viewMatrix );
+        vec2 slide = - eye.xy / max( eye.z, 0.2 ) * 0.011;
+        vec2 around = vec2( - outward.y, outward.x );
+        float away = length( s.hole );
+        vec2 toEdge = ( around * s.hole.x + outward * s.hole.y ) / max( away, 1e-4 );
+        float soft = 0.7 * length( vec2( dot( toEdge, dpx.xy ), dot( toEdge, dpy.xy ) ) ) + 1e-5;
+        float open = s.size > 0.0 ? smoothstep( soft, - soft, away - s.size ) : 0.0;
+        float through = s.size > 0.0 ? smoothstep( soft, - soft, length( s.hole + vec2( dot( slide, around ), dot( slide, outward ) ) ) - s.size ) : 0.0;
+        // far away a hole is smaller than a pixel: what is left is how open the metal is
+        float mean = 0.63 * s.ray * s.ray * step( 0.17, s.ray );
+        float melt = smoothstep( 0.25, 0.6, pixel / PITCH );
+        open = mix( open, mean, melt );
+        through = min( open, mix( through, mean * 0.8, melt ) );
+
+        diffuseColor.rgb *= ( 1.0 - 0.92 * joint ) * mix( 1.0, 0.45, open ) * ( 1.0 - 0.93 * through );
+        metalnessFactor *= 1.0 - open;
+        roughnessFactor = mix( roughnessFactor, 0.8, open );
+        facadeSheet = 1.0 - open;
+        facadeGlow = lightBehind( r, s.number ) * ( through + 0.30 * ( open - through ) + joint * 1.2 );
+      }
+      slope = top ? vec3( bump.x, 0.0, bump.y ) : ( side ? vec3( 0.0, bump.y, bump.x ) : vec3( bump, 0.0 ) );
       // the light behind the bronze
       if ( front ) facadeGlow += HALO * 14.0 * ( 1.0 - smoothstep( 0.012, 0.012 + max( 0.01, pixel ), abs( r - RIM - 0.012 ) ) );
     }
@@ -309,8 +324,10 @@ export const facadeMirror = /* glsl */ `
       float soft = 0.02 + t * material.roughness * 0.55;
       float inWall = ( 1.0 - smoothstep( 5.05 - soft, 5.05 + soft, hit.y ) ) * ( 1.0 - smoothstep( 8.6 - soft, 8.6 + soft, hit.x ) );
       float r = length( hit.xy - PORTAL );
-      vec3 wall = uWallColor * ( bakedLight + sunOutside * 0.62 * leafLight( vec3( hit.xy, WALL_Z ) ) / PI );
+      vec3 wall = uWallColor * ( bakedLight + sunOutside * 0.62 * ( 1.0 - 0.94 * textureLod( uLeafShade, hit.xy * 0.165 + vec2( 0.13, 0.30 ), 2.0 ).r ) / PI );
       wall += uWallColor * HALO * 0.42 / ( 0.05 + soft + pow2( max( r - RIM, 0.0 ) ) );
+      Sheet s = sheetAt( hit.xy );
+      wall += lightBehind( r, s.number ) * 0.5 * s.ray * s.ray;
       vec3 room = mix( vec3( 0.55, 0.38, 0.24 ), vec3( 0.62, 0.36, 0.17 ), uFacadeNight ) * 0.8;
       vec3 portal = mix( room, uBronzeColor * 0.35, smoothstep( 1.25 - soft, 1.25 + soft, r ) );
       wall = mix( portal, wall, smoothstep( RIM - soft, RIM + soft, r ) );
@@ -318,12 +335,6 @@ export const facadeMirror = /* glsl */ `
       seen = mix( seen, wall, inWall );
     }
     if ( facadeSheet > 0.0 ) seen = mix( vec3( luminance( seen ) ), seen, 0.45 ) * mix( 0.8, 0.5, uFacadeNight );
-    if ( facadeGlass > 0.0 ) {
-      // the palms behind the visitor stand in the glass too
-      vec2 to = toMirror.xy / max( toMirror.z, 0.15 );
-      float palms = textureLod( uLeafShade, vHousePlace.xy * 0.05 + to * 0.42 + vec2( 0.1, 0.0 ), 0.6 ).r * ( 1.0 - smoothstep( 0.25, 0.75, to.y + 0.1 * sin( to.x * 5.0 ) ) );
-      seen *= ( 1.0 - 0.88 * palms ) * mix( vec3( 1.6 ), vec3( 0.42, 0.55, 0.95 ), uFacadeNight );
-    }
     if ( facadeMetal > 0.0 ) {
       // the sky behind the visitor is deep orange: metal only keeps a hint of it
       seen = mix( vec3( luminance( seen ) ), seen, 0.25 ) * mix( vec3( 1.0 ), vec3( 0.16, 0.2, 0.34 ), uFacadeNight );
@@ -331,8 +342,7 @@ export const facadeMirror = /* glsl */ `
       vec3 sun = ( viewMatrix * vec4( OUTSIDE_SUN, 0.0 ) ).xyz;
       float across = dot( groove, normalize( sun + geometryViewDir ) );
       float wedge = pow( max( 1.0 - across * across, 0.0 ), 60.0 ) + 0.25 * pow( max( 1.0 - across * across, 0.0 ), 9.0 );
-      float open = portalLight( vHousePlace ) * leafLight( vHousePlace );
-      reflectedLight.directSpecular += sunOutside * material.specularColor * wedge * open * max( dot( geometryNormal, sun ), 0.0 ) * 0.55;
+      reflectedLight.directSpecular += sunOutside * material.specularColor * wedge * facadeSun * max( dot( geometryNormal, sun ), 0.0 ) * 0.55;
     }
     radiance += seen;
   }

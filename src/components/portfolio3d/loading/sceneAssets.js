@@ -15,8 +15,6 @@ export const PICTURES_PATH = "/textures/house/";
 export const DRACO_DECODER_PATH = "/draco/";
 // drei's "sunset" preset, packed from public/hdri/venice_sunset_1k.hdr by scripts/lighting
 export const ENV_MAP_URL = "/textures/sky-day.webp";
-// leaf cards of the hanging vines on the house front (scene/outdoor/createHangingVines.js)
-export const VINE_LEAVES_URL = "/textures/vine-leaves.webp";
 // baked light (daylight/bakedLight.js): two small panoramas of the living room ...
 export const ROOM_VIEW_URLS = {
   dayView: "/textures/room-day.webp",
@@ -27,8 +25,8 @@ export const LIGHT_MAPS = {
   dayMap: ["/textures/light-day.webp", 337034],
   lampMap: ["/textures/light-lamps.webp", 142048],
   detailMap: ["/textures/surface-detail.webp", 80158], // grain and scratches shared by all big surfaces
-  boardMap: ["/textures/boards.webp", 154496], // the facade (daylight/facade.js)
-  leafShade: ["/textures/leaf-shade.webp", 20000],
+  boardMap: ["/textures/boards.webp", 119920], // the terrace floor (daylight/facade.js)
+  leafShade: ["/textures/leaf-shade.webp", 28342], // the shadow of its palms
 };
 
 // <link rel="preload"> hints: the browser starts downloading these together with the
@@ -42,7 +40,7 @@ export const SCENE_PRELOADS = [
   `${DRACO_DECODER_PATH}draco_decoder.wasm`,
 ].map((href) => ({ href, as: "fetch", crossOrigin: "anonymous" }));
 // three's image loaders read these through an <img crossorigin="anonymous">
-for (const href of [ENV_MAP_URL, VINE_LEAVES_URL, ...Object.values(ROOM_VIEW_URLS)]) {
+for (const href of [ENV_MAP_URL, ...Object.values(ROOM_VIEW_URLS)]) {
   SCENE_PRELOADS.push({ href, as: "image", crossOrigin: "anonymous" });
 }
 

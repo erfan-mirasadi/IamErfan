@@ -14,7 +14,7 @@ import { ALL_EXTENSIONS, EXTTextureWebP, KHRDracoMeshCompression } from "@gltf-t
 import { dedup, prune } from "@gltf-transform/functions";
 import draco3d from "draco3dgltf";
 import sharp from "sharp";
-import { FloatType } from "three";
+import { FloatType, Matrix3, Matrix4, Vector3 } from "three";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import { createLightAround, INSIDE_OUT } from "./lost-light.mjs";
 import { openSea } from "./open-sea.mjs";
@@ -306,12 +306,13 @@ function cornersOfPanes(prim) {
 const PORTAL = [-3.77, 1.91]; // the round window
 const FRONT = 10.8; // just behind the front of the lower block
 
-/** Divides every triangle that crosses z, so each piece belongs to one side only. */
-function cutAlongZ(prim, first, z) {
+/** Divides the triangles that cross z (only those that `which` wants), so each piece belongs to
+    one side only. */
+function cutAlongZ(prim, first, z, which = () => true) {
   const added = new Map(); // edge -> the new corner on it
   const attributes = prim.listAttributes().map((accessor) => ({ accessor, size: accessor.getElementSize(), list: [...accessor.getArray()] }));
-  const place = [...placeOf.map.subarray(first * 3, (first + prim.getAttribute("POSITION").getCount()) * 3)];
-  const side = [...normalOf.map.subarray(first * 3, first * 3 + place.length)];
+  const place = prim.cut?.place ?? [...placeOf.map.subarray(first * 3, (first + prim.getAttribute("POSITION").getCount()) * 3)];
+  const side = prim.cut?.side ?? [...normalOf.map.subarray(first * 3, first * 3 + place.length)];
   const between = (a, b) => {
     const key = a < b ? `${a},${b}` : `${b},${a}`;
     if (!added.has(key)) {
@@ -329,7 +330,7 @@ function cutAlongZ(prim, first, z) {
     const corners = [index[t], index[t + 1], index[t + 2]];
     const front = corners.map((v) => place[v * 3 + 2] > z);
     const alone = front.findIndex((f, i) => f !== front[(i + 1) % 3] && f !== front[(i + 2) % 3]);
-    if (alone < 0) {
+    if (alone < 0 || !which(corners.map((v) => place.slice(v * 3, v * 3 + 3)), side.slice(corners[0] * 3, corners[0] * 3 + 3))) {
       pieces.push(...corners);
       continue;
     }
@@ -342,6 +343,79 @@ function cutAlongZ(prim, first, z) {
   prim.getIndices().setArray(new Uint32Array(pieces));
   prim.cut = { place, side };
 }
+
+// The front wall was modelled from panels with grooves, steps and more panels behind them.
+// Outside it is one even plane now, its pattern is written in the shader (daylight/facade.js),
+// and what stands behind that plane is never seen.
+const WALL = { left: -11.06, right: 1.22, bottom: -1.03, top: 5.1, z: 12.1 };
+const facade = doc
+  .createMaterial("Facade") // one material for everything out there: two draw calls instead of fourteen
+  .setDoubleSided(true)
+  .setBaseColorFactor([1, 1, 1, 1]);
+
+/** How close a triangle comes to the middle of the portal, seen from the front. */
+function toPortal(corners) {
+  const [a, b, c] = corners.map(([x, y]) => [x - PORTAL[0], y - PORTAL[1]]);
+  const turn = (p, q) => p[0] * q[1] - p[1] * q[0];
+  const sides = [turn(a, b), turn(b, c), turn(c, a)];
+  if (sides.every((s) => s > 0) || sides.every((s) => s < 0)) return 0;
+  const toEdge = (p, q) => {
+    const [dx, dy] = [q[0] - p[0], q[1] - p[1]];
+    const t = Math.min(Math.max(-(p[0] * dx + p[1] * dy) / (dx * dx + dy * dy || 1), 0), 1);
+    return Math.hypot(p[0] + dx * t, p[1] + dy * t);
+  };
+  return Math.min(toEdge(a, b), toEdge(b, c), toEdge(c, a));
+}
+
+/** The outside part of a surface with corners of its own, flattened. list: its triangles */
+function facadePart(prim, mesh, list, place, side) {
+  const node = root.listNodes().find((n) => n.getMesh() === mesh);
+  const toLocal = new Matrix4().fromArray(node.getWorldMatrix()).invert();
+  const turn = new Matrix3().setFromMatrix4(toLocal);
+  const corners = [...new Set(list)];
+  const spot = new Map();
+  for (const corner of corners) {
+    const at = place.slice(corner * 3, corner * 3 + 3);
+    const facing = side.slice(corner * 3, corner * 3 + 3);
+    const [x, y, z] = at;
+    if (z > 12 && z < 12.195 && Math.hypot(x - PORTAL[0], y - PORTAL[1]) > 1.8) {
+      at[2] = WALL.z;
+      if (Math.abs(x - 0.916) < 0.035) at[0] = 0.916; // the last open groove
+      if (y > 5.03 && y < 5.11) at[1] = 5.12; // up behind the cornice
+      if (y < -0.98) at[1] = -1.045; // down into the floor
+      if (facing[2] > 0.3) facing.splice(0, 3, 0, 0, 1);
+    }
+    spot.set(corner, { at, facing });
+  }
+  const seen = [];
+  for (let t = 0; t < list.length; t += 3) {
+    const three = [0, 1, 2].map((k) => spot.get(list[t + k]).at);
+    const [u, v] = [1, 2].map((k) => three[k].map((n, i) => n - three[0][i]));
+    if (Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) < 1e-7) continue;
+    const behind =
+      three.every(([x, y, z]) => z < 12.06 && x > WALL.left && x < WALL.right && y > WALL.bottom && y < WALL.top) && toPortal(three) > 1.79;
+    if (!behind) seen.push(list[t], list[t + 1], list[t + 2]);
+  }
+  if (!seen.length) return null;
+  const kept = [...new Set(seen)];
+  const number = new Map(kept.map((corner, i) => [corner, i]));
+  const part = doc.createPrimitive().setMaterial(facade);
+  for (const name of prim.listSemantics()) {
+    if (/^TEXCOORD_0|TANGENT|COLOR/.test(name)) continue; // no pictures out there
+    const old = prim.getAttribute(name);
+    const size = old.getElementSize();
+    const array = new (old.getArray().constructor)(kept.length * size);
+    kept.forEach((corner, i) => {
+      if (name === "POSITION") array.set(new Vector3(...spot.get(corner).at).applyMatrix4(toLocal).toArray(), i * 3);
+      else if (name === "NORMAL" && spot.get(corner).at[2] === WALL.z) array.set(new Vector3(...spot.get(corner).facing).applyMatrix3(turn).normalize().toArray(), i * 3);
+      else array.set(old.getArray().subarray(corner * size, (corner + 1) * size), i * size);
+    });
+    part.setAttribute(name, doc.createAccessor().setType(old.getType()).setArray(array).setNormalized(old.getNormalized()).setBuffer(buffer));
+  }
+  return part.setIndices(doc.createAccessor().setType("SCALAR").setArray(new Uint32Array(seen.map((c) => number.get(c)))).setBuffer(buffer));
+}
+
+const outsideOf = { before: 0, after: 0 };
 for (const mesh of root.listMeshes()) {
   for (const prim of mesh.listPrimitives()) {
     const { surface: id, light } = prim.getExtras();
@@ -378,9 +452,14 @@ for (const mesh of root.listMeshes()) {
 
     // the floor of the lower block runs under its front wall onto the terrace: cut it there
     if (light === "map" && /Floor|Straps/.test(prim.getMaterial().getName())) cutAlongZ(prim, first, FRONT);
+    // and the ceilings run on as the underside of both roof edges
+    if (light === "map" && /PanelWhiteTrimB|PanelsDecor/.test(prim.getMaterial().getName())) {
+      cutAlongZ(prim, first, 12.08, ([[, y]], facing) => facing[1] < -0.7 && y > 5);
+      cutAlongZ(prim, first, FRONT, ([[x, y]], facing) => facing[1] < -0.7 && y > 4.2 && x > 0.9);
+    }
 
-    // the front wall belongs to two worlds: what faces the terrace is made of concrete and
-    // bronze (daylight/facade.js) and mirrors the sky, the rest mirrors the room
+    // the front wall belongs to two worlds: what faces the terrace is made of metal and
+    // wood (daylight/facade.js) and mirrors the sky, the rest mirrors the room
     const position = prim.cut?.place ?? placeOf[light];
     const normal = prim.cut?.side ?? normalOf[light];
     const start = prim.cut ? 0 : first;
@@ -395,18 +474,24 @@ for (const mesh of root.listMeshes()) {
         z > 12.1 ||
         (z > 11.55 && facing > 0.05) ||
         (z > 11.75 && facing > -0.3 && Math.hypot(x - PORTAL[0], y - PORTAL[1]) < 1.79) || // its steps
+        (x > 1.2 && middle(normal, 0) > 0.9 && z > 10) || // the corner next to the lower block
         (x > 1.2 && z > FRONT); // the lower block on the right and the floor in front of it
       sides[outside ? "outside" : "room"].push(index[t], index[t + 1], index[t + 2]);
     }
-    const used = Object.entries(sides).filter(([, list]) => list.length);
-    used.forEach(([zone, list], i) => {
-      const part = i === 0 ? prim : prim.clone();
-      part.setExtras({ light, zone });
-      part.setIndices(doc.createAccessor().setType("SCALAR").setArray(new Uint32Array(list)).setBuffer(buffer));
-      if (i > 0) mesh.addPrimitive(part);
-    });
+    if (sides.outside.length) {
+      const own = (list) => (prim.cut ? list : Array.from(list.subarray(first * 3, (first + count) * 3)));
+      const part = facadePart(prim, mesh, sides.outside, own(position), own(normal));
+      if (part) mesh.addPrimitive(part.setExtras({ light, zone: "outside" }));
+      outsideOf.before += sides.outside.length / 3;
+      outsideOf.after += part ? part.getIndices().getCount() / 3 : 0;
+    }
+    if (sides.room.length) {
+      prim.setExtras({ light, zone: "room" });
+      prim.setIndices(doc.createAccessor().setType("SCALAR").setArray(new Uint32Array(sides.room)).setBuffer(buffer));
+    } else mesh.removePrimitive(prim);
   }
 }
+console.log(`outside: ${outsideOf.before} -> ${outsideOf.after} triangles`);
 
 // The bike arrived without its metals: everything was plastic with roughness ~0.9
 const METALS = {

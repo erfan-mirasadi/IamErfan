@@ -125,7 +125,7 @@ export function createTerraceRail(house) {
   };
   const concrete = findMaterial(house, CURB_MATERIAL);
   const curbMaterial = concrete?.clone() ?? standIn({ roughness: 0.9 });
-  curbMaterial.color.set("#8f7466"); // the colored concrete of the walls (daylight/facade.js)
+  curbMaterial.color.set("#3a3838"); // as dark as the metal of the walls (daylight/facade.js)
   if (concrete) ownMaterials.push(curbMaterial);
   const railMaterial =
     findMaterial(house, RAIL_MATERIAL) ??
