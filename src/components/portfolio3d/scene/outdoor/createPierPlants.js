@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { PLANTERS as SPOTS } from "./planters";
+import { facadeUniforms } from "../../daylight/facade";
 import { PALM_LEAVES as PALM, PALM_PLANTER as PLANTER } from "../model/houseNodes";
 
 // Potted fan palms along the sea edges of the front terrace, so the empty side of the
@@ -6,23 +8,7 @@ import { PALM_LEAVES as PALM, PALM_PLANTER as PLANTER } from "../model/houseNode
 // same geometry and materials (nothing new to download or upload), drawn as instanced
 // meshes, so all of them together cost two draw calls.
 
-// house model coordinates (same space as the GLB): spot on the terrace floor,
-// planter [width, height] (a bit taller than the kitchen one, like a tree tub),
-// palm size (bigger than the planter = grown into a small tree), turn.
-// They stand just inside the curb (see createTerraceRail).
 const FLOOR_Y = -1.021;
-const SPOTS = [
-  // right edge, from the house corner to the front corner
-  { x: 7.75, z: 12.45, pot: [1.15, 1.6], palm: 1.55, turn: 0.4 },
-  { x: 7.8, z: 13.8, pot: [0.95, 1.25], palm: 1.1, turn: 2.2 },
-  { x: 7.6, z: 14.95, pot: [1.3, 1.9], palm: 2.05, turn: 4.1 },
-  // front edge, coming toward the camera (only seen when looking to the right)
-  { x: 6.2, z: 14.9, pot: [1.0, 1.35], palm: 1.2, turn: 1.3 },
-  { x: 4.55, z: 14.8, pot: [1.15, 1.6], palm: 1.5, turn: 5.3 },
-  { x: 2.8, z: 14.8, pot: [0.95, 1.25], palm: 1.05, turn: 3.0 },
-  { x: 1.05, z: 14.82, pot: [1.05, 1.45], palm: 1.3, turn: 0.9 },
-];
-
 // sea breeze on the leaves (vertex shader only): the higher a leaf, the more it moves
 const WIND = new THREE.Vector2(0.07, 0.035); // house units at the top of a palm
 const PALM_HEIGHT = 3.4;
@@ -60,6 +46,33 @@ function windyLeaves(material) {
   };
   leaves.customProgramCacheKey = () => "terrace-palm-wind";
   return { material: leaves, time };
+}
+
+// Planters of dark cast stone. The kitchen one is glossy white with a yellow print on it, out
+// here in the sun it looked like a plastic bowl.
+function stonePlanter() {
+  const material = new THREE.MeshStandardMaterial({ color: "#3b3835", roughness: 0.78, metalness: 0, envMapIntensity: 0.6 });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uDetailMap = facadeUniforms.uDetailMap;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vPlace;")
+      .replace("#include <project_vertex>", "#include <project_vertex>\nvPlace = ( instanceMatrix * vec4( transformed, 1.0 ) ).xyz;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vPlace;\nuniform sampler2D uDetailMap;")
+      .replace(
+        "#include <normal_fragment_maps>",
+        /* glsl */ `
+        vec2 stoneAt = vec2( ( vPlace.x - vPlace.z ) * 0.9, vPlace.y );
+        vec3 stone = texture2D( uDetailMap, stoneAt * 1.9 ).xyz * 2.0 - 1.0;
+        float stain = texture2D( uDetailMap, stoneAt * 0.23 ).z;
+        normal = normalize( normal + vec3( stone.xy, 0.0 ) * 0.22 );
+        diffuseColor.rgb *= ( 1.0 + stone.z * 0.3 ) * ( 0.7 + stain * 0.7 );
+        diffuseColor.rgb *= mix( 0.35, 1.0, smoothstep( ${FLOOR_Y.toFixed(3)}, ${(FLOOR_Y + 0.5).toFixed(3)}, vPlace.y ) ); // darker toward the floor
+        roughnessFactor = clamp( roughnessFactor + stone.z * 0.2, 0.3, 1.0 );`,
+      );
+  };
+  material.customProgramCacheKey = () => "terrace-planter";
+  return material;
 }
 
 const _matrix = new THREE.Matrix4();
@@ -120,7 +133,8 @@ export function createPierPlants(house) {
   // both without the light baked for the kitchen
   const plain = (mesh) => mesh.material.userData.plain ?? mesh.material;
   const wind = windyLeaves(plain(palm));
-  const materials = [plain(planter), wind.material];
+  const stone = stonePlanter();
+  const materials = [stone, wind.material];
 
   const meshes = parts.map(({ source }, part) => {
     const mesh = new THREE.InstancedMesh(source.geometry, materials[part], SPOTS.length);
@@ -161,8 +175,9 @@ export function createPierPlants(house) {
       }
     },
     dispose() {
-      // geometry and the planter material belong to the house model
+      // the geometry belongs to the house model
       meshes.forEach((mesh) => mesh.dispose());
+      stone.dispose();
       wind.material.dispose();
     },
   };

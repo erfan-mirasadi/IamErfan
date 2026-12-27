@@ -123,8 +123,10 @@ export function createTerraceRail(house) {
     ownMaterials.push(material);
     return material;
   };
-  const curbMaterial =
-    findMaterial(house, CURB_MATERIAL) ?? standIn({ color: "#e4dccf", roughness: 0.9 });
+  const concrete = findMaterial(house, CURB_MATERIAL);
+  const curbMaterial = concrete?.clone() ?? standIn({ roughness: 0.9 });
+  curbMaterial.color.set("#8f7466"); // the colored concrete of the walls (daylight/facade.js)
+  if (concrete) ownMaterials.push(curbMaterial);
   const railMaterial =
     findMaterial(house, RAIL_MATERIAL) ??
     standIn({ color: "#c9cdd1", metalness: 1, roughness: 0.3 });

@@ -101,6 +101,8 @@ const FRAGMENT_COVERAGE = /* glsl */ `
 // at night the cool ambient light lifts these photos far more than the palms' leaves
 // (measured twice as bright and cyan): dim them and take the blue out as night falls
 const NIGHT_TINT = "vec3( 0.14, 0.13, 0.095 )";
+// and the full sun made them glow like plastic: the green of real ivy
+const DAY_TINT = "vec3( 0.5, 0.56, 0.42 )";
 
 function leafMaterial(map, time, night) {
   // matte like the palms' leaves (no sheen of the sky on them), soft edges like theirs
@@ -143,7 +145,7 @@ function leafMaterial(map, time, night) {
       .replace("#include <map_fragment>", FRAGMENT_COVERAGE)
       .replace(
         "#include <color_fragment>",
-        `#include <color_fragment>\n diffuseColor.rgb *= mix( vec3( 1.0 ), ${NIGHT_TINT}, uNight );`,
+        `#include <color_fragment>\n diffuseColor.rgb *= mix( ${DAY_TINT}, ${NIGHT_TINT}, uNight );`,
       );
   };
   material.customProgramCacheKey = () => "hanging-vine-cards";

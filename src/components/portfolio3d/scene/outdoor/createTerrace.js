@@ -3,6 +3,7 @@ import { createPierPlants } from "./createPierPlants";
 import { createTerraceRail } from "./createTerraceRail";
 import { createStringLights } from "./createStringLights";
 import { createHangingVines } from "./createHangingVines";
+import { facadeUniforms } from "../../daylight/facade";
 
 // Everything added onto the front terrace, in house model coordinates. The group lives
 // outside <Center> (so it never changes how the house gets centered) and copies the
@@ -38,6 +39,8 @@ export function createTerrace(house) {
       plants?.update(cameraInHouse, time);
       lights?.update(time, night);
       vines.update(time, night);
+      facadeUniforms.uFacadeTime.value = time;
+      facadeUniforms.uFacadeNight.value = night;
     },
     dispose() {
       parts.forEach((part) => part.dispose());

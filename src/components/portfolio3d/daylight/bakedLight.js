@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import data from "./bakedLight.data.json";
+import { facadeHead, facadeMirror, facadeSurface, facadeUniforms } from "./facade";
 
 // The house light is path traced offline (scripts/lighting) and only looked up here: soft
 // contact shadows, light bouncing off the floor, screens glowing on the desk. It comes in
@@ -12,7 +13,7 @@ import data from "./bakedLight.data.json";
 const uniforms = {
   uDayMap: { value: null },
   uLampMap: { value: null },
-  uDetailMap: { value: null },
+  uDetailMap: facadeUniforms.uDetailMap,
   uDayLight: { value: new THREE.Vector3(1, 1, 1) },
   uLampLight: { value: new THREE.Vector3() },
   uHouseOrigin: { value: new THREE.Vector3() }, // <Center> only moves the house
@@ -115,6 +116,27 @@ const loopEnd = "#pragma unroll_loop_end";
 const sunLoopEnd = fragmentSun.indexOf(loopEnd, fragmentSun.indexOf("facesSun")) + loopEnd.length;
 const fragmentLights = `${fragmentSun.slice(0, sunLoopEnd)}\n\t}\n${fragmentSun.slice(sunLoopEnd)}`;
 
+// outside the sun stands lower and shines through the palms (facade.js)
+const facadeLights = [
+  [
+    "DirectionalLight directionalLight;",
+    "vec3 sunOutside = mix( vec3( luminance( directionalLights[ 0 ].color ) ), directionalLights[ 0 ].color, mix( 0.62, 1.0, uFacadeNight ) ) * mix( 1.25, 1.0, uFacadeNight );\n\tDirectionalLight directionalLight;",
+  ],
+  [
+    "getDirectionalLightInfo( directionalLight, directLight );",
+    /* glsl */ `getDirectionalLightInfo( directionalLight, directLight );
+      directLight.direction = ( viewMatrix * vec4( OUTSIDE_SUN, 0.0 ) ).xyz;
+      directLight.color = sunOutside;
+      directLight.color *= smoothstep( 0.0, 0.12, dot( nonPerturbedNormal, directLight.direction ) )
+        * leafLight( vHousePlace ) * portalLight( vHousePlace ) * facadeShade;`,
+  ],
+  // its shadows are written there too
+  [/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^;]*;/, ""],
+].reduce((chunk, [from, to]) => {
+  if (!(from.test ? from.test(chunk) : chunk.includes(from))) console.warn("facade: three.js changed its light loop:", from);
+  return chunk.replace(from, to);
+}, THREE.ShaderChunk.lights_fragment_begin);
+
 const fragmentLight = /* glsl */ `
   #ifdef BAKED_MAP
     vec3 bakedLight = decodeLight( texture2D( uDayMap, vBakedUv ).rgb ) * uDayLight
@@ -146,6 +168,21 @@ const fragmentLight = /* glsl */ `
   #elif defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
     radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );
   #endif
+`;
+
+const facadeLight = /* glsl */ `
+  #ifdef BAKED_MAP
+    vec3 bakedLight = decodeLight( texture2D( uDayMap, vBakedUv ).rgb ) * uDayLight
+      + decodeLight( texture2D( uLampMap, vBakedUv ).rgb ) * uLampLight;
+  #else
+    vec3 bakedLight = vBakedDay * uDayLight + vBakedLamp * uLampLight;
+  #endif
+  bakedLight = max( bakedLight, 0.0 );
+  vec3 lightFrom = normalize( ( viewMatrix * vec4( 0.15, 0.9, 0.4, 0.0 ) ).xyz );
+  float relief = clamp( 1.0 + 0.9 * dot( normal - nonPerturbedNormal, lightFrom ), 0.35, 1.8 );
+  bakedLight *= mix( 0.36, 1.0, uFacadeNight ); // the sun carries the picture, not the sky
+  irradiance = ( bakedLight * relief * facadeShade + facadeHalo ) * PI;
+  ${facadeMirror}
 `;
 
 // floors and walls seen at a flat angle stay sharp instead of melting into a blur
@@ -182,18 +219,24 @@ function bakedVariant(source, { light, zone }) {
       ROOM_EYE: glslVec3(data.room.eye),
     }),
   };
+  if (!inRoom) {
+    // written in the shader, see facade.js
+    material.map = material.normalMap = material.roughnessMap = material.metalnessMap = null;
+    material.defines.FACADE = "";
+  }
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
+    Object.assign(shader.uniforms, uniforms, !inRoom && facadeUniforms);
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>\n${vertexHead}`)
       .replace("#include <project_vertex>", `#include <project_vertex>\n${vertexBody}`);
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <lights_pars_begin>", `#include <lights_pars_begin>\n${fragmentHead}`)
-      .replace("#include <normal_fragment_maps>", fragmentDetail)
-      .replace("#include <lights_fragment_begin>", fragmentLights)
-      .replace("#include <lights_fragment_maps>", fragmentLight);
+      .replace("#include <lights_pars_begin>", `#include <lights_pars_begin>\n${fragmentHead}${inRoom ? "" : facadeHead}`)
+      .replace("#include <normal_fragment_maps>", inRoom ? fragmentDetail : facadeSurface)
+      .replace("#include <lights_fragment_begin>", inRoom ? fragmentLights : facadeLights)
+      .replace("#include <lights_fragment_maps>", inRoom ? fragmentLight : facadeLight)
+      .replace("#include <emissivemap_fragment>", inRoom ? "#include <emissivemap_fragment>" : "totalEmissiveRadiance += facadeGlow;");
   };
-  material.customProgramCacheKey = () => "baked-light";
+  material.customProgramCacheKey = () => (inRoom ? "baked-light" : "facade");
   if (inRoom) {
     roomMaterials.add(material);
     if (roomView) material.envMap = roomView.texture; // a late one, like the bicycle
@@ -203,7 +246,9 @@ function bakedVariant(source, { light, zone }) {
 }
 
 /** Gives every surface of the house the material version that reads its baked light. */
-export function applyBakedLight(house, { dayMap, lampMap, detailMap }) {
+export function applyBakedLight(house, { dayMap, lampMap, detailMap, boardMap, leafShade }) {
+  facadeUniforms.uBoardMap.value = boardMap;
+  facadeUniforms.uLeafShade.value = leafShade;
   uniforms.uDetailMap.value = detailMap;
   uniforms.uDayMap.value = dayMap;
   uniforms.uLampMap.value = lampMap;

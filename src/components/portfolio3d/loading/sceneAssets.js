@@ -27,6 +27,8 @@ export const LIGHT_MAPS = {
   dayMap: ["/textures/light-day.webp", 337034],
   lampMap: ["/textures/light-lamps.webp", 142048],
   detailMap: ["/textures/surface-detail.webp", 80158], // grain and scratches shared by all big surfaces
+  boardMap: ["/textures/boards.webp", 154496], // the facade (daylight/facade.js)
+  leafShade: ["/textures/leaf-shade.webp", 20000],
 };
 
 // <link rel="preload"> hints: the browser starts downloading these together with the

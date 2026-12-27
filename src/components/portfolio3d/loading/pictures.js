@@ -71,8 +71,9 @@ export function createLightMaps() {
     map.name = url;
     // their UVs follow the glTF convention (v = 0 at the top)
     map.flipY = false;
-    if (key === "detailMap") map.wrapS = map.wrapT = RepeatWrapping;
+    if (!/^(day|lamp)Map$/.test(key)) map.wrapS = map.wrapT = RepeatWrapping;
     else Object.assign(map, { generateMipmaps: false, minFilter: LinearFilter });
+    if (key === "boardMap") map.anisotropy = 8;
     map.needsUpdate = true;
     maps[key] = map;
   }

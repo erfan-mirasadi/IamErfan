@@ -303,6 +303,45 @@ function cornersOfPanes(prim) {
   return found;
 }
 
+const PORTAL = [-3.77, 1.91]; // the round window
+const FRONT = 10.8; // just behind the front of the lower block
+
+/** Divides every triangle that crosses z, so each piece belongs to one side only. */
+function cutAlongZ(prim, first, z) {
+  const added = new Map(); // edge -> the new corner on it
+  const attributes = prim.listAttributes().map((accessor) => ({ accessor, size: accessor.getElementSize(), list: [...accessor.getArray()] }));
+  const place = [...placeOf.map.subarray(first * 3, (first + prim.getAttribute("POSITION").getCount()) * 3)];
+  const side = [...normalOf.map.subarray(first * 3, first * 3 + place.length)];
+  const between = (a, b) => {
+    const key = a < b ? `${a},${b}` : `${b},${a}`;
+    if (!added.has(key)) {
+      const t = (z - place[a * 3 + 2]) / (place[b * 3 + 2] - place[a * 3 + 2]);
+      added.set(key, place.length / 3);
+      for (const { list, size } of [...attributes, { list: place, size: 3 }, { list: side, size: 3 }]) {
+        for (let k = 0; k < size; k++) list.push(list[a * size + k] * (1 - t) + list[b * size + k] * t);
+      }
+    }
+    return added.get(key);
+  };
+  const index = prim.getIndices().getArray();
+  const pieces = [];
+  for (let t = 0; t < index.length; t += 3) {
+    const corners = [index[t], index[t + 1], index[t + 2]];
+    const front = corners.map((v) => place[v * 3 + 2] > z);
+    const alone = front.findIndex((f, i) => f !== front[(i + 1) % 3] && f !== front[(i + 2) % 3]);
+    if (alone < 0) {
+      pieces.push(...corners);
+      continue;
+    }
+    const [a, b, c] = [0, 1, 2].map((k) => corners[(alone + k) % 3]);
+    const [ab, ac] = [between(a, b), between(a, c)];
+    pieces.push(a, ab, ac, ab, b, c, ab, c, ac);
+  }
+  if (!added.size) return;
+  for (const { accessor, list } of attributes) accessor.setArray(new (accessor.getArray().constructor)(list));
+  prim.getIndices().setArray(new Uint32Array(pieces));
+  prim.cut = { place, side };
+}
 for (const mesh of root.listMeshes()) {
   for (const prim of mesh.listPrimitives()) {
     const { surface: id, light } = prim.getExtras();
@@ -337,17 +376,26 @@ for (const mesh of root.listMeshes()) {
       }
     }
 
-    // the front wall belongs to two worlds: what faces the terrace mirrors the sky, the
-    // rest mirrors the room
-    const position = placeOf[light];
-    const normal = normalOf[light];
+    // the floor of the lower block runs under its front wall onto the terrace: cut it there
+    if (light === "map" && /Floor|Straps/.test(prim.getMaterial().getName())) cutAlongZ(prim, first, FRONT);
+
+    // the front wall belongs to two worlds: what faces the terrace is made of concrete and
+    // bronze (daylight/facade.js) and mirrors the sky, the rest mirrors the room
+    const position = prim.cut?.place ?? placeOf[light];
+    const normal = prim.cut?.side ?? normalOf[light];
+    const start = prim.cut ? 0 : first;
     const index = prim.getIndices().getArray();
     const sides = { room: [], outside: [] };
     for (let t = 0; t < index.length; t += 3) {
-      const corners = [index[t], index[t + 1], index[t + 2]].map((v) => first + v);
-      const z = corners.reduce((s, v) => s + position[v * 3 + 2], 0) / 3;
-      const facing = corners.reduce((s, v) => s + normal[v * 3 + 2], 0) / 3;
-      const outside = z > 12.1 || (z > 11.55 && facing > 0.05);
+      const corners = [index[t], index[t + 1], index[t + 2]].map((v) => start + v);
+      const middle = (list, k) => corners.reduce((s, v) => s + list[v * 3 + k], 0) / 3;
+      const [x, y, z] = [0, 1, 2].map((k) => middle(position, k));
+      const facing = middle(normal, 2);
+      const outside =
+        z > 12.1 ||
+        (z > 11.55 && facing > 0.05) ||
+        (z > 11.75 && facing > -0.3 && Math.hypot(x - PORTAL[0], y - PORTAL[1]) < 1.79) || // its steps
+        (x > 1.2 && z > FRONT); // the lower block on the right and the floor in front of it
       sides[outside ? "outside" : "room"].push(index[t], index[t + 1], index[t + 2]);
     }
     const used = Object.entries(sides).filter(([, list]) => list.length);
