@@ -23,6 +23,11 @@ function goTo(place) {
   setUi({ map: false });
 }
 
+/** The pointer rests on a button: the wheel still belongs to the walk. */
+function scrollOn({ deltaY, deltaMode }) {
+  if (look.scroll.el) look.scroll.el.scrollTop += deltaY * (deltaMode === 1 ? 16 : 1);
+}
+
 /** Only on a slow connection: what the drawing is waiting for. */
 function Painting() {
   const ref = useRef(null);
@@ -33,6 +38,38 @@ function Painting() {
     return () => clearInterval(timer);
   }, []);
   return <p ref={ref} className="bp-painting" />;
+}
+
+const CONTACT_PLACE = PLACES.find(({ id }) => id === "contact");
+const LAST_ROOM = PLACES[PLACES.indexOf(CONTACT_PLACE) - 1];
+const PROJECTS = 9.5; // from here on the camera stands in front of the projects
+
+/** In the last room: there is one more page, and how far away it is. The words fill up with
+    every bit of scroll, when they are full the page is there. A click goes straight to it. */
+function Onward() {
+  const ref = useRef(null);
+  useEffect(() => {
+    const [from, to] = [scrollFor(PROJECTS), scrollFor(CONTACT_PLACE.time)];
+    let shown = -1;
+    let frame;
+    const write = () => {
+      if (!ref.current) return;
+      frame = requestAnimationFrame(write);
+      const done = Math.min(Math.max((scrollFor(look.scroll.at) - from) / (to - from), 0), 1);
+      if (Math.abs(done - shown) < 0.002) return;
+      shown = done;
+      ref.current.style.setProperty("--done", done.toFixed(3));
+      ref.current.dataset.away = done === 0;
+    };
+    write();
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return (
+    <button ref={ref} type="button" className="bp-scroll bp-onward" data-ui data-away="true" onClick={() => goTo(CONTACT_PLACE)}>
+      <span>Scroll to contact me</span>
+      <span aria-hidden="true">Scroll to contact me</span>
+    </button>
+  );
 }
 
 function Things({ step, last }) {
@@ -129,7 +166,7 @@ export default function Interface({ activeStep, ready, failed, sizes }) {
   const loading = phase === "loading";
   const contact = phase === "real" && step === "contact" && arrived && !map && !open;
   return (
-    <div className="bp" data-phase={phase} style={COLORS}>
+    <div className="bp" data-phase={phase} style={COLORS} onWheel={open || map ? undefined : scrollOn}>
       <div className="bp-cover" aria-hidden="true" />
       {!loading && (
         <div className="bp-head" data-away={Boolean(open || map)}>
@@ -144,6 +181,7 @@ export default function Interface({ activeStep, ready, failed, sizes }) {
       {phase === "real" && !open && !map && <Things step={step} last={last} />}
       {phase === "lines" && <Painting />}
       {phase === "real" && step === "intro" && !map && <p className="bp-scroll">Scroll to walk in</p>}
+      {phase === "real" && step === LAST_ROOM.id && arrived && !open && !map && <Onward />}
       {contact && (
         <section className="bp-contact" aria-label="Contact">
           <p>Erfan Mirasadi</p>

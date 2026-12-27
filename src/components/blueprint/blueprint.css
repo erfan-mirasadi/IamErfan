@@ -116,6 +116,42 @@
   transform-origin: top;
   animation: bp-draw 2.4s 1.8s var(--ease) infinite both;
 }
+/* the last room: the same line, but it is the visitor's scroll that draws it */
+.bp-onward {
+  padding: 10px 14px;
+  margin-bottom: -10px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: clamp(20px, 1.8vw, 30px);
+  font-weight: 700;
+  transition: opacity 0.5s, visibility 0.5s;
+  animation: bp-nudge 2.6s ease-in-out infinite;
+}
+.bp-onward[data-away="true"] { opacity: 0; visibility: hidden; }
+.bp-onward span { display: block; opacity: 0.55; }
+.bp-onward span + span {
+  position: absolute;
+  inset: 10px 14px;
+  opacity: 1;
+  text-shadow: none;
+  clip-path: inset(-4px calc(100% - var(--done, 0) * 100%) -4px 0);
+}
+.bp-onward::before,
+.bp-onward::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 1px);
+  top: calc(100% - 4px);
+  width: 2px;
+  height: 34px;
+  background: var(--ink);
+  transform-origin: top;
+  animation: none;
+}
+.bp-onward::before { opacity: 0.35; box-shadow: 0 0 0 1.5px var(--paper); }
+.bp-onward::after { box-shadow: none; scale: 1 var(--done, 0); }
+@keyframes bp-nudge { 0%, 60%, 100% { transform: none; } 80% { transform: translateY(5px); } }
 @keyframes bp-draw { 0% { scale: 1 0; } 55% { scale: 1 1; opacity: 1; } 100% { scale: 1 1; opacity: 0; } }
 
 /* the name next to a hole in the picture */
@@ -401,6 +437,7 @@
 @media (max-width: 700px), (max-aspect-ratio: 1), (max-height: 500px) {
   .bp { --instrument: 78px; }
   .bp-plan-open { font-size: 14px; }
+  .bp-onward { font-size: 17px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .bp *, .bp-plan { animation: none !important; transition-duration: 0.01s !important; }
