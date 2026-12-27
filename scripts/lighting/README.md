@@ -33,6 +33,7 @@ one light denoised again with `3-denoise.py $WORK sun`.
 | `3-denoise.py` | fills texels the bake missed and removes the noise |
 | `4-pack.mjs` | mixes the lights into the *day* and *lamp* layers and writes the files of the site |
 | `5-split.mjs` | takes the house apart: the shape loads first, then the pictures on it in the order of the walk (`picture-order.json`), the bicycle last |
+| `seen-from-gate.mjs` | used by step 5: finds out which surfaces and pictures the terrace shows. The rest is not drawn out there (`loading/gateView.js`), and the opening does not wait for it |
 | `lost-light.mjs` | used by step 4: gives light back to surfaces the bake left black (modelled inside out, or panes with their corners buried in a frame) |
 | `open-sea.mjs` | used by step 4: the photographed sky shows a city, this continues its sea all around |
 | `detail-texture.mjs` | makes `surface-detail.webp`, the grain shared by all surfaces (run on its own: `node scripts/lighting/detail-texture.mjs .`) |

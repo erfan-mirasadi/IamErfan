@@ -25,7 +25,7 @@ export const LIGHT_MAPS = {
   dayMap: ["/textures/light-day.webp", 337034],
   lampMap: ["/textures/light-lamps.webp", 142048],
   detailMap: ["/textures/surface-detail.webp", 80158], // grain and scratches shared by all big surfaces
-  boardMap: ["/textures/boards.webp", 119920], // the terrace floor (daylight/facade.js)
+  boardMap: ["/textures/boards.webp", 88478], // the terrace floor (daylight/facade.js)
   leafShade: ["/textures/leaf-shade.webp", 28342], // the shadow of its palms
 };
 

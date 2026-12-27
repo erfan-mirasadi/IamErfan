@@ -73,6 +73,11 @@ export function mergeStaticMeshes(root, keepNames) {
     for (const indexed of [true, false]) {
       const group = usable.filter((mesh) => Boolean(mesh.geometry.index) === indexed);
       if (group.length < 2) continue;
+      // what the terrace shows comes first, so out there the rest can be left out (gateView.js)
+      const isBehind = (mesh) => Boolean(mesh.geometry.userData.behind);
+      group.sort((a, b) => isBehind(a) - isBehind(b));
+      const corners = ({ geometry }) => (geometry.index ?? geometry.attributes.position).count;
+      const shown = group.reduce((sum, mesh) => sum + (isBehind(mesh) ? 0 : corners(mesh)), 0);
 
       // work on copies in root space, the originals stay valid if merging fails
       const copies = group.map((mesh) => {
@@ -85,6 +90,7 @@ export function mergeStaticMeshes(root, keepNames) {
       copies.forEach((copy) => copy.dispose());
       if (!geometry) continue; // incompatible attribute types: leave these alone
 
+      geometry.userData.shown = shown;
       const mesh = new Mesh(geometry, material);
       mesh.name = `merged:${material.name}`;
       mesh.castShadow = group.some((m) => m.castShadow);

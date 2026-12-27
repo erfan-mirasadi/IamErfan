@@ -12,7 +12,9 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import sharp from "sharp";
+import { seenFromGate } from "./seen-from-gate.mjs";
 
 const BICYCLE = "Bike"; // a node somewhere in it
 const repo = process.argv[2];
@@ -26,14 +28,49 @@ const bytesOf = (index) => {
 };
 const hash = (...parts) => parts.reduce((sum, part) => sum.update(part), createHash("sha1")).digest("hex").slice(0, 10);
 
+// ---------- what the terrace shows ----------
+const surfaces = await seenFromGate(fileURLToPath(new URL("house.glb", import.meta.url)));
+const firstPicture = model.images.map(() => 0); // how much of the first view a picture covers, 0..1
+const colorful = new Set(); // the ones with colors
+const imageOf = ({ index }) => model.textures[index].extensions?.EXT_texture_webp?.source ?? model.textures[index].source;
+model.meshes.forEach(({ primitives }, i) =>
+  primitives.forEach((primitive, k) => {
+    const { hits, opening } = surfaces.get(`${i}/${k}`);
+    if (!hits) primitive.extras = { ...primitive.extras, behind: true }; // see loading/gateView.js
+    (function visit(material) {
+      for (const [key, value] of Object.entries(material)) {
+        if (key.endsWith("Texture")) {
+          firstPicture[imageOf(value)] += opening;
+          if (/^(baseColor|emissive)/.test(key)) colorful.add(imageOf(value));
+        } else if (value && typeof value === "object") visit(value);
+      }
+    })(model.materials[primitive.material]);
+  }),
+);
+const triangles = (list) => list.reduce((sum, surface) => sum + surface.triangles, 0);
+const every = [...surfaces.values()];
+console.log(`the terrace shows ${triangles(every.filter(({ hits }) => hits))} of ${triangles(every)} triangles`);
+
 // ---------- pictures ----------
+// The opening waits for a picture only if it shows: a heavy one has to cover more of the view,
+// and one that only changes how a surface shines more than one with its colors.
+// The palms out there are copies of the one in the kitchen, so its pictures are always needed.
+const WORTH = { color: 16e6, shine: 4e6 }; // bytes for the whole view
+const PALM = /LIVISTONA|PLANTER_BOTTOM/;
+const palm = new Set();
+for (const material of model.materials.filter(({ name }) => PALM.test(name))) {
+  JSON.stringify(material, (key, value) => (key.endsWith("Texture") ? palm.add(imageOf(value)) && value : value));
+}
+const opens = (index, bytes) => palm.has(index) || firstPicture[index] * WORTH[colorful.has(index) ? "color" : "shine"] > bytes;
+
 // a picture is known by what is in it: the order survives a new export of the model
 const { gate, later } = JSON.parse(readFileSync(new URL("picture-order.json", import.meta.url)));
 const order = [...gate, ...later];
 const pictures = model.images.map((image, index) => {
   const bytes = Buffer.from(bytesOf(image.bufferView));
   const id = hash(bytes);
-  const place = order.indexOf(id);
+  let place = order.indexOf(id);
+  if (place >= 0 && place < gate.length && !opens(index, bytes.length)) place = gate.length - 0.5; // the first one after the opening
   // new content, new name: nothing old stays in a cache
   const name = `${id}.${image.mimeType === "image/jpeg" ? "jpg" : "webp"}`;
   return { index, image, bytes, name, place: place < 0 ? order.length : place };
@@ -142,7 +179,7 @@ for (const [name, nodes] of Object.entries({
 }
 
 const list = pictures.map(({ name, bytes }) => [name, bytes.length]);
-const first = pictures.filter(({ place }) => place < gate.length).length;
+const first = pictures.filter(({ place }) => place <= gate.length - 1).length;
 writeFileSync(
   join(repo, "src/components/portfolio3d/loading/pictures.data.json"),
   `${JSON.stringify({ version, gate: list.slice(0, first), later: list.slice(first) })}\n`,

@@ -48,8 +48,7 @@ const LEAF = [0.13, 0.05]; // length of a blade: at the edge, at the tip of a st
 // Lies in x/y, its stalk ends at the origin, the tip is at y 1, the upper side looks to +z.
 // Folded a little along its middle and bent back at the tip.
 const HALF = [
-  [0.13, -0.15],
-  [0.36, -0.08],
+  [0.36, -0.12],
   [0.25, 0.14],
   [0.52, 0.36],
   [0.24, 0.52],
@@ -60,7 +59,6 @@ function leafGeometry() {
   const height = (x, y) => Math.abs(x) * 0.42 - y * y * 0.22;
   const points = [
     [0, 0],
-    [0, 0.42],
     [0, 1],
     ...HALF,
     ...HALF.map(([x, y]) => [-x, y]),
@@ -68,20 +66,18 @@ function leafGeometry() {
     [0.022, -0.5],
   ];
   const index = [];
-  const [base, middle, tip] = [0, 1, 2];
+  const [base, tip] = [0, 1];
   for (const side of [0, 1]) {
-    const [a, b, c, d, e] = [0, 1, 2, 3, 4].map((i) => 3 + side * HALF.length + i);
+    const [a, b, c, d] = HALF.map((_, i) => 2 + side * HALF.length + i);
     const triangles = [
       [base, a, b],
-      [base, b, c],
-      [base, c, middle],
-      [middle, c, d],
-      [middle, d, e],
-      [middle, e, tip],
+      [base, b, d],
+      [b, c, d],
+      [base, d, tip],
     ];
     for (const [i, j, k] of triangles) index.push(...(side ? [i, k, j] : [i, j, k]));
   }
-  const stalk = 3 + 2 * HALF.length;
+  const stalk = 2 + 2 * HALF.length;
   index.push(stalk, stalk + 1, base);
 
   const geometry = new THREE.BufferGeometry();

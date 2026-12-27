@@ -15,16 +15,19 @@ export function createDepthFirst(meshes) {
   }
   const position = new Float32Array(vertices * 3);
   const index = new Uint32Array(corners);
+  // what the terrace shows comes first here too (gateView.js)
+  const shown = meshes.reduce((sum, { geometry }) => sum + geometry.userData.shown, 0);
   let v = 0;
-  let c = 0;
+  let front = 0;
+  let behind = shown;
   for (const { geometry } of meshes) {
     position.set(geometry.attributes.position.array, v * 3);
     const from = geometry.index.array;
-    for (let i = 0; i < from.length; i++) index[c + i] = from[i] + v;
+    for (let i = 0; i < from.length; i++) index[i < geometry.userData.shown ? front++ : behind++] = from[i] + v;
     v += geometry.attributes.position.count;
-    c += from.length;
   }
   const geometry = new BufferGeometry();
+  geometry.userData.shown = shown;
   geometry.setAttribute("position", new BufferAttribute(position, 3));
   geometry.setIndex(new BufferAttribute(index, 1));
 

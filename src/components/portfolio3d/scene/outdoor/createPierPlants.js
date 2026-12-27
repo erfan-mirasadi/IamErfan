@@ -15,6 +15,13 @@ const PALM_HEIGHT = 3.4;
 
 function windyLeaves(material) {
   const leaves = material.clone(); // same textures, only the vertex shader differs
+  // The leaves used to be blended, every one of them twice (back, front), all layers on top of
+  // each other. Cut out they are solid: what is behind a leaf is not drawn at all. The edges
+  // stay soft, they cover a part of the four samples of a pixel.
+  leaves.transparent = false;
+  leaves.depthWrite = true;
+  leaves.alphaTest = 0.4;
+  leaves.alphaToCoverage = true;
   const time = { value: 0 };
   leaves.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = time;

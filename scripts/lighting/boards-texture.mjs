@@ -118,6 +118,6 @@ for (let y = 0; y < SIZE; y++)
   }
 const file = join(process.argv[2], "public/textures/boards.webp");
 const { size } = await sharp(out, { raw: { width: SIZE, height: SIZE, channels: 3 } })
-  .webp({ quality: 60, smartSubsample: true, effort: 6 })
+  .webp({ quality: 42, smartSubsample: true, effort: 6 })
   .toFile(file);
 console.log("boards.webp", `${(size / 1024).toFixed(0)}KB`);
