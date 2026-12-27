@@ -1,8 +1,8 @@
 // A code editor that somebody is really typing in: key by key, in human rhythm, with a slip
 // now and then. Drawn on a small canvas, only the line that changes is painted again.
-const SIZE = [576, 848];
+const SIZE = [832, 496];
 const FONT = 'px ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace';
-const TEXT = { size: 20, line: 31, left: 58, top: 62 };
+const TEXT = { size: 25, line: 36, left: 70, top: 60 };
 const COLORS = {
   back: "#1b1b1d",
   bar: "#29292c",
@@ -20,7 +20,7 @@ const COLORS = {
 const FILES = [
   {
     name: "next-one.js",
-    written: 13, // lines that are already there when the visitor walks in
+    written: 8, // lines that are already there when the visitor walks in
     text: `// Next one. Still in the lab.
 import * as THREE from "three";
 import { ink, paper } from "./colors";
@@ -55,7 +55,7 @@ export function draw(scene, camera) {
   },
   {
     name: "wave.frag",
-    written: 8,
+    written: 6,
     text: `uniform sampler2D uHouse;
 uniform sampler2D uDepth;
 uniform vec3 uInk;

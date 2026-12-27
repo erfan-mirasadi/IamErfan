@@ -241,7 +241,7 @@
 .bp-contact a {
   --wide: 84%;
   font-family: "Anybody", "Arial Black", sans-serif;
-  font-size: min(13.4vw, 25vh);
+  font-size: min(12.6vw, 19.5vh);
   font-weight: 900;
   font-stretch: var(--wide);
   line-height: 0.94;
@@ -252,6 +252,7 @@
 }
 .bp-contact a:nth-of-type(2) { animation-delay: 0.08s; }
 .bp-contact a:nth-of-type(3) { animation-delay: 0.16s; }
+.bp-contact a:nth-of-type(4) { animation-delay: 0.24s; }
 .bp-contact a:hover,
 .bp-contact a:focus-visible {
   --wide: 146%;

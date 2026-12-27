@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CONTACT, PLACES, THINGS } from "./things";
 import { getUi, look, setUi, subscribeUi } from "./state";
+import { scrollFor } from "../portfolio3d/journey";
 import DayNight from "./DayNight";
 import Plan from "./Plan";
 import { INK, PAPER } from "./colors";
@@ -15,7 +16,7 @@ const useUi = () => useSyncExternalStore(subscribeUi, getUi, getUi);
 function goTo(place) {
   const { el } = look.scroll;
   if (!el) return;
-  const goal = place.stop / 10;
+  const goal = scrollFor(place.stop);
   look.scroll.goal = goal;
   el.scrollTop = goal * (el.scrollHeight - el.clientHeight);
   setUi({ map: false });

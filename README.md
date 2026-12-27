@@ -1,133 +1,70 @@
 <div align="center">
-  <img src="public/images/IMG_6140.png" width="100%" alt="Erfan's 3D Portfolio Banner" />
-
-  <br />
-  <br />
-
-  <h1>🏆 AWwWards Winner 2025 🏆</h1>
-  <h3>Step Inside a Digital Universe</h3>
-
+  <a href="https://iamerfan.me"><img src="docs/outside.jpg" width="100%" alt="The house by the sea: a terrace with palms, and a round window that shows the real room inside" /></a>
+  <br /><br />
+  <img src="public/icons/icon.svg" width="64" alt="" />
+  <h1>Erfan Mirasadi, the house</h1>
+  <p><strong>A portfolio you walk through. One house, one scroll, everything in it is real 3D.</strong></p>
   <p>
-    <strong>A next-generation, immersive 3D portfolio experience bridging the gap between imagination and modern web engineering.</strong>
+    <a href="https://iamerfan.me"><strong>Visit iamerfan.me</strong></a> ·
+    <a href="https://webgpu.com/showcase/erfan-mirasadis-three-js-theatre-js-portfolio/">Featured on WebGPU.com</a> ·
+    <a href="https://www.webdesignawards.io/nominees/erfan-mirasadi">Web Design Awards nominee</a>
   </p>
-
-  <p>
-    <a href="https://iamerfan.me">View Live Experience</a> •
-    <a href="#-the-experience">The Experience</a> •
-    <a href="#-technical-architecture">Architecture</a> •
-    <a href="#-getting-started">Getting Started</a>
-  </p>
-
-  <div>
-    <img src="https://img.shields.io/badge/Award-Site%20of%20the%20Year%202025-FFD700?style=for-the-badge&logoColor=black" alt="Award Winner 2025" />
-    <img src="https://img.shields.io/badge/WebGL-Three.js-000000?style=for-the-badge&logo=three.js&logoColor=white" alt="Three.js" />
-    <img src="https://img.shields.io/badge/Next.js-15.0%2B-black?style=for-the-badge&logo=next.js" alt="Next.js" />
-    <img src="https://img.shields.io/badge/React_Three_Fiber-9.0%2B-000000?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React Three Fiber" />
-    <img src="https://img.shields.io/badge/Blender-Optimized-F5792A?style=for-the-badge&logo=blender&logoColor=white" alt="Blender" />
-  </div>
 </div>
 
----
+## The idea
 
-## 🌟 The Experience
+The house starts as an architect's drawing: thin lines on matte black. Only the round window is real. With the first bit of scrolling the window opens, the whole house gets its colours, and the camera walks in.
 
-Welcome to a portfolio that defies conventional scrolling. Built from the ground up, this project transforms a standard web page into an **interactive, cinematic 3D environment**. Every object, every ray of light, and every shadow has been deliberately placed to guide you through a narrative of my technical journey and creative vision.
+Everything that tells a story keeps a small hole in reality, where the drawing shows through. Press one and the house turns back into lines, while the thing you pressed stays real.
 
-This project was recognized as a **2025 Web Design Award Winner** for its seamless integration of complex WebGL rendering, intuitive UX, and flawless frontend execution.
+<table>
+  <tr>
+    <td width="50%"><img src="docs/workshop.jpg" alt="The workshop: five screens, each plays its own project" /></td>
+    <td width="50%"><img src="docs/night.jpg" alt="The same house at night, with a book and a setar on the floor" /></td>
+  </tr>
+  <tr>
+    <td><strong>Workshop.</strong> Every project plays a short film of itself. On the last screen the next one is being typed, live.</td>
+    <td><strong>Night.</strong> The house follows the clock of the visitor. The little clock made of light turns day into night.</td>
+  </tr>
+</table>
 
-### ✨ Key Highlights
+<img src="docs/inside.jpg" width="100%" alt="Inside: the living room, the lab and the bike" />
 
-- 🎥 **Cinematic Camera Choreography**: Powered by **Theatre.js**, driving buttery-smooth, scroll-bound flight paths through the environment.
-- 🎨 **Bespoke 3D Modeling**: Entirely custom-modeled in **Blender**, featuring Draco compression to deliver high-fidelity meshes over the wire with minimal latency.
-- ⚡ **Zero-Compromise Performance**: Masterful React orchestration utilizing decoupled state loops (`useFrame`), memoization, and dynamic async imports (`next/dynamic`), ensuring 60FPS across devices despite heavy geometric payloads.
-- 💡 **Advanced WebGL Lighting & Post-Processing**: Real-time bloom, vignette, noise grain, and baked-in global illumination imitating physically based rendering (PBR).
+## How it is made
 
----
+| Part | What it does |
+| :-- | :-- |
+| **Light** | Calculated offline with path tracing and stored in small textures, once for daylight and once for the lamps. The page only mixes the two, so real bounced light costs almost nothing per frame. |
+| **Drawing** | One post-processing pass finds the edges of the scene from its depth and colours, and decides for every pixel whether it is drawn or real. |
+| **Camera** | A Theatre.js path. Every part of it has its own scroll distance, so there is time where there is something to see. |
+| **Screens** | Short films as video textures. They load late and only play while someone is looking. |
+| **Weight** | About 540 meshes become one mesh per material while loading. Geometry is compressed with Draco, pictures with WebP. |
 
-## 🏗️ Technical Architecture
+Built with [Next.js](https://nextjs.org) 16, [React](https://react.dev) 19, [Three.js](https://threejs.org), [React Three Fiber](https://r3f.docs.pmnd.rs) 9, [Theatre.js](https://www.theatrejs.com), [postprocessing](https://github.com/pmndrs/postprocessing), GLSL, Tailwind CSS 4 and Blender.
 
-This application represents the bleeding edge of the React ecosystem, leveraging React 19's concurrent rendering capabilities alongside the latest innovations in spatial computing for the web.
-
-### Core Stack
-
-| Layer            | Technologies                | Version      | Purpose                                                 |
-| :--------------- | :-------------------------- | :----------- | :------------------------------------------------------ |
-| **Framework**    | Next.js (App Router), React | 15.0+        | Server-side routing, SEO optimization, and hydration    |
-| **3D Rendering** | Three.js, React Three Fiber | 0.170+, 9.0+ | Declarative 3D scene graph and WebGL context management |
-| **Animation**    | Theatre.js                  | 0.7.2        | Keyframe animation timeline and scroll synchronization  |
-| **Styling**      | Tailwind CSS                | 4.0          | Utility-first styling for UI overlays and typography    |
-| **Optimization** | Draco, glTF-Transform       | Latest       | Asset compression and optimization                      |
-
----
-
-## 🎮 Interactive Anatomy
-
-The environment is designed to reward exploration. Raycasting is drastically optimized using spatial caching techniques to eliminate frame drops during interaction.
-
-- 🚪 **The Door Lock** — _Gatekeeping the introduction._
-- 🌍 **The Planets** — _Orbiting around deep technical skills and stack mastery._
-- 📚 **The Bookshelf** — _A library of knowledge, continuous learning, and philosophies._
-- 🎸 **The Setar** — _A nod to cultural roots and harmonic creativity._
-- 💼 **The Portfolio Pods** — _Interactive nodes housing detailed case studies of previous work._
-
----
-
-## 🚀 Getting Started
-
-If you wish to explore the source code or run the project locally to study the architecture:
-
-### Prerequisites
-
-- Yarn or bun (Yarn recommended)
-- A dedicated GPU or a modern integrated GPU (M-series Silicon, Intel Iris, etc.)
-
-### Installation
+## Run it
 
 ```bash
-# 1. Clone the repository
-git clone https://github.com/erfan-mirasadi/Portfolio.git
-
-# 2. Enter the directory
-cd Portfolio
-
-# 3. Install dependencies
+git clone https://github.com/erfan-mirasadi/IamErfan.git
+cd IamErfan
 yarn install
-
-# 4. Spin up the development server
 yarn dev
 ```
 
-Navigate to `http://localhost:3000` to enter the environment.
+Then open `http://localhost:3000`. `yarn build` writes the static site.
 
-### Production Build
+| Where | What |
+| :-- | :-- |
+| `src/components/portfolio3d` | the house: loading, light, outdoors, camera |
+| `src/components/blueprint` | the drawing and everything written on top of it |
+| `src/components/blueprint/things.js` | the texts, the places and the projects |
+| `src/components/portfolio3d/journey.js` | how far to scroll for every part of the walk |
+| `scripts/lighting` | calculates the light again after the model changes |
 
-```bash
-# Build the highly-optimized production bundle
-yarn build
+## Contact
 
-# Run the production server
-yarn start
-```
+[Upwork](https://www.upwork.com/freelancers/erfanmirasadi/) · [LinkedIn](https://www.linkedin.com/in/erfan-mirasadi) · [iamerfan.me](https://iamerfan.me)
 
----
+## License
 
-## 🏆 Performance Milestones
-
-Winning the **2025 Web Design Award** wasn't just about aesthetics; it was a triumph in **Web Performance**.
-
-- **Time To First Byte (TTFB)** minimized via Next.js Dynamic Imports and SSR deferment.
-- **Render blocking resources** bypassed by decoupling heavy geometries into background loaders.
-- **Memory Leaks** eliminated through rigorous garbage collection logic (`.dispose()`) on WebGL materials and geometries.
-
----
-
-## 📜 License & Copyright
-
-**© 2025 Erfan Mirasadi.** All Rights Reserved.
-
-_This is a proprietary personal portfolio. While the code is open for educational study and inspiration, commercial adoption, cloning, or redistribution of the 3D models and brand identity is strictly prohibited._
-
-<div align="center">
-  <br />
-  <p><i>"The web is not a page; it is a canvas."</i></p>
-</div>
+**© 2026 Erfan Mirasadi.** All rights reserved. The code is open to read and learn from. Copying the site, the 3D models or the identity, or using them commercially, is not allowed.

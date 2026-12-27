@@ -29,6 +29,16 @@ export const SKILL_SCREENS = [
   { name: "ScreenNextLeft", node: "KB3D_CPI_IntGarage021" },
 ];
 
+// Everything that belongs to the plants: the shelf they stand on, the curtain beside it and the
+// pots. Moved under "Plants", so the whole corner is picked, framed and kept real together.
+export const PLANT_CORNER = [
+  "KB3D_CPI_IntApartments002", // shelf with its lamp
+  "KB3D_CPI_IntApartments126", // curtain
+  "Plants003",
+  "Plants009",
+  "CEREUS_PERUVIANUS_MAT001_CEREUS_PERUVIANUS_MAT_02779",
+];
+
 // the kitchen palm, copied onto the terrace (scene/outdoor/createPierPlants.js)
 export const PALM_PLANTER = "PLANTER_TERRA_BASE_PLANTER_BOTTOM_CROSS_Mat_0001";
 export const PALM_LEAVES = "LIVISTONA_CHINENSIS_LIVISTONA_CHINENSIS_Mat_0002";

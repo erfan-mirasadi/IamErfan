@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import { clips, loadStills, openVideo } from "../portfolio3d/scene/model/screens";
 import { getUi, look, subscribeUi } from "./state";
 
-const NEAR = 0.72; // where on the path the clips start to download: at the far end of the lab
+const NEAR = 7.2; // where on the path the clips start to download: at the far end of the lab
 const SECONDS = 1.5; // drawing -> real
 const GAP = 0.35; // one screen after the other
 

@@ -8,13 +8,14 @@ import { setConsoleFunction } from "three";
 import HouseScene from "./scene/HouseScene";
 import TerraceLife from "./scene/TerraceLife";
 import DayNightController from "./daylight/DayNightController";
-import { getProject, val } from "@theatre/core";
+import { getProject } from "@theatre/core";
 import { SheetProvider, PerspectiveCamera } from "@theatre/r3f";
 import animationState from "../../lib/Portfolio.theatre-project-state.json";
 import Blueprint, { useBlueprintEffect } from "../blueprint/Blueprint";
 import Clips from "../blueprint/Clips";
 import Interface from "../blueprint/Interface";
 import { PLACES } from "../blueprint/things";
+import { PAGES, placeAt } from "./journey";
 import SmoothKeyboardNavigation from "./SmoothKeyboardNavigation";
 import CameraDragOrbit from "./CameraDragOrbit";
 import SceneWarmup from "./loading/SceneWarmup";
@@ -52,7 +53,7 @@ const sheet = project.sheet("Scene");
 // Scroll feel: the camera glides to the scroll position in ~0.2s instead of jumping
 // with every wheel notch, and never rushes through the house faster than ~3 screens/s
 const SCROLL_DAMPING = 0.2;
-const SCROLL_MAX_SPEED = 0.3;
+const SCROLL_MAX_SPEED = 3 / PAGES;
 
 // drives the module-level `sheet` (the same one SheetProvider hands to the camera)
 function AnimatedScene({ onActiveStepUpdate }) {
@@ -64,8 +65,7 @@ function AnimatedScene({ onActiveStepUpdate }) {
 
   useFrame(() => {
     if (!sheet) return;
-    const sequenceLength = val(sheet.sequence.pointer.length);
-    const position = scroll.offset * sequenceLength;
+    const position = placeAt(scroll.offset);
     // the scroll stands still most of the time: nothing to recompute then
     if (position === lastPositionRef.current) return;
     lastPositionRef.current = position;
@@ -137,7 +137,7 @@ export default function PortfolioViewer({ assetBytes }) {
           >
             {/* lower resolution on slow devices: see PerformanceMonitor in HouseScene */}
             <ScrollControls
-              pages={val(sheet.sequence.pointer.length) || 0}
+              pages={PAGES}
               damping={SCROLL_DAMPING}
               maxSpeed={SCROLL_MAX_SPEED}
             >

@@ -4,9 +4,9 @@ import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { MODEL_URL, DRACO_DECODER_PATH, ENV_MAP_URL, BAKED_LIGHT_URLS } from "./sceneAssets";
 import { mergeStaticMeshes } from "./mergeStaticMeshes";
 import { createDepthFirst } from "./createDepthFirst";
-import { KEEP_SEPARATE } from "../scene/model/houseNodes";
+import { KEEP_SEPARATE, PLANT_CORNER } from "../scene/model/houseNodes";
 import { printBook } from "../scene/model/bookPages";
-import { hangClips, hangTelevision, nameSkillScreens } from "../scene/model/screens";
+import { hangClips, hangTelevision, lightDoorLock, nameSkillScreens } from "../scene/model/screens";
 import { applyBakedLight } from "../daylight/bakedLight";
 import { unpackSky } from "./skyTexture";
 
@@ -75,6 +75,18 @@ async function loadBakedLight() {
   return Object.fromEntries(entries);
 }
 
+// the shelf, the curtain and the pots join the plants, with one mesh per material again
+function gatherPlants(house) {
+  const plants = house.getObjectByName("Plants");
+  if (!plants) return;
+  house.updateMatrixWorld(true);
+  for (const name of PLANT_CORNER) {
+    const part = house.getObjectByName(name);
+    if (part) plants.attach(part);
+  }
+  mergeStaticMeshes(plants, []);
+}
+
 // The house GLB (Draco geometry + WebP/JPEG textures), loaded once and cached
 export function loadHouseModel() {
   if (!modelPromise) {
@@ -93,6 +105,8 @@ export function loadHouseModel() {
         hangTelevision(gltf.scene);
         applyBakedLight(gltf.scene, bakedLight);
         hangClips(gltf.scene);
+        lightDoorLock(gltf.scene);
+        gatherPlants(gltf.scene);
         // ~540 meshes -> one per material (draw calls are the main cost per frame)
         const { merged } = mergeStaticMeshes(gltf.scene, KEEP_SEPARATE);
         gltf.scene.add(createDepthFirst(merged.filter((mesh) => mesh.geometry.index)));

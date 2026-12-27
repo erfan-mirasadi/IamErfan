@@ -28,6 +28,7 @@ const fragmentShader = /* glsl */ `
   uniform vec3 uInk;
   uniform vec3 uCrest;
   uniform vec4 uPort; // the round window: center, radius. Only what is behind it is real
+  uniform float uOpen; // and, while it opens, everything within this angle around it
 
   vec3 viewAt( const in vec2 uv, const in float depth ) {
     vec4 p = uUnproject * vec4( vec3( uv, depth ) * 2.0 - 1.0, 1.0 );
@@ -79,8 +80,14 @@ const fragmentShader = /* glsl */ `
       vec3 ray = place - eye;
       float k = ( uPort.z - eye.z ) / ray.z;
       float off = k > 0.0 ? length( eye.xy + ray.xy * k - uPort.xy ) - uPort.w : 1e3;
+      if ( uOpen > 0.0 ) {
+        vec3 aim = uPort.xyz - eye;
+        float open = ( acos( clamp( dot( normalize( ray ), normalize( aim ) ), - 1.0, 1.0 ) ) - uOpen ) * length( aim );
+        float melt = max( 0.6 - abs( off - open ), 0.0 );
+        off = min( off, open ) - melt * melt / 2.4;
+      }
       opening = smoothstep( - 0.004, 0.004, off );
-      glow = exp( - max( off, 0.0 ) * 2.4 ) * opening;
+      glow = exp( - max( off, 0.0 ) * ( 2.4 + 6.0 * uOpen ) ) * opening;
     }
     waveMask = max( waveMask, opening );
     float crest = uWave > 0.001 && uWave < 60.0 ? exp( - abs( front ) / ( 0.03 + 0.02 * uWave ) ) : 0.0;
@@ -127,7 +134,7 @@ const fragmentShader = /* glsl */ `
       float beside = uTall > 0.5 ? smoothstep( 0.42, 0.56, uv.y ) : smoothstep( 0.4, 0.6, uv.x );
       float strength = mix( 1.0, mix( 0.1, 0.5, beside * ( 1.0 - uQuiet ) ), uCalm * ( 1.0 - lensMask ) );
       vec3 drawing = mix( paper, uInk, ink * strength * ( 1.0 - uHush * ( 1.0 - glow ) ) );
-      drawing += vec3( 1.0, 0.66, 0.36 ) * glow * 0.34; // the lit room warms the wall around the window
+      drawing += vec3( 1.0, 0.66, 0.36 ) * glow * ( 0.08 + 0.36 * uHush ); // the lit room warms the wall around the window
       color = mix( color, drawing, mask );
     }
     color = mix( color, uInk, rim * step( 1e-3, field ) );
@@ -157,6 +164,7 @@ export class BlueprintEffect extends Effect {
           uQuiet: 0,
           uHush: 0,
           uPort: new Vector4(),
+          uOpen: 0,
           uKeep: 0,
           uPaper: new Color(PAPER),
           uShade: new Color(SHADE),

@@ -1,7 +1,7 @@
 {
-  "name": "Step Inside a 3D World — Erfan's Portfolio",
+  "name": "Erfan Mirasadi: immersive 3D portfolio",
   "short_name": "Erfan Mirasadi",
-  "description": "An award-winning 3D experience. Walk through a fully interactive 3D house built with Three.js, React & Blender. Explore projects, skills, and stories in an immersive WebGL experience — by Erfan Mirasadi.",
+  "description": "Walk through an immersive 3D house: the interactive portfolio of Erfan Mirasadi, creative front-end developer. Built with Three.js, React and WebGL.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#38373a",
@@ -9,19 +9,42 @@
   "orientation": "landscape-primary",
   "icons": [
     {
-      "src": "/images/IMG_6140.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
     },
     {
-      "src": "/images/IMG_6140.png",
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
-  "categories": ["portfolio", "3d", "art", "technology"],
+  "categories": [
+    "portfolio",
+    "3d",
+    "art",
+    "technology"
+  ],
   "lang": "en",
   "dir": "ltr"
 }

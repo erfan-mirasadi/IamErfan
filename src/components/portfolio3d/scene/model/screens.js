@@ -1,10 +1,12 @@
 import {
+  CanvasTexture,
   Color,
   LinearFilter,
   LinearMipmapLinearFilter,
   Matrix4,
   NoColorSpace,
   Quaternion,
+  SRGBColorSpace,
   Texture,
   TextureLoader,
   Vector3,
@@ -134,6 +136,42 @@ export function hangClips(house) {
     glass.material = clipMaterial(glass.material, clip);
     clips.set(node, clip);
   }
+}
+
+/** The logo of the site on the little display of the door lock: the round window with the sun in it. */
+export function lightDoorLock(house) {
+  // the lock has two lit parts, the keys and the display above them: the display is the higher one
+  let glass = null;
+  let top = -Infinity;
+  house.getObjectByName("doorLock")?.traverse((object) => {
+    if (!object.isMesh || !object.material.name.includes("ScreensGraphics")) return;
+    object.geometry.computeBoundingBox();
+    if (object.geometry.boundingBox.max.y > top) [glass, top] = [object, object.geometry.boundingBox.max.y];
+  });
+  if (!glass) return;
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [336, 400];
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#0b0b0c";
+  ctx.fillRect(0, 0, 336, 400);
+  ctx.translate(166, 200);
+  ctx.scale(3.1, 3.1);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 12;
+  ctx.stroke(new Path2D("M26.77 -22.55A35 35 0 1 0 26.77 22.55M-35 5H37"));
+  ctx.fillStyle = "#ffcf8a";
+  ctx.fill(new Path2D("M-13 -5A14 14 0 0 1 15 -5Z"));
+  const texture = new CanvasTexture(canvas);
+  Object.assign(texture, { colorSpace: SRGBColorSpace, flipY: false, anisotropy: 4 });
+  fillGlass(glass.geometry);
+  const source = glass.material;
+  const material = source.clone();
+  Object.assign(material, { map: null, normalMap: null, roughnessMap: null, metalnessMap: null });
+  Object.assign(material, { color: new Color(0x050506), roughness: 0.45, metalness: 0 });
+  Object.assign(material, { emissive: new Color(0xffffff), emissiveMap: texture, emissiveIntensity: 1.4 });
+  material.onBeforeCompile = source.onBeforeCompile;
+  material.customProgramCacheKey = source.customProgramCacheKey;
+  glass.material = material;
 }
 
 /** The still picture of every clip, for the way there and for browsers that do not play by themselves. */

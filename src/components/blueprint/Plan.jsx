@@ -76,7 +76,7 @@ export default function Plan({ view, step, sizes, onGo }) {
         percentRef.current.textContent = ""; // back on this screen later: nothing is downloading
       }
       if (wallsRef.current) wallsRef.current.style.strokeDashoffset = 1 - shown;
-      const time = look.scroll.at * 10;
+      const time = look.scroll.at;
       const here = along(time);
       youRef.current.setAttribute(
         "transform",

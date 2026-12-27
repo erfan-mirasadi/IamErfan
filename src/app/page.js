@@ -1,11 +1,13 @@
 import { statSync } from "node:fs";
 import path from "node:path";
 import { preload } from "react-dom";
+import { PLACES, THINGS } from "@/components/blueprint/things";
 import PortfolioViewer from "@/components/portfolio3d/Viewer";
 import {
   SCENE_PRELOADS,
   TRACKED_ASSETS,
 } from "@/components/portfolio3d/loading/sceneAssets";
+import { DESCRIPTION } from "./seo";
 
 // Real file sizes, read at build time, so the loading bar can follow the actual
 // download even when the server sends no Content-Length (or a compressed one).
@@ -21,15 +23,39 @@ function getAssetBytes() {
   return sizes;
 }
 
+/** The house in words, for screen readers and search engines: the same stories the rooms tell. */
+function TextVersion() {
+  return (
+    <div className="sr-only">
+      <h1>Erfan Mirasadi, creative front-end developer: an immersive 3D portfolio</h1>
+      <p>{DESCRIPTION}</p>
+      {PLACES.filter(({ id }) => THINGS[id]).map(({ id, name }) => (
+        <section key={id}>
+          <h2>{name}</h2>
+          {THINGS[id]
+            // two screens can tell the same story
+            .filter(({ title }, i, all) => all.findIndex((thing) => thing.title === title) === i)
+            .map(({ title, text }) => (
+              <article key={title}>
+                <h3>{title}</h3>
+                {text.map((line) => (
+                  <p key={line}>{line}</p>
+                ))}
+              </article>
+            ))}
+        </section>
+      ))}
+    </div>
+  );
+}
+
 export default function Home() {
   // <link rel="preload"> the 3D files so they download together with the HTML/JS
   for (const { href, ...options } of SCENE_PRELOADS) preload(href, options);
 
   return (
     <main>
-      <h1 className="sr-only">
-        Erfan Mirasadi — Creative Frontend & 3D Web Developer Portfolio
-      </h1>
+      <TextVersion />
       <PortfolioViewer assetBytes={getAssetBytes()} />
     </main>
   );

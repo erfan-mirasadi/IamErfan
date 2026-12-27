@@ -21,6 +21,7 @@ import {
 import { BlueprintEffect } from "./BlueprintEffect";
 import { THINGS } from "./things";
 import { getUi, look, setUi, subscribeUi } from "./state";
+import { placeAt } from "../portfolio3d/journey";
 
 const WAVE_REACH = 58; // meters: further than anything in the house
 // the round window by the gate, in world meters
@@ -293,7 +294,8 @@ export default function Blueprint({ effect }) {
     effect.camera = camera;
 
     // travelling: a place picked on the map, the house stays a drawing on the way there
-    look.scroll.at = scroll.offset;
+    const place = placeAt(scroll.offset);
+    look.scroll.at = place;
     if (look.scroll.goal !== null && Math.abs(scroll.offset - look.scroll.goal) < 0.0015) {
       look.scroll.goal = null;
       if (ui.step === "contact") look.calm.aim = 1;
@@ -322,7 +324,7 @@ export default function Blueprint({ effect }) {
       if (node) {
         _point.copy(spotOf(node, things[i - 1].pin)).project(camera);
         const { from = -1, to = 99 } = things[i - 1];
-        const faces = scroll.offset * 10 >= from && scroll.offset * 10 <= to;
+        const faces = place >= from && place <= to;
         const seen = faces && _point.z < 1 && Math.abs(_point.x) < 1.05 && Math.abs(_point.y) < 1.05;
         lens.x = (_point.x * 0.5 + 0.5) * size.width;
         lens.y = (0.5 - _point.y * 0.5) * size.height;
@@ -372,10 +374,13 @@ export default function Blueprint({ effect }) {
     u("uQuiet").value = damp(u("uQuiet").value, ui.open ? 0 : 1, 0.25, dt);
     u("uKeep").value = keep.t;
 
-    // the opening gives way to the real house while the camera walks in
-    const gone = MathUtils.smootherstep(scroll.offset * 10, 0.05, 0.62);
+    // The opening: the first bit of scrolling already opens the window, and it keeps growing until
+    // nothing of the drawing is left. The terrace and the sea are real before the camera has
+    // stepped back to look at them.
+    const gone = MathUtils.clamp(place / 0.15, 0, 1);
     const port = gone < 1 && !ui.open && !ui.map && ui.phase !== "loading";
-    u("uPort").value.set(WINDOW.x, WINDOW.y, WINDOW.z, port ? WINDOW.radius + 14 * gone ** 3 : 0);
+    u("uPort").value.set(WINDOW.x, WINDOW.y, WINDOW.z, port ? WINDOW.radius * (1 + 2 * gone) : 0);
+    u("uOpen").value = 2.2 * gone;
     u("uHush").value = port ? 0.72 * (1 - gone) : 0;
     for (const [name, setReal] of alphas.current) setReal(keep.t > 0 && keep.node?.name === name);
     // for the small map
@@ -397,7 +402,7 @@ export function focusCamera(camera, quaternion, width, height) {
   const distance = camera.position.distanceTo(center);
   const wide = width > height;
   const fit = (wide ? 1.3 : 1.9 * (height / width) * 0.55) / (focus.zoom ?? 1);
-  const fov = MathUtils.clamp(MathUtils.radToDeg(2 * Math.atan((radius * fit) / distance)), 14, wide ? 75 : camera.fov);
+  const fov = MathUtils.clamp(MathUtils.radToDeg(2 * Math.atan((radius * fit) / distance)), 14, wide ? 75 / Math.min(focus.zoom ?? 1, 1) : camera.fov);
   _turn.lookAt(camera.position, center, _aim.set(0, 1, 0));
   quaternion.setFromRotationMatrix(_turn);
   const half = Math.tan(MathUtils.degToRad(fov / 2));

@@ -42,6 +42,7 @@ export const THINGS = {
     {
       node: "Plants",
       label: "Plants",
+      zoom: 0.95,
       title: "Plants",
       text: [
         "That’s my plants. I keep it alive… somehow.",
@@ -132,7 +133,7 @@ export const THINGS = {
     },
     {
       node: "Project_2",
-      pin: [0.85, 0.8],
+      pin: [0.93, 0.42],
       label: "Sably",
       title: "Sably",
       text: [
@@ -143,7 +144,7 @@ export const THINGS = {
     },
     {
       node: "Project_3",
-      pin: [0.6, 0.16],
+      pin: [0.9, 0.74],
       label: "Voleryn Labs",
       zoom: 1.35,
       title: "Voleryn Labs",
@@ -154,11 +155,11 @@ export const THINGS = {
       link: { name: "Visit Voleryn Labs", url: "https://voleryn-labs.vercel.app/" },
     },
     {
-      node: "Project_5",
-      pin: [0.18, 0.7],
+      node: "Project_4",
+      pin: [0.2, 0.12],
       label: "Paper Menu",
       side: "left",
-      zoom: 1.35,
+      zoom: 1.2,
       title: "Paper Menu",
       text: [
         "The menu of a restaurant that does not exist, on paper that behaves like paper.",
@@ -166,11 +167,11 @@ export const THINGS = {
       ],
     },
     {
-      node: "Project_4",
-      pin: [0.2, 0.12],
+      node: "Project_5",
+      pin: [0.18, 0.7],
       label: "Next one",
       side: "left",
-      zoom: 1.2,
+      zoom: 1.35,
       title: "Next one",
       text: ["Project under construction. Actually it’s building in laboratory."],
     },
@@ -179,14 +180,16 @@ export const THINGS = {
 
 // what plays on the screens of the workshop: public/videos/<file>.mp4 and its still .webp
 export const CLIPS = {
-  Project_1: { file: "menu-3d", size: [720, 424] },
+  Project_1: { file: "menu-3d", size: [720, 484] },
+  Project_2: { file: "sably", size: [720, 432] },
   Project_3: { file: "voleryn-labs", size: [720, 490] },
-  Project_5: { file: "paper-menu", size: [720, 424] },
-  // written live, see liveCode.js; the model shows the picture of this glass the wrong way round
-  Project_4: { code: true, mirrored: true },
+  // the model shows the picture of this glass the wrong way round
+  Project_4: { file: "paper-menu", size: [432, 708], mirrored: true },
+  Project_5: { code: true }, // written live, see liveCode.js
 };
 
 export const CONTACT = [
+  { name: "Upwork", url: "https://www.upwork.com/freelancers/erfanmirasadi/" },
   { name: "LinkedIn", url: "https://www.linkedin.com/in/erfan-mirasadi" },
   { name: "GitHub", url: "https://github.com/erfan-mirasadi" },
   { name: "Email", url: "mailto:erfan.mirasadi@gmail.com" },
