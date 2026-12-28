@@ -1,19 +1,18 @@
-// The setar and the tar sound like the real ones, because they are: single notes of two recordings
-// (scripts/strings, credits in README.md). Every other pitch is the nearest of them, played a
-// little faster or slower. They only load once the visitor stands in front of the instruments.
+// The tar sounds like a real one, because it is: a single note of a recording (scripts/strings,
+// credits in README.md). Every other pitch is that note, played a little faster or slower. It only
+// loads once the visitor stands in front of the instruments.
 
 // A minor, like the music, from a low A up
 const STEPS = [0, 2, 3, 5, 7, 8, 10];
 export const SCALE = Array.from({ length: 22 }, (_, i) => 110 * 2 ** ((12 * Math.floor(i / 7) + STEPS[i % 7]) / 12));
 
 const KINDS = {
-  setar: { level: 0.62, notes: [["setar-low", 217.4], ["setar-mid", 244.6], ["setar-high", 436.6]] },
   tar: { level: 0.8, notes: [["tar", 294.4]] },
 };
 
 const files = new Map(); // name -> its bytes, then its sound
 
-/** Brings the recordings into the house, about 100 KB. Can be asked as often as one likes. */
+/** Brings the recording into the house, about 35 KB. Can be asked as often as one likes. */
 export function loadStrings() {
   if (files.size) return;
   for (const [name] of Object.values(KINDS).flatMap(({ notes }) => notes)) {

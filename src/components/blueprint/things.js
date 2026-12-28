@@ -34,11 +34,8 @@ export const THINGS = {
     {
       node: "doorLock",
       label: "Door",
-      title: "Nobody uses the door",
-      text: [
-        "This lock has never let anyone in. Everybody comes through the window, just like you.",
-        "I’m Erfan. You’re in now, so make yourself at home.",
-      ],
+      title: "Make yourself at home",
+      text: ["I’m Erfan. You’re in now."],
     },
   ],
   Garden: [
@@ -62,7 +59,7 @@ export const THINGS = {
       title: "Tar & Setar",
       text: [
         "A tar and a setar, two Persian instruments. Setar, the slim one, means three strings, and it has four. Off by one, long before programming.",
-        "Code has logic, music has soul. I need both. Go ahead, run over the strings.",
+        "Code has logic, music has soul. I need both. Go ahead, run over the strings of the tar.",
       ],
     },
     {

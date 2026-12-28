@@ -290,8 +290,8 @@ export function slideSound(seconds) {
 /** A relay. */
 export const tickSound = (at) => noise({ at, seconds: 0.03, from: 2600, to: 1800, q: 2, loudness: 0.22, decay: 0.006 });
 
-// ---------- the setar and the tar ----------
-/** The visitor comes near them: time to fetch and to tune their strings. */
+// ---------- the tar ----------
+/** The visitor comes near it: time to fetch and to tune its strings. */
 export const tune = () => {
   if (graph && wanted) tuneStrings(graph.context);
 };

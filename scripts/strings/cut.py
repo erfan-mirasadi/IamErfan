@@ -1,8 +1,8 @@
 """
-Cuts single notes of a real tar and a real setar out of two free recordings (see README.md) and
-makes them clean: the hiss of the room goes, the string rings out into silence.
+Cuts single notes of a real tar out of a free recording (see README.md) and makes them clean:
+the hiss of the room goes, the string rings out into silence.
 
-Usage: python cut.py <folder with tar.mp3 and setar.mp3> <public/strings>    (needs ffmpeg)
+Usage: python cut.py <folder with tar.mp3> <public/strings>    (needs ffmpeg)
 """
 import subprocess
 import sys
@@ -15,9 +15,6 @@ RATE = 44100
 # name: recording, where the pick hits, seconds, seconds of quiet room to learn the hiss from
 NOTES = {
     "tar": ("tar.mp3", 0.045, 3.4, None),
-    "setar-low": ("setar.mp3", 36.10, 1.9, (32.80, 32.95)),
-    "setar-mid": ("setar.mp3", 31.078, 1.8, (32.80, 32.95)),
-    "setar-high": ("setar.mp3", 108.26, 0.95, (32.80, 32.95)),
 }
 
 

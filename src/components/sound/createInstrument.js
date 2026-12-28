@@ -2,25 +2,13 @@ import { BufferAttribute, BufferGeometry, Color, CustomBlending, Mesh, OneFactor
 import { look } from "../blueprint/state";
 import { pluck } from "./sound";
 
-// The setar and the tar can be played: moving over their strings plucks them. On the body the
+// The tar can be played: moving over its strings plucks them. On the body the
 // strings sound open, up the neck every step is one note of the scale.
 
 // strings: from the bridge to the nut, in the space of the node, just in front of the real ones
 // across: the way they swing, body: the part of a string that lies over the body, steps: up the neck,
 // hello: seconds until it introduces itself
 const INSTRUMENTS = {
-  setar: {
-    strings: [
-      { bridge: [-0.402, -0.1, 0.9], nut: [-0.402, -0.085, -7.8], open: 4 },
-      { bridge: [-0.402, -0.007, 0.9], nut: [-0.402, -0.007, -7.8], open: 7 },
-      { bridge: [-0.402, 0.074, 0.9], nut: [-0.402, 0.058, -7.8], open: 9 },
-      { bridge: [-0.402, 0.128, 0.9], nut: [-0.402, 0.104, -7.8], open: 11 },
-    ],
-    across: [0, 1, 0],
-    body: 0.27,
-    steps: 10,
-    hello: 0.55,
-  },
   // three pairs, see STRINGS in scripts/tar/shape.py (millimeters)
   tar: {
     strings: [
@@ -31,7 +19,7 @@ const INSTRUMENTS = {
     across: [111, 0, 0],
     body: 0.33,
     steps: 7,
-    hello: 1.35,
+    hello: 0.55,
   },
 };
 const PIECES = 40;
@@ -101,7 +89,7 @@ function createBlur({ strings, across }) {
 const _a = new Vector3();
 const _b = new Vector3();
 
-/** kind: the name of its node, "setar" or "tar". */
+/** kind: the name of its node. */
 export function createInstrument(kind) {
   const { strings, body, steps, hello } = INSTRUMENTS[kind];
   const object = createBlur(INSTRUMENTS[kind]);

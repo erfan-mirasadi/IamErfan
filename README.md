@@ -38,7 +38,7 @@ Everything that tells a story keeps a small hole in reality, where the drawing s
 | **Drawing** | One post-processing pass finds the edges of the scene from its depth and colours, and decides for every pixel whether it is drawn or real. |
 | **Camera** | A path made in Theatre.js, played back by a few lines of code of its own. Every part of it has its own scroll distance, so there is time where there is something to see. |
 | **Screens** | Short films as video textures. They load late and only play while someone is looking. |
-| **Sound** | The music plays from the screens in the workshop: dull through the wall on the terrace, open once you climb in, and thin like a radio while the house is a drawing. The light behind the front wall and the rims of the small holes move with it. The strings of the setar and the tar can be plucked, every note comes from a recording of a real one. |
+| **Sound** | The music plays from the screens in the workshop: dull through the wall on the terrace, open once you climb in, and thin like a radio while the house is a drawing. The light behind the front wall and the rims of the small holes move with it. The strings of the tar can be plucked, every note comes from a recording of a real one. |
 | **Loading** | The drawing of the house needs only its shape, so that comes first and the house draws itself while the pictures on its walls arrive. How far the pen has come is the loading bar. It starts with only what one sees from the yard: the rooms follow while the visitor is still in front of the window. |
 | **Weight** | About 540 meshes become one mesh per material while loading. Geometry is compressed with Draco, pictures with WebP. |
 
@@ -64,13 +64,12 @@ Then open `http://localhost:3000`. `yarn build` writes the static site.
 | `src/components/sound` | the music, the strings and everything that moves with them |
 | `scripts/bicycle`, `scripts/tar` | build the bicycle and the tar out of their outlines |
 | `scripts/pontiac` | builds the car: a 1977 nose, hood and wheels on a body from 1970 |
-| `scripts/strings` | cuts the single notes of the setar and the tar out of the recordings |
+| `scripts/strings` | cuts the single notes of the tar out of the recording |
 | `scripts/lighting` | calculates the light again after the model changes |
 
 ## Credits
 
 - Car: doors, fenders, roof and windows come from ["1970 Pontiac Firebird Trans Am"](https://sketchfab.com/3d-models/1970-pontiac-firebird-trans-am-192ee303d279425b974ccfe4eb3edfff) by everhard, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), changed. Everything else on it is built in code.
-- Setar: ["Setar, Alireza Farrokhzadi"](https://freesound.org/s/256120/) by sonsbcnintercultural, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), cut into single notes and cleaned.
 - Tar: ["03-Tar-D4.wav"](https://freesound.org/s/200317/), CC0.
 
 ## Contact
