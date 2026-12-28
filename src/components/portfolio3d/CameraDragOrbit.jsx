@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { isTouchDevice, startGyroLook } from "./gyroLook";
 import { focusCamera } from "../blueprint/Blueprint";
 import { look as blueprint } from "../blueprint/state";
-import { flyIn, lensAt, LENS_END, opening, OPENING_END } from "./opening";
+import { flyIn, lensAt, LENS_END, opening, PATH_ALONE } from "./opening";
 
 const _focusQuat = new THREE.Quaternion();
 const _pose = new THREE.Quaternion(); // where the camera looks before anything is added
@@ -152,7 +152,7 @@ export default function CameraDragOrbit() {
     camera.position.copy(basePosition.current);
     _pose.copy(baseQuat.current);
     let zoom = baseZoom.current;
-    if (opening.place < OPENING_END) flyIn(camera.position, _pose, look.current);
+    if (opening.place < PATH_ALONE) flyIn(camera.position, _pose, look.current);
     if (opening.place < LENS_END) zoom = lensAt({ fov: baseFov.current, zoom, aspect: state.size.width / state.size.height });
     const lens = baseZoom.current / zoom; // a long lens turns less far for the same distance on screen
 

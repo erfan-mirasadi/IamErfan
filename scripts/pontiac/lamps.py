@@ -1,8 +1,9 @@
 """
-The four square headlights, as a photographer by the nose of the car sees them: real glass with
-its ribs and prisms, a silver bowl behind it, a bulb with its cap in the middle. All of that bends
-light too often for a browser, and the visitor hardly moves in front of them, so they are
-photographed here once. The shader only moves the picture a little with the eye.
+The four square headlights, as a photographer by the nose of the car sees them: a silver bowl cut
+off by a shelf above and below, a bulb with its cap in the middle, and in all of it the sky, the
+garden and the yard. That mirrors itself too often for a browser, and the visitor hardly moves in
+front of them, so they are photographed here once. The glass with its ribs and the frame around it
+stay out of the picture: carShader.js puts them in front, so the bowl lies deep behind them.
 
 Usage: python lamps.py <work dir> [samples]   (pip install bpy pillow numpy)
 Writes <work dir>/lamps.png: two rows of two. pack.mjs takes it from there.
@@ -19,7 +20,7 @@ samples = int(sys.argv[2]) if len(sys.argv) > 2 else 192
 EYE = np.array([2.84, 0.64, -0.656])
 LAMPS = [(0.885, 0.585, -0.469), (0.847, 0.585, -0.65), (0.885, 0.585, 0.469), (0.847, 0.585, 0.65)]
 HALF = (0.79, 0.50)  # of the glass, in tenths of a meter like everything below
-TILE = (256, 162)
+TILE = (320, 202)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -47,71 +48,69 @@ def material(name, **values):
     return made
 
 
-silver = material("silver", Base_Color=(0.86, 0.87, 0.86, 1), Metallic=1, Roughness=0.045)
-cap = material("cap", Base_Color=(0.62, 0.62, 0.60, 1), Metallic=1, Roughness=0.16)
-glass = material("glass", Base_Color=(0.80, 0.91, 0.84, 1), Roughness=0.0, IOR=1.5, Transmission_Weight=1)
+silver = material("silver", Base_Color=(0.90, 0.91, 0.91, 1), Metallic=1, Roughness=0.03)
+cap = material("cap", Base_Color=(0.50, 0.50, 0.49, 1), Metallic=1, Roughness=0.12)
+socket = material("socket", Base_Color=(0.05, 0.05, 0.05, 1), Metallic=0, Roughness=0.4)
 
-bump = lambda t: np.sqrt(np.clip(1 - (2 * (t - np.floor(t)) - 1) ** 2 * 0.94, 0, 1))  # round ribs side by side
-
-
-def pattern(x, y, outer):
-    """How thick the ribs on the inside of the glass are."""
-    middle = np.abs(x) < 0.31
-    ribs = 0.0085 * bump(x / 0.058)  # upright ones, they spread the light to the sides
-    fine = 0.0045 * bump(x / 0.036) + 0.0045 * bump(y / 0.05)  # pillows
-    side = np.where(y > 0.12, ribs, np.where(y < -0.22, fine, ribs * 0.55 + 0.012 * np.abs((y / 0.17) % 1 - 0.5)))
-    if outer:
-        spokes = np.abs(np.sin(np.arctan2(y, np.abs(x) - 0.25) * 3))
-        side = np.where(np.abs(y) < 0.2, 0.006 * bump(y / 0.082) + 0.003 * bump(x / 0.09), np.where(y > 0.2, 0.0065 * bump(x / 0.052), fine)) + 0.004 * (spokes < 0.035)
-        lens = np.where(np.abs(y) < 0.26, 0.075 * bump((y + 0.26) / 0.52), 0.011 * bump(y / 0.12) + 0.004 * bump(x / 0.05))
-    else:
-        lens = np.where(np.abs(y) < 0.24, 0.026 * bump((y + 0.24) / 0.16) + 0.004 * bump(x / 0.075), 0.02 * bump(y / 0.13) + 0.003 * bump(x / 0.04))
-    edge = np.minimum(HALF[0] - np.abs(x), HALF[1] - np.abs(y))
-    return np.where(middle, lens, side) * np.clip((edge - 0.02) / 0.03, 0, 1)
-
-
-def lamp(z, outer, side):
+def lamp():
     """One lamp around its own middle: x to the right as one looks at it, y up, z out."""
-    x, y = np.linspace(-HALF[0], HALF[0], 640), np.linspace(-HALF[1], HALF[1], 420)
+    f, deep = 0.235, 0.86
+    depth = lambda x, y: np.minimum(-deep + (x**2 + y**2) / (4 * f), -0.06)
+    x, y = np.linspace(-HALF[0], HALF[0], 300), np.linspace(-HALF[1], HALF[1], 220)
     X, Y = np.meshgrid(x, y, indexing="ij")
-    dome = 0.05 * (1 - (X / HALF[0]) ** 2 / 2 - (Y / HALF[1]) ** 2 / 2)
-    front = grid("front", X, Y, dome)
-    back = grid("back", X, Y, dome - 0.045 - pattern(X * side, Y, outer), flip=True)
-    x, y = np.linspace(-HALF[0], HALF[0], 220), np.linspace(-HALF[1], HALF[1], 160)
-    X, Y = np.meshgrid(x, y, indexing="ij")
-    f, deep = 0.27, 0.78
-    bowl = grid("bowl", X, Y, np.minimum(-deep + (X**2 + Y**2) / (4 * f), -0.1))
-    walls = []
+    # pressed metal is never quite true: a little unrest breaks up what it mirrors
+    unrest = 0.0006 * np.sin(X * 7.1 + 0.7) * np.sin(Y * 8.3 + 0.3) + 0.0002 * np.sin(X * 23 + Y * 17)
+    bowl = grid("bowl", X, Y, depth(X, Y) + unrest)
+    things = [bowl]
     for a, b in (((-1, -1), (1, -1)), ((1, -1), (1, 1)), ((1, 1), (-1, 1)), ((-1, 1), (-1, -1))):
-        t = np.linspace(0, 1, 60)
+        t = np.linspace(0, 1, 90)
         px, py = (HALF[k] * (a[k] + (b[k] - a[k]) * t) for k in (0, 1))
-        h = np.linspace(0, 1, 24)
-        low = np.minimum(-deep + (px**2 + py**2) / (4 * f), -0.1)
-        walls.append(grid("wall", np.outer(px, np.ones(24)), np.outer(py, np.ones(24)), low[:, None] + (0.03 - low[:, None]) * h, flip=True))
-    bpy.ops.mesh.primitive_cylinder_add(radius=0.075, depth=0.36, location=(0, 0, -deep + f + 0.06), rotation=(0, np.pi / 2, 0), vertices=48)
-    bulb = bpy.context.object
-    bpy.ops.object.shade_smooth()
-    for thing in (front, back):
-        thing.data.materials.append(glass)
-    for thing in (bowl, *walls):
+        h = np.linspace(0, 1, 40)
+        low = depth(px, py)
+        # the shelves open toward the glass, like the bowl does
+        lean = 1 + 0.05 * (h - 1)
+        things.append(grid("wall", np.outer(px, lean), np.outer(py, lean), low[:, None] + (0.03 - low[:, None]) * h, flip=True))
+    for thing in things:
         thing.data.materials.append(silver)
-    bulb.data.materials.append(cap)
-    return [front, back, bowl, bulb, *walls]
+    # the socket, and the bulb that looks out of it with a silver cap over its tip
+    for radius, length, z, look in ((0.135, 0.05, -deep + 0.03, socket), (0.085, 0.3, -deep + 0.17, cap)):
+        bpy.ops.mesh.primitive_cylinder_add(radius=radius, depth=length, location=(0, 0, z), vertices=64)
+        bpy.ops.object.shade_smooth_by_angle()
+        things.append(bpy.context.object)
+        things[-1].data.materials.append(look)
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.085, location=(0, 0, -deep + 0.32), segments=48, ring_count=24)
+    bpy.ops.object.shade_smooth()
+    things.append(bpy.context.object)
+    things[-1].data.materials.append(cap)
+    return things
 
 
 def around():
-    """What stands in front of the car: the evening sky, dark trees below it, the wet boards."""
-    h, w = 256, 512
+    """What stands in front of the car: a blue sky with bright clouds, the garden below it, the yard."""
+    h, w = 512, 1024
     up = np.radians(np.linspace(-90, 90, h))[:, None]
     turn = np.linspace(-np.pi, np.pi, w)[None]
     rng = np.random.default_rng(5)
-    trees = 0.075 + sum(rng.uniform(0.2, 1) * np.sin(turn * k + rng.uniform(0, 7)) for k in (3, 7, 13, 23, 41)) * 0.012
-    sky = 0.55 + 0.9 * np.exp(-((up / 0.35) ** 2)) + 1.6 * np.exp(-((up - 0.2) ** 2) / 0.03 - (turn - 0.5) ** 2 / 0.12)
-    warm = np.exp(-((up / 0.4) ** 2))
-    color = np.stack([sky * (0.92 + 0.2 * warm), sky * 0.95, sky * (1.02 - 0.24 * warm)], -1)
-    color = np.where((up < trees)[..., None], [0.018, 0.02, 0.016], color)
-    boards = 0.10 * (1 + 0.25 * np.sin(turn * 60)) * np.exp(up * 0.8) + 0.25 * np.exp(-((up + 0.16) / 0.1) ** 2)
-    color = np.where((up < -0.03)[..., None], boards[..., None] * [1.0, 0.8, 0.62], color)
+
+    def cloth(low, high, stretch=1.0):
+        """Soft noise out of many waves, the same on the left and the right edge."""
+        waves = [(rng.integers(low, high), rng.uniform(low, high) * stretch, rng.uniform(0, 7), rng.uniform(0.4, 1)) for _ in range(26)]
+        made = sum(size * np.sin(turn * k + up * m * np.sign(p - 3.5) + p) for k, m, p, size in waves)
+        return made / made.std()
+
+    mix = lambda a, b, t: np.asarray(a) * (1 - t[..., None]) + np.asarray(b) * t[..., None]
+    step = lambda x, a, b: np.clip((x - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((x - a) / (b - a), 0, 1))
+    all_of = lambda x: np.broadcast_to(x, (h, w))
+    color = mix([1.75, 1.68, 1.55], [0.42, 0.66, 1.05], step(all_of(up), 0.04, 0.5))
+    color = mix(color, [0.12, 0.25, 0.58], step(all_of(up), 0.45, 1.4))
+    clouds = step(cloth(2, 9, 2.4) + 0.5 * cloth(9, 24, 2.0), 0.25, 1.5) * step(all_of(up), 0.02, 0.2)
+    color = mix(color, [1.9, 1.85, 1.78], 0.85 * clouds)
+    color = color + np.array([3.6, 3.1, 2.4]) * np.exp(-((up - 0.62) ** 2) / 0.03 - (turn + 0.7) ** 2 / 0.05)[..., None]  # the sun behind a cloud
+    # what lies near the horizon fills half of a bowl one looks straight into, so it stays calm there
+    trees = 0.034 + 0.012 * cloth(2, 8)
+    color = np.where((up < trees)[..., None], np.array([0.13, 0.145, 0.09]) * (1 + 0.25 * np.clip(cloth(5, 20), -1.5, 1.5))[..., None], color)
+    boards = 0.11 + 0.75 * np.exp(-((up + 0.01) / 0.07) ** 2) + 0.16 * np.exp(-((up + 0.42) / 0.07) ** 2) + 0.03 * np.sin(turn * 7)
+    color = np.where((up < 0.0)[..., None], (boards * np.ones((h, w)))[..., None] * np.array([1.0, 0.88, 0.75]), color)
     picture = bpy.data.images.new("around", w, h, float_buffer=True)
     picture.pixels.foreach_set(np.concatenate([color, np.ones((h, w, 1))], -1).astype(np.float32).ravel())
     picture.pack()
@@ -135,7 +134,7 @@ links.new(sky.outputs[0], nodes["Background"].inputs[0])
 scene.render.engine = "CYCLES"
 scene.cycles.samples = samples
 scene.cycles.use_denoising = True
-scene.cycles.max_bounces = scene.cycles.transmission_bounces = scene.cycles.glossy_bounces = 14
+scene.cycles.max_bounces = scene.cycles.glossy_bounces = 10
 scene.cycles.sample_clamp_indirect = 6
 scene.view_settings.view_transform = "Standard"
 scene.render.resolution_x, scene.render.resolution_y = 640, 640
@@ -149,7 +148,7 @@ sheet = np.zeros((TILE[1] * 2, TILE[0] * 2, 3), np.uint8)
 from PIL import Image  # noqa: E402  (after bpy, it brings its own libraries)
 
 for k, (x, y, z) in enumerate(LAMPS):
-    things = lamp(z, outer=abs(z) > 0.56, side=-np.sign(z))
+    things = lamp()
     # as one looks at the car its right is on the left
     eye = Vector(((z - EYE[2]) * 10, (EYE[1] - y) * 10, (EYE[0] - x) * 10))
     camera.location = eye
@@ -161,7 +160,7 @@ for k, (x, y, z) in enumerate(LAMPS):
     # straightened: where every spot of the glass is in that picture
     look = np.array(camera.rotation_euler.to_matrix())
     u, v = np.meshgrid((np.arange(TILE[0]) + 0.5) / TILE[0] * 2 - 1, 1 - (np.arange(TILE[1]) + 0.5) / TILE[1] * 2)
-    spots = np.stack([u * HALF[0], v * HALF[1], 0.05 * (1 - u**2 / 2 - v**2 / 2)], -1) - np.array(eye)
+    spots = np.stack([u * HALF[0], v * HALF[1], 0 * u], -1) - np.array(eye)
     seen = spots @ look
     across, down = (seen[..., i] / -seen[..., 2] * away for i in (0, 1))
     picture = np.asarray(Image.open(scene.render.filepath).convert("RGB"), float)
