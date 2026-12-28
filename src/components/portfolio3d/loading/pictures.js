@@ -1,4 +1,4 @@
-import { LinearFilter, RepeatWrapping, Texture } from "three";
+import { LinearFilter, RepeatWrapping, Source, Texture } from "three";
 import { HOUSE_MAPS, PICTURES_PATH, YARD_MAPS } from "./sceneAssets";
 import list from "./pictures.data.json";
 
@@ -14,8 +14,10 @@ const early = list.early.map(([name, bytes]) => [PICTURES_PATH + name, bytes]);
 const late = list.late.map(([name, bytes]) => [PICTURES_PATH + name, bytes]);
 const YARD_BYTES = yard.reduce((sum, [, bytes]) => sum + bytes, 0);
 
-// one frame hands about this many pixels to the graphics card (one large picture or four small)
-const PIXELS_PER_FRAME = 1024 * 1024;
+// One frame hands about this many pixels to the graphics card. Behind the loader nobody sees a
+// frame that stops, so there it is about being ready sooner. Later it is a strip of a large
+// picture or a few small ones: a whole large one held up a frame for 60 ms, right beside the car.
+const PIXELS_PER_FRAME = { hidden: 4e6, seen: 512 * 1024 };
 
 const missing = new Set(yard.map(([url]) => url)); // what the first view still waits for
 const waiting = []; // downloaded and unpacked, on the way to the graphics card
@@ -109,20 +111,94 @@ export function hangPictures(scene, maps, loader) {
   hung(loader);
 }
 
+const AS_IT_IS = { premultiplyAlpha: "none", colorSpaceConversion: "none" };
+
+function hangWhole(gl, { url, textures }) {
+  const image = unpacked.get(url);
+  // another size needs new memory on the card, so the blur goes first
+  for (const texture of textures) texture.dispose();
+  for (const texture of textures) {
+    if (texture.image !== image) texture.image = image;
+    texture.needsUpdate = true;
+    gl.initTexture(texture);
+  }
+  missing.delete(url);
+}
+
+// A large picture gets its own memory first and is filled strip by strip. Until the last one is
+// there the surface keeps its blur, then all that show the picture share it.
+let filling = null;
+
+function startFilling(gl, job) {
+  const image = unpacked.get(job.url);
+  const fresh = job.textures[0].clone();
+  fresh.source = new Source(image);
+  fresh.source.dataReady = false; // only the memory for now
+  fresh.needsUpdate = true;
+  gl.initTexture(fresh);
+  filling = { ...job, image, fresh, row: 0, rows: Math.max(1, Math.floor(PIXELS_PER_FRAME.seen / image.width)), strip: null };
+  cutNextStrip(filling);
+}
+
+function cutNextStrip(job) {
+  job.strip = null;
+  const { image, row, rows } = job;
+  createImageBitmap(image, 0, row, image.width, Math.min(rows, image.height - row), AS_IT_IS).then(
+    (strip) => (job.strip = strip),
+    () => (job.strip = "whole"), // this browser can't: all of it at once then
+  );
+}
+
+function fillNextStrip(gl, job) {
+  const { fresh, image, strip } = job;
+  if (!strip) return 0;
+  if (strip === "whole") {
+    fresh.dispose();
+    hangWhole(gl, job);
+    filling = null;
+    return image.width * image.height;
+  }
+  const context = gl.getContext();
+  const { TEXTURE_2D, RGBA, UNSIGNED_BYTE } = context;
+  gl.state.bindTexture(TEXTURE_2D, gl.properties.get(fresh).__webglTexture);
+  context.pixelStorei(context.UNPACK_FLIP_Y_WEBGL, false);
+  context.pixelStorei(context.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  context.pixelStorei(context.UNPACK_COLORSPACE_CONVERSION_WEBGL, context.NONE);
+  context.texSubImage2D(TEXTURE_2D, 0, 0, job.row, RGBA, UNSIGNED_BYTE, strip);
+  const pixels = strip.width * strip.height;
+  job.row += strip.height;
+  strip.close();
+  if (job.row < image.height) {
+    cutNextStrip(job);
+    return pixels;
+  }
+  if (fresh.generateMipmaps) context.generateMipmap(TEXTURE_2D);
+  gl.state.unbindTexture();
+  fresh.source.dataReady = true;
+  for (const texture of job.textures) {
+    texture.dispose();
+    texture.source = fresh.source;
+    texture.version++; // look again, but nothing has to be sent
+    gl.initTexture(texture);
+  }
+  fresh.dispose();
+  missing.delete(job.url);
+  filling = null;
+  return pixels;
+}
+
 /** Every frame: gives the next pictures to the graphics card, never so many that the frame stops. */
-export function showNextPictures(gl) {
-  let pixels = 0;
-  while (waiting.length && pixels < PIXELS_PER_FRAME) {
-    const { url, textures } = waiting.shift();
-    const image = unpacked.get(url);
-    pixels += image.width * image.height;
-    // another size needs new memory on the card, so the blur goes first
-    for (const texture of textures) texture.dispose();
-    for (const texture of textures) {
-      if (texture.image !== image) texture.image = image;
-      texture.needsUpdate = true;
-      gl.initTexture(texture);
-    }
-    missing.delete(url);
+export function showNextPictures(gl, seen) {
+  let left = seen ? PIXELS_PER_FRAME.seen : PIXELS_PER_FRAME.hidden;
+  if (filling) left -= fillNextStrip(gl, filling);
+  while (waiting.length && !filling && left > 0) {
+    const { width, height } = unpacked.get(waiting[0].url);
+    const pixels = width * height;
+    const large = seen && pixels > PIXELS_PER_FRAME.seen;
+    // it only makes sense to cut what is unpacked already
+    if (large && unpacked.get(waiting[0].url) instanceof ImageBitmap) return startFilling(gl, waiting.shift());
+    if (pixels > left && left < PIXELS_PER_FRAME[seen ? "seen" : "hidden"]) return; // the next frame starts with it
+    hangWhole(gl, waiting.shift());
+    left -= pixels;
   }
 }

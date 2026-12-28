@@ -1,5 +1,4 @@
-import { BufferGeometry, Matrix4, Mesh } from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { BufferAttribute, BufferGeometry, Matrix3, Matrix4, Mesh, Vector3 } from "three";
 
 // The house arrives as ~540 separate meshes but only uses ~80 opaque materials.
 // Every mesh is its own draw call in every pass, so the static, opaque ones are merged
@@ -10,7 +9,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 const textureChannels = (material) => {
   const channels = new Set();
   for (const value of Object.values(material)) {
-    if (value?.isTexture) channels.add(value.channel);
+    if (value?.isTexture && !value.userData.blank) channels.add(value.channel);
   }
   return channels;
 };
@@ -51,13 +50,41 @@ export function staticMeshes(root, keepNames) {
   return meshes;
 }
 
+const _at = new Vector3();
+const _turn = new Matrix3();
+
+/** Writes `from` into `into`, starting with vertex `start`, moved by `matrix`. */
+function writeInto(into, from, start, name, matrix) {
+  if (name !== "position" && name !== "normal") {
+    into.array.set(from.array, start * into.itemSize);
+    return;
+  }
+  if (name === "normal") _turn.getNormalMatrix(matrix);
+  for (let i = 0; i < from.count; i++) {
+    _at.fromBufferAttribute(from, i);
+    if (name === "position") _at.applyMatrix4(matrix);
+    else _at.applyNormalMatrix(_turn);
+    into.setXYZ(start + i, _at.x, _at.y, _at.z);
+  }
+}
+
+// every mesh keeps its numbers the same way, or they can't become one
+const isAlike = (a, b) =>
+  !a.isInterleavedBufferAttribute &&
+  !b.isInterleavedBufferAttribute &&
+  a.array.constructor === b.array.constructor &&
+  a.itemSize === b.itemSize &&
+  a.normalized === b.normalized;
+
 /**
  * Merges the static opaque meshes under `root` per material, in `root`'s space.
  * `guest`: another root in the same place, what is merged of it moves over to `root`.
  * `keepNames`: nodes (and everything under them) that must stay untouched.
- * Returns the work in steps, one per material, so it can be spread over many frames.
+ * It is a lot of work, so it pauses after every mesh: whoever calls it can wait for the next frame.
+ * A finished one comes as { mesh, swap }: nothing changes until swap() puts it in the place of the
+ * meshes it was made of.
  */
-export function planMerge(root, keepNames, guest = null) {
+export function* mergeSlowly(root, keepNames, guest = null) {
   const byMaterial = new Map();
   const toRoot = new Map(); // mesh -> its place in the root it comes from
   for (const from of [root, guest]) {
@@ -69,52 +96,62 @@ export function planMerge(root, keepNames, guest = null) {
       byMaterial.set(mesh.material, [...(byMaterial.get(mesh.material) ?? []), mesh]);
     }
   }
+  yield null;
 
-  const steps = [];
   for (const [material, meshes] of byMaterial) {
     const attributes = neededAttributes(material);
-    const usable = meshes.filter((mesh) =>
-      attributes.every((name) => mesh.geometry.attributes[name]),
-    );
-    // mergeGeometries needs all of them indexed or all of them not
-    for (const indexed of [true, false]) {
-      const group = usable.filter((mesh) => Boolean(mesh.geometry.index) === indexed);
-      if (group.length < 2) continue;
-      steps.push(() => {
-        // what the terrace shows comes first, so out there the rest can be left out (gateView.js)
-        const isBehind = (mesh) => Boolean(mesh.geometry.userData.behind);
-        group.sort((a, b) => isBehind(a) - isBehind(b));
-        const corners = ({ geometry }) => (geometry.index ?? geometry.attributes.position).count;
-        const shown = group.reduce((sum, mesh) => sum + (isBehind(mesh) ? 0 : corners(mesh)), 0);
+    const usable = meshes.filter(({ geometry }) => geometry.index && attributes.every((name) => geometry.attributes[name]));
+    if (usable.length < 2) continue;
+    const first = usable[0].geometry.attributes;
+    const group = usable.filter(({ geometry }) => attributes.every((name) => isAlike(first[name], geometry.attributes[name])));
+    if (group.length < 2) continue;
 
-        // work on copies in root space, the originals stay valid if merging fails
-        const copies = group.map((mesh) => {
-          const copy = new BufferGeometry();
-          for (const name of attributes) copy.setAttribute(name, mesh.geometry.attributes[name].clone());
-          if (indexed) copy.setIndex(mesh.geometry.index.clone());
-          return copy.applyMatrix4(toRoot.get(mesh));
-        });
-        const geometry = mergeGeometries(copies, false);
-        copies.forEach((copy) => copy.dispose());
-        if (!geometry) return; // incompatible attribute types: leave these alone
-
-        geometry.userData.shown = shown;
-        const mesh = new Mesh(geometry, material);
-        mesh.name = `merged:${material.name}`;
-        mesh.castShadow = group.some((m) => m.castShadow);
-        mesh.receiveShadow = group.some((m) => m.receiveShadow);
-        root.add(mesh);
-        for (const original of group) {
-          original.removeFromParent();
-          original.geometry.dispose();
-        }
-      });
+    // what the terrace shows comes first, so out there the rest can be left out (gateView.js)
+    const isBehind = (mesh) => Boolean(mesh.geometry.userData.behind);
+    group.sort((a, b) => isBehind(a) - isBehind(b));
+    let [vertices, corners, shown] = [0, 0, 0];
+    for (const mesh of group) {
+      vertices += mesh.geometry.attributes.position.count;
+      corners += mesh.geometry.index.count;
+      if (!isBehind(mesh)) shown += mesh.geometry.index.count;
     }
+
+    const geometry = new BufferGeometry();
+    for (const name of attributes) {
+      const { array, itemSize, normalized } = first[name];
+      geometry.setAttribute(name, new BufferAttribute(new array.constructor(vertices * itemSize), itemSize, normalized));
+    }
+    const index = vertices > 65535 ? new Uint32Array(corners) : new Uint16Array(corners);
+    geometry.setIndex(new BufferAttribute(index, 1));
+    geometry.userData.shown = shown;
+
+    let [v, c] = [0, 0];
+    for (const mesh of group) {
+      const from = mesh.geometry;
+      for (const name of attributes) writeInto(geometry.attributes[name], from.attributes[name], v, name, toRoot.get(mesh));
+      const corner = from.index.array;
+      for (let i = 0; i < corner.length; i++) index[c + i] = corner[i] + v;
+      v += from.attributes.position.count;
+      c += corner.length;
+      yield null;
+    }
+
+    const mesh = new Mesh(geometry, material);
+    mesh.name = `merged:${material.name}`;
+    mesh.castShadow = group.some((m) => m.castShadow);
+    mesh.receiveShadow = group.some((m) => m.receiveShadow);
+    const swap = () => {
+      if (mesh.parent !== root) root.add(mesh);
+      for (const original of group) {
+        original.removeFromParent();
+        original.geometry.dispose();
+      }
+    };
+    yield { mesh, swap };
   }
-  return steps;
 }
 
 /** The same at once. */
 export function mergeStaticMeshes(root, keepNames) {
-  for (const step of planMerge(root, keepNames)) step();
+  for (const merged of mergeSlowly(root, keepNames)) merged?.swap();
 }

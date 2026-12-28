@@ -7,6 +7,7 @@ import { mergeStaticMeshes, staticMeshes } from "./mergeStaticMeshes";
 import { createDepthFirst } from "./createDepthFirst";
 import { KEEP_SEPARATE, PLANT_CORNER } from "../scene/model/houseNodes";
 import { printBook } from "../scene/model/bookPages";
+import { CURTAIN, LEAVES, bendLeaves, makeSolid } from "../scene/model/leaves";
 import { hangClips, hangTelevision, lightDoorLock, nameSkillScreens } from "../scene/model/screens";
 import { applyBakedLight, plainOf } from "../daylight/bakedLight";
 import { unpackSky } from "./skyTexture";
@@ -105,6 +106,15 @@ function gatherPlants(house) {
     if (part) plants.attach(part);
   }
   mergeStaticMeshes(plants, []);
+  plants.traverse((mesh) => mesh.material?.name === LEAVES && bendLeaves(mesh));
+}
+
+// before the light is on them: every copy of the material is made after this one
+function repairPlants(house) {
+  house.traverse(({ material }) => {
+    if (material?.name === LEAVES) makeSolid(material);
+    if (material?.name === CURTAIN) material.metalness = 0; // cloth, the model said metal
+  });
 }
 
 // The first download has no walls for what is behind the camera and nothing for the rooms one does
@@ -117,14 +127,27 @@ function hangShade(house) {
 export const dropShade = (house) => house.getObjectByName(SHADE)?.removeFromParent();
 
 const keepsOwnPlace = [...KEEP_SEPARATE, SHADE];
-/** Draws the shape of everything that never moves first. Again when there is more of it. */
-export function drawDepthFirst(house) {
+/**
+ * Draws the shape of everything that never moves first. Again when there is more of it: `late` is
+ * what comes into the house next. Pauses like mergeSlowly() and gives the same { mesh, swap }.
+ */
+export function* depthSlowly(house, late = null) {
   const before = house.getObjectByName("depthFirst");
-  // the merged ones, and the few that had nothing to be merged with
-  const depth = createDepthFirst(staticMeshes(house, keepsOwnPlace).filter(({ geometry, matrix, parent }) => geometry.index && parent === house && isNoMove(matrix)));
-  before?.removeFromParent();
-  before?.geometry.dispose();
-  house.add(depth);
+  const parts = [house, late].flatMap((root) =>
+    // the merged ones, and the few that had nothing to be merged with
+    root ? staticMeshes(root, keepsOwnPlace).filter(({ geometry, matrix, parent }) => geometry.index && parent === root && isNoMove(matrix)) : [],
+  );
+  for (const mesh of createDepthFirst(parts)) {
+    if (!mesh) yield null;
+    else {
+      const swap = () => {
+        before?.removeFromParent();
+        before?.geometry.dispose();
+        house.add(mesh);
+      };
+      yield { mesh, swap };
+    }
+  }
 }
 const isNoMove = ({ elements }) => elements.every((x, i) => Math.abs(x - (i % 5 ? 0 : 1)) < 1e-6);
 
@@ -220,11 +243,12 @@ export function loadHouseModel() {
         lightMaps = createLightMaps();
         gltf.bakedLight = { ...lightMaps, ...views };
         hangShade(gltf.scene);
+        repairPlants(gltf.scene);
         applyBakedLight(gltf.scene, lightMaps);
         gatherPlants(gltf.scene);
         // one mesh per material (draw calls are the main cost per frame)
         mergeStaticMeshes(gltf.scene, keepsOwnPlace);
-        drawDepthFirst(gltf.scene);
+        for (const depth of depthSlowly(gltf.scene)) depth?.swap();
         hangPictures(gltf.scene, lightMaps, gltf.parser.textureLoader);
         forgetOriginals(gltf);
         markParsed("model");

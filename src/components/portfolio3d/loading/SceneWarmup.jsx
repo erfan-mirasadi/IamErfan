@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { HalfFloatType, WebGLRenderTarget } from "three";
+import { getUi } from "../../blueprint/state";
 import { loadingProgress } from "./sceneLoader";
 import { showNextPictures } from "./pictures";
 
@@ -118,7 +119,7 @@ export default function SceneWarmup({ onWarm, onReady }) {
 
   useFrame(({ gl }) => {
     if (framesRef.current < 0) return;
-    showNextPictures(gl);
+    showNextPictures(gl, getUi().phase === "real");
     if (framesRef.current >= FRAMES_BEFORE_REVEAL) return;
     framesRef.current += 1;
     if (framesRef.current === FRAMES_BEFORE_REVEAL) {

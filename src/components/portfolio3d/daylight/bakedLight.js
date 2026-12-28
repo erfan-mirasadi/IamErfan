@@ -28,46 +28,50 @@ const decode = /* glsl */ `
 `;
 const glslVec3 = (v) => `vec3( ${v.map((n) => n.toFixed(4)).join(", ")} )`;
 
+// One shader for all of it: a mesh has either the one or the other, uInMap says which. Two
+// shaders would do the same work twice as long before the first picture.
 const vertexHead = /* glsl */ `
-  #ifdef BAKED_MAP
-    attribute vec2 uv1;
-    varying vec2 vBakedUv;
-  #else
-    attribute vec4 _bakedday;
-    attribute vec4 _bakedlamp;
-    varying vec3 vBakedDay;
-    varying vec3 vBakedLamp;
-    ${decode}
-  #endif
+  attribute vec2 uv1;
+  attribute vec4 _bakedday;
+  attribute vec4 _bakedlamp;
+  uniform float uInMap;
+  varying vec4 vBakedDay; // the light, and in w the place in the lightmap
+  varying vec4 vBakedLamp;
+  ${decode}
   varying vec3 vHousePlace;
   uniform vec3 uHouseOrigin;
   invariant gl_Position; // has to land exactly on the depth of loading/createDepthFirst.js
 `;
 
 const vertexBody = /* glsl */ `
-  #ifdef BAKED_MAP
-    vBakedUv = uv1;
-  #else
-    vBakedDay = decodeLight( _bakedday.rgb );
-    vBakedLamp = decodeLight( _bakedlamp.rgb );
-  #endif
+  vBakedDay = vec4( 0.0, 0.0, 0.0, uv1.x );
+  vBakedLamp = vec4( 0.0, 0.0, 0.0, uv1.y );
+  if ( uInMap < 0.5 ) {
+    vBakedDay.rgb = decodeLight( _bakedday.rgb );
+    vBakedLamp.rgb = decodeLight( _bakedlamp.rgb );
+  }
   vHousePlace = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz - uHouseOrigin;
 `;
 
 const fragmentHead = /* glsl */ `
   uniform vec3 uDayLight;
   uniform vec3 uLampLight;
-  #ifdef BAKED_MAP
-    uniform sampler2D uDayMap;
-    uniform sampler2D uLampMap;
-    varying vec2 vBakedUv;
-    ${decode}
-  #else
-    varying vec3 vBakedDay;
-    varying vec3 vBakedLamp;
-  #endif
+  uniform float uInMap;
+  uniform sampler2D uDayMap;
+  uniform sampler2D uLampMap;
+  varying vec4 vBakedDay;
+  varying vec4 vBakedLamp;
+  ${decode}
+  vec3 readBakedLight() {
+    if ( uInMap < 0.5 ) return vBakedDay.rgb * uDayLight + vBakedLamp.rgb * uLampLight;
+    vec2 at = vec2( vBakedDay.w, vBakedLamp.w );
+    return decodeLight( texture2D( uDayMap, at ).rgb ) * uDayLight + decodeLight( texture2D( uLampMap, at ).rgb ) * uLampLight;
+  }
   #ifdef BAKED_ROOM
     uniform float uRoomLight;
+    uniform float uGrain; // 0: a mirror, a glass: nothing on it
+    uniform float uGloss;
+    uniform float uAlpha; // 0: this one stays real in the drawing, see Blueprint.jsx
   #endif
   uniform sampler2D uDetailMap;
   varying vec3 vHousePlace;
@@ -79,7 +83,7 @@ const fragmentHead = /* glsl */ `
 const fragmentDetail = /* glsl */ `
   #include <normal_fragment_maps>
   #ifdef USE_NORMALMAP
-  {
+  if ( uGrain > 0.0 ) {
     vec3 facing = abs( inverseTransformDirection( nonPerturbedNormal, viewMatrix ) );
     bool onX = facing.x > facing.y && facing.x > facing.z;
     bool onY = ! onX && facing.y > facing.z;
@@ -114,7 +118,12 @@ const fragmentSun = [
 // close the branch right after the loop over the directional lights
 const loopEnd = "#pragma unroll_loop_end";
 const sunLoopEnd = fragmentSun.indexOf(loopEnd, fragmentSun.indexOf("facesSun")) + loopEnd.length;
-const fragmentLights = `${fragmentSun.slice(0, sunLoopEnd)}\n\t}\n${fragmentSun.slice(sunLoopEnd)}`;
+const fragmentLights = `
+  #ifndef USE_SPECULAR
+    material.specularColor *= uGloss;
+    material.specularColorBlended = mix( material.specularColor, diffuseColor.rgb, metalnessFactor );
+  #endif
+  ${fragmentSun.slice(0, sunLoopEnd)}\n\t}\n${fragmentSun.slice(sunLoopEnd)}`;
 
 // outside the sun stands lower and shines through the palms (facade.js)
 const facadeLights = [
@@ -142,13 +151,7 @@ const facadeLights = [
 const WINDOW = { at: [-3.65, 1.91, 12], r: 1.4, bright: 5 };
 const LACQUER = ["Bike", "tar"]; // materials that mirror it
 const fragmentLight = /* glsl */ `
-  #ifdef BAKED_MAP
-    vec3 bakedLight = decodeLight( texture2D( uDayMap, vBakedUv ).rgb ) * uDayLight
-      + decodeLight( texture2D( uLampMap, vBakedUv ).rgb ) * uLampLight;
-  #else
-    vec3 bakedLight = vBakedDay * uDayLight + vBakedLamp * uLampLight;
-  #endif
-  bakedLight = max( bakedLight, 0.0 ); // an edge pixel can read a little past its triangle
+  vec3 bakedLight = max( readBakedLight(), 0.0 ); // an edge pixel can read a little past its triangle
 
   // the baked light only knows the flat surface: let the normal map catch it from above
   vec3 lightFrom = normalize( ( viewMatrix * vec4( 0.15, 0.9, 0.4, 0.0 ) ).xyz );
@@ -188,13 +191,7 @@ const fragmentLight = /* glsl */ `
 `;
 
 const facadeLight = /* glsl */ `
-  #ifdef BAKED_MAP
-    vec3 bakedLight = decodeLight( texture2D( uDayMap, vBakedUv ).rgb ) * uDayLight
-      + decodeLight( texture2D( uLampMap, vBakedUv ).rgb ) * uLampLight;
-  #else
-    vec3 bakedLight = vBakedDay * uDayLight + vBakedLamp * uLampLight;
-  #endif
-  bakedLight = max( bakedLight, 0.0 );
+  vec3 bakedLight = max( readBakedLight(), 0.0 );
   vec3 lightFrom = normalize( ( viewMatrix * vec4( 0.15, 0.9, 0.4, 0.0 ) ).xyz );
   float relief = clamp( 1.0 + 0.9 * dot( normal - nonPerturbedNormal, lightFrom ), 0.35, 1.8 );
   bakedLight *= mix( 0.36, 1.0, uFacadeNight ); // the sun carries the picture, not the sky
@@ -210,6 +207,9 @@ const ANISOTROPY = 2;
 // edges turn jagged.
 const glowOf = (intensity) => (intensity > 10 ? 3.6 : Math.min(intensity, 2.6));
 
+const STICKERS = "KB3D_CPI_DecalGraphics";
+const OPAQUE = { value: 1 };
+
 const variants = new Map(); // source material + where it is used -> its baked version
 // Baked version -> source material. Never in its userData: every clone() writes that out as text,
 // and with a material in there all of its pictures too. That cost phones a second of loading.
@@ -219,11 +219,43 @@ export const plainOf = (material) => sources.get(material) ?? material;
 /** A copy that still knows where it comes from. */
 export function copyOf(material) {
   const copy = material.clone();
+  copy.defines = { ...material.defines }; // clone() leaves out what was added
   if (sources.has(material)) sources.set(copy, sources.get(material));
   return copy;
 }
 const roomMaterials = new Set();
 let roomView = null; // what they mirror, see createRoomReflections
+
+// The model has a surface with a picture for its color but none for its bumps, one with bumps but
+// no color, and so on: 35 shaders, and nothing can be shown before the slowest is ready. With a
+// single neutral pixel in the place of what is missing they are all the same: 8 are left.
+const pixel = (...color) => {
+  const texture = new THREE.DataTexture(new Uint8Array([...color, 255]), 1, 1);
+  texture.userData.blank = true;
+  texture.needsUpdate = true;
+  return texture;
+};
+const WHITE = pixel(255, 255, 255);
+const FLAT = pixel(128, 128, 255);
+/** After every change of the pictures on a baked material. */
+export function fillBlanks(material) {
+  material.map ??= WHITE;
+  material.normalMap ??= FLAT;
+  material.roughnessMap ??= WHITE;
+  material.metalnessMap ??= WHITE;
+  if (material.transparent) material.emissiveMap ??= WHITE;
+  material.userData.grain = material.normalMap === FLAT ? 0 : 1;
+  return material;
+}
+
+// The glazed pots had a picture that made them a little less shiny. This much on average
+const POT = 0.55;
+function plainCopy(source) {
+  if (!source.isMeshPhysicalMaterial) return source.clone();
+  const material = THREE.MeshStandardMaterial.prototype.copy.call(new THREE.MeshStandardMaterial(), source);
+  material.userData.gloss = POT;
+  return material;
+}
 
 function bakedVariant(source, { light, zone }) {
   const inMap = light === "map";
@@ -232,14 +264,13 @@ function bakedVariant(source, { light, zone }) {
   if (variants.has(key)) return variants.get(key);
 
   if (source.map) source.map.anisotropy = ANISOTROPY;
-  const material = source.clone();
+  const material = plainCopy(source);
   material.name = source.name;
   material.emissiveIntensity = glowOf(source.emissiveIntensity);
   sources.set(material, source);
   material.userData.attributes = inMap ? ["uv1"] : ["_bakedday", "_bakedlamp"];
   material.defines = {
     ...material.defines,
-    ...(inMap && { BAKED_MAP: "" }),
     ...(inRoom && {
       BAKED_ROOM: "",
       ROOM_MIN: glslVec3(data.room.min),
@@ -252,9 +283,16 @@ function bakedVariant(source, { light, zone }) {
     // written in the shader, see facade.js
     material.map = material.normalMap = material.roughnessMap = material.metalnessMap = null;
     material.defines.FACADE = "";
+  } else {
+    fillBlanks(material);
+    // a sticker is flat: no need to draw its back first and its front once more
+    if (material.transparent) material.forceSinglePass = source.name === STICKERS;
   }
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms, !inRoom && facadeUniforms);
+  material.userData.inMap = inMap ? 1 : 0;
+  material.onBeforeCompile = function (shader) {
+    const { inMap, grain = 1, gloss = 1 } = this.userData;
+    Object.assign(shader.uniforms, uniforms, inRoom ? { uAlpha: OPAQUE } : facadeUniforms);
+    Object.assign(shader.uniforms, { uInMap: { value: inMap }, uGrain: { value: grain }, uGloss: { value: gloss } });
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>\n${vertexHead}`)
       .replace("#include <project_vertex>", `#include <project_vertex>\n${vertexBody}`);
@@ -263,7 +301,8 @@ function bakedVariant(source, { light, zone }) {
       .replace("#include <normal_fragment_maps>", inRoom ? fragmentDetail : facadeSurface)
       .replace("#include <lights_fragment_begin>", inRoom ? fragmentLights : facadeLights)
       .replace("#include <lights_fragment_maps>", inRoom ? fragmentLight : facadeLight)
-      .replace("#include <emissivemap_fragment>", inRoom ? "#include <emissivemap_fragment>" : "totalEmissiveRadiance += facadeGlow;");
+      .replace("#include <emissivemap_fragment>", inRoom ? "#include <emissivemap_fragment>" : "totalEmissiveRadiance += facadeGlow;")
+      .replace("#include <dithering_fragment>", inRoom ? "#include <dithering_fragment>\n#ifdef OPAQUE\ngl_FragColor.a = uAlpha;\n#endif" : "#include <dithering_fragment>");
   };
   material.customProgramCacheKey = () => (inRoom ? "baked-light" : "facade");
   if (inRoom) {

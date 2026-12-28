@@ -8,8 +8,11 @@ import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshBasicMaterial } 
 // how much of a surface the terrace shows, see gateView.js
 const shownOf = ({ userData: { shown, behind }, index }) => shown ?? (behind ? 0 : index.count);
 
-/** `meshes`: opaque and static, indexed, all without a place of their own. The result belongs next to them. */
-export function createDepthFirst(meshes) {
+/**
+ * `meshes`: opaque and static, indexed, all without a place of their own. The result belongs next
+ * to them. It pauses after each of them, like mergeSlowly().
+ */
+export function* createDepthFirst(meshes) {
   let vertices = 0;
   let corners = 0;
   for (const { geometry } of meshes) {
@@ -29,6 +32,7 @@ export function createDepthFirst(meshes) {
     const seen = shownOf(geometry);
     for (let i = 0; i < from.length; i++) index[i < seen ? front++ : behind++] = from[i] + v;
     v += geometry.attributes.position.count;
+    yield null;
   }
   const geometry = new BufferGeometry();
   geometry.userData.shown = shown;
@@ -52,5 +56,5 @@ export function createDepthFirst(meshes) {
   mesh.name = "depthFirst";
   mesh.renderOrder = -1;
   mesh.raycast = () => {}; // clicks belong to the real things
-  return mesh;
+  yield mesh;
 }

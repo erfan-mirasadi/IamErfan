@@ -119,15 +119,11 @@ function keepReal(node) {
       seeThrough.push(material);
       return material;
     }
-    material.defines = { ...source.defines };
     material.onBeforeCompile = (shader, gl) => {
-      source.onBeforeCompile(shader, gl);
-      shader.uniforms.uAlpha = alpha;
-      shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", "#include <common>\nuniform float uAlpha;")
-        .replace("#include <dithering_fragment>", "#include <dithering_fragment>\ngl_FragColor.a = uAlpha;");
+      source.onBeforeCompile.call(material, shader, gl);
+      shader.uniforms.uAlpha = alpha; // its own one, in the shader that everything has (bakedLight.js)
     };
-    material.customProgramCacheKey = () => `${source.customProgramCacheKey()}|keep`;
+    material.customProgramCacheKey = source.customProgramCacheKey;
     return material;
   };
   node.traverse((object) => {

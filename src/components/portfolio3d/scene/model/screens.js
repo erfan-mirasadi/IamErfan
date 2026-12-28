@@ -14,6 +14,7 @@ import {
 import { createLiveCode } from "./liveCode";
 import { INK, PAPER } from "@/components/blueprint/colors";
 import { CLIPS } from "@/components/blueprint/things";
+import { fillBlanks } from "../../daylight/bakedLight";
 import { SKILL_SCREENS } from "./houseNodes";
 
 // The screens of the house. In the lab the glass of a few monitors is told apart, so it can be
@@ -88,7 +89,7 @@ function clipMaterial(source, clip) {
   Object.assign(material, { emissive: new Color(0xffffff), emissiveMap: clip.texture, emissiveIntensity: 1.25 });
   material.defines = { ...source.defines };
   material.onBeforeCompile = (shader, gl) => {
-    source.onBeforeCompile(shader, gl);
+    source.onBeforeCompile.call(material, shader, gl);
     Object.assign(shader.uniforms, { uShown: clip.shown, uPaper: { value: new Color(PAPER) }, uInk: { value: new Color(INK) } });
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\nuniform float uShown;\nuniform vec3 uPaper;\nuniform vec3 uInk;")
@@ -169,9 +170,10 @@ export function lightDoorLock(house) {
   Object.assign(material, { map: null, normalMap: null, roughnessMap: null, metalnessMap: null });
   Object.assign(material, { color: new Color(0x050506), roughness: 0.45, metalness: 0 });
   Object.assign(material, { emissive: new Color(0xffffff), emissiveMap: texture, emissiveIntensity: 1.4 });
+  material.defines = { ...source.defines };
   material.onBeforeCompile = source.onBeforeCompile;
   material.customProgramCacheKey = source.customProgramCacheKey;
-  glass.material = material;
+  glass.material = fillBlanks(material);
 }
 
 /** The still picture of every clip, for the way there and for browsers that do not play by themselves. */
