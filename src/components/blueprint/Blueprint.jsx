@@ -23,9 +23,11 @@ import { THINGS } from "./things";
 import { getUi, look, setUi, subscribeUi } from "./state";
 import { isWaiting, placeNow } from "../portfolio3d/journey";
 import { paintProgress } from "../portfolio3d/loading/pictures";
+import { daylight } from "../portfolio3d/daylight/daylight";
 import { facadeUniforms } from "../portfolio3d/daylight/facade";
 import { copyOf } from "../portfolio3d/daylight/bakedLight";
 import { firstPictureIsDone } from "../portfolio3d/loading/sceneLoader";
+import { answer, touch, wouldAnswer } from "../portfolio3d/touch";
 
 const WAVE_REACH = 58; // meters: further than anything in the house
 const IDLE = 2600; // ms without moving, then the lens closes and leaves the picture alone
@@ -161,7 +163,7 @@ export function useBlueprintEffect() {
 
 /** Moves the lenses, the wave and the camera focus. Lives in the canvas, draws nothing itself. */
 export default function Blueprint({ effect }) {
-  const { scene, camera, gl, size } = useThree();
+  const { scene, camera, gl, size, clock } = useThree();
   const scroll = useScroll();
   const nodes = useRef(new Map());
   const hovered = useRef(-1);
@@ -273,7 +275,10 @@ export default function Blueprint({ effect }) {
       if (e.target instanceof Element && e.target.closest("[data-ui]")) return;
       const things = THINGS[ui.step] ?? [];
       const index = pick(things);
-      if (index >= 0) setUi({ open: things[index] });
+      if (index >= 0) return setUi({ open: things[index] });
+      aim();
+      // the lens closes, or it would cover what happens
+      if (touch(_raycaster.ray, look.scroll.at, daylight.night, clock.elapsedTime, scene)) look.pointer.movedAt = -IDLE;
     };
     window.addEventListener("pointermove", move, { passive: true });
     window.addEventListener("pointerdown", press, { passive: true });
@@ -288,6 +293,11 @@ export default function Blueprint({ effect }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gl, scene, camera, size]);
 
+  function aim() {
+    _mouse.set((look.pointer.x / size.width) * 2 - 1, 1 - (look.pointer.y / size.height) * 2);
+    _raycaster.setFromCamera(_mouse, camera);
+  }
+
   // which thing is under the pointer: its lens first, then its real shape
   function pick(things) {
     const { pointer, lenses } = look;
@@ -295,8 +305,7 @@ export default function Blueprint({ effect }) {
       const lens = lenses[i + 1];
       if (lens.aim > 0 && Math.hypot(pointer.x - lens.x, pointer.y - lens.y) < Math.max(lens.r, 24)) return i;
     }
-    _mouse.set((pointer.x / size.width) * 2 - 1, 1 - (pointer.y / size.height) * 2);
-    _raycaster.setFromCamera(_mouse, camera);
+    aim();
     let best = -1;
     let closest = Infinity;
     things.forEach((thing, i) => {
@@ -311,6 +320,12 @@ export default function Blueprint({ effect }) {
   }
 
   const lastPick = useRef(0);
+  const hasHand = useRef(false);
+  const setHand = (hand) => {
+    if (hand === hasHand.current) return;
+    hasHand.current = hand;
+    document.body.style.cursor = hand ? "pointer" : "";
+  };
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.1);
     const now = performance.now();
@@ -333,13 +348,20 @@ export default function Blueprint({ effect }) {
 
     // lenses
     const things = ui.phase === "real" && !ui.open && !ui.map ? (THINGS[ui.step] ?? []) : [];
-    if (things.length && pointer.inside && now - lastPick.current > 60) {
+    answer(dt);
+    const free = ui.phase === "real" && !ui.open && !ui.map;
+    if (free && pointer.inside && (things.length || !pointer.touch) && now - lastPick.current > 60) {
       lastPick.current = now;
       hovered.current = pick(things);
-      document.body.style.cursor = hovered.current >= 0 ? "pointer" : "";
-    } else if (!things.length && hovered.current >= 0) {
+      let hand = hovered.current >= 0;
+      if (!hand && !pointer.touch) {
+        aim();
+        hand = wouldAnswer(_raycaster.ray, place, daylight.night);
+      }
+      setHand(hand);
+    } else if (!free) {
       hovered.current = -1;
-      document.body.style.cursor = "";
+      setHand(false);
     }
     const small = size.width < 700;
     const breathe = Math.sin(state.clock.elapsedTime * 2.2);

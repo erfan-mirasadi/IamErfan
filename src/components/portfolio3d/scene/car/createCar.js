@@ -4,6 +4,7 @@ import { createCarMaterials } from "./carShader";
 import { carUniforms } from "./carUniforms";
 import { createFlare } from "./createFlare";
 import { LAMP_SIGHT, METER, fromCar } from "./place";
+import { flashed } from "../../touch";
 
 const INSIDE = 11.6; // house z: from in here nobody sees it, and the sunset in the window stays free
 // what falls on it by day and by night
@@ -59,7 +60,7 @@ export function createCar(house, car, sky) {
       uSunLight.value.multiplyScalar(blendInto(uSunLight.value, day.sun, MOON, night));
       uSkyLight.value.multiplyScalar(blendInto(uSkyLight.value, day.sky, DARK, night));
       // they come on when it gets dark, not all at once like the sky
-      uCarLights.value = Math.min(Math.max((night - 0.35) / 0.4, 0), 1);
+      uCarLights.value = flashed(Math.min(Math.max((night - 0.35) / 0.4, 0), 1));
       flare.visible = uCarLights.value > 0;
     },
     dispose() {

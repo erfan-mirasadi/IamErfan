@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { wish } from "../touch";
 
 // Night sky: a dome around the camera painted in one shader (deep blue gradient, the dark
 // trees of the garden, and over the house a breath of the milky way, shooting stars and a
@@ -20,6 +21,7 @@ const domeVertex = /* glsl */ `
 
 const domeFragment = /* glsl */ `
   uniform float uTime;
+  uniform vec4 uWish; // somebody touched the sky: where, and when (../touch.js)
   uniform float uOpacity;
   varying vec3 vDir;
 
@@ -69,6 +71,16 @@ const domeFragment = /* glsl */ `
     return mix(vec3(0.75, 0.86, 1.0), vec3(1.0, 0.86, 0.68), hash1(cycle * 6.07) * 0.8) * glow * sin(k * 3.14159) * 4.5;
   }
 
+  // the one that was asked for: through the place that was touched
+  vec3 wished(vec3 d) {
+    float k = (uTime - uWish.w) / 1.1;
+    if (k < 0.0 || k > 1.0) return vec3(0.0);
+    vec3 side = normalize(vec3(-uWish.z, 0.0, uWish.x)) * (uWish.z < 0.0 ? 1.0 : -1.0);
+    vec3 way = side * 0.30 - vec3(0.0, 0.10, 0.0);
+    vec3 a = uWish.xyz - way * 0.25;
+    return vec3(0.86, 0.92, 1.0) * streak(d, a, a + way, k, 0.17 * k + 0.02, 0.0011) * sin(k * 3.14159) * 6.0;
+  }
+
   // a small steady light that needs most of a minute from one side to the other
   vec3 satellite(vec3 d) {
     float k = fract(uTime / 70.0 + 0.3) * 1.4;
@@ -107,6 +119,7 @@ const domeFragment = /* glsl */ `
     vec3 d = normalize(vDir);
     vec3 color = skyColor(d);
     if (d.z < 0.0 && d.y > 0.12) color += milkyWay(d) + shootingStar(d) + satellite(d);
+    color += wished(d);
     if (d.y < 0.07) color = mix(vec3(0.0011, 0.0016, 0.0028), color, smoothstep(-0.0012, 0.0012, d.y - treeLine(d)));
     gl_FragColor = vec4(color, uOpacity);
     #include <colorspace_fragment>
@@ -181,6 +194,7 @@ export function createNightSky() {
     uniforms: {
       uTime: { value: 0 },
       uOpacity: { value: 0 },
+      uWish: { value: wish },
     },
     side: THREE.BackSide,
     transparent: true,

@@ -262,6 +262,34 @@ export function hear(delta) {
   heard.bass = (heard.bands[0] + heard.bands[1] + heard.bands[2]) / 3;
 }
 
+// ---------- small noises of the house, made of nothing but noise ----------
+function noise({ at, seconds, from, to, q, loudness, decay }) {
+  if (!graph || !wanted || graph.context.state !== "running") return;
+  const { context, strings } = graph;
+  const start = context.currentTime + at;
+  const buffer = context.createBuffer(1, Math.ceil(context.sampleRate * seconds), context.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const source = new AudioBufferSourceNode(context, { buffer });
+  const filter = new BiquadFilterNode(context, { type: "bandpass", frequency: from, Q: q });
+  filter.frequency.linearRampToValueAtTime(to, start + seconds);
+  const gain = new GainNode(context, { gain: 0 });
+  gain.gain.setValueAtTime(0, start);
+  gain.gain.linearRampToValueAtTime(loudness, start + Math.min(0.12, seconds * 0.1));
+  gain.gain.setTargetAtTime(0, start + Math.min(0.14, seconds * 0.12), decay);
+  source.connect(filter).connect(gain).connect(strings);
+  source.start(start);
+}
+
+/** A door rolls on its rail and stops. */
+export function slideSound(seconds) {
+  noise({ at: 0, seconds, from: 620, to: 260, q: 1.1, loudness: 0.16, decay: seconds * 0.3 });
+  noise({ at: seconds * 0.86, seconds: 0.09, from: 240, to: 150, q: 1.4, loudness: 0.5, decay: 0.02 });
+}
+
+/** A relay. */
+export const tickSound = (at) => noise({ at, seconds: 0.03, from: 2600, to: 1800, q: 2, loudness: 0.22, decay: 0.006 });
+
 // ---------- the setar and the tar ----------
 /** The visitor comes near them: time to fetch and to tune their strings. */
 export const tune = () => {
