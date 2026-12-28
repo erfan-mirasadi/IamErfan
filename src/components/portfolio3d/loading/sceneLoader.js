@@ -1,14 +1,14 @@
-import { FileLoader, ImageLoader, LinearFilter, NoColorSpace, TextureLoader } from "three";
+import { DoubleSide, FileLoader, ImageLoader, LinearFilter, MeshBasicMaterial, NoColorSpace, TextureLoader } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
-import { HOUSE_SHAPE, BICYCLE_SHAPE, CAR_SHAPE, CAR_GOLD_URL, DRACO_DECODER_PATH, ENV_MAP_URL, ROOM_VIEW_URLS } from "./sceneAssets";
-import { createLightMaps, downloadGate, downloadRest, hangPictures } from "./pictures";
-import { mergeStaticMeshes } from "./mergeStaticMeshes";
+import { HOUSE_SHAPE, ROOMS_SHAPE, ROOMS_BYTES, BICYCLE_SHAPE, CAR_SHAPE, CAR_GOLD_URL, CAR_LAMPS_URL, DRACO_DECODER_PATH, ENV_MAP_URL, ROOM_VIEW_URLS } from "./sceneAssets";
+import { createLightMaps, downloadLight, downloadRest, downloadWindow, downloadYard, hangPictures } from "./pictures";
+import { mergeStaticMeshes, staticMeshes } from "./mergeStaticMeshes";
 import { createDepthFirst } from "./createDepthFirst";
 import { KEEP_SEPARATE, PLANT_CORNER } from "../scene/model/houseNodes";
 import { printBook } from "../scene/model/bookPages";
 import { hangClips, hangTelevision, lightDoorLock, nameSkillScreens } from "../scene/model/screens";
-import { applyBakedLight } from "../daylight/bakedLight";
+import { applyBakedLight, plainOf } from "../daylight/bakedLight";
 import { unpackSky } from "./skyTexture";
 
 // ---------------------------------------------------------------------------
@@ -22,6 +22,7 @@ export const loadingProgress = {
   },
   warmup: 0, // 0..1 shaders compiled + textures uploaded to the GPU
   ready: false, // first frames are on screen (behind the loader)
+  rooms: 0, // 0..1 how much of the rooms is here, after the first picture
 };
 
 const trackDownload = (key) => (event) => {
@@ -52,6 +53,8 @@ function trackPromise(promise) {
 }
 
 let dracoLoader = null;
+let shapeLoader = null;
+let roomsPromise = null;
 let bicyclePromise = null;
 let lightMaps = null;
 let modelPromise = null;
@@ -104,14 +107,83 @@ function gatherPlants(house) {
   mergeStaticMeshes(plants, []);
 }
 
-// From the gate nobody sees the bicycle, nor the tar that comes in the same file. So first the
-// pictures of the gate get the whole line, then the bicycle, then the pictures of the rooms.
-async function bringBicycle(loader) {
-  await downloadGate();
+// The first download has no walls for what is behind the camera and nothing for the rooms one does
+// not see: only the shadow they throw, as bare triangles. Until the rooms are there.
+const SHADE = "shade";
+function hangShade(house) {
+  const shade = house.getObjectByName(SHADE);
+  if (shade) shade.material = new MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: DoubleSide });
+}
+export const dropShade = (house) => house.getObjectByName(SHADE)?.removeFromParent();
+
+const keepsOwnPlace = [...KEEP_SEPARATE, SHADE];
+/** Draws the shape of everything that never moves first. Again when there is more of it. */
+export function drawDepthFirst(house) {
+  const before = house.getObjectByName("depthFirst");
+  // the merged ones, and the few that had nothing to be merged with
+  const depth = createDepthFirst(staticMeshes(house, keepsOwnPlace).filter(({ geometry, matrix, parent }) => geometry.index && parent === house && isNoMove(matrix)));
+  before?.removeFromParent();
+  before?.geometry.dispose();
+  house.add(depth);
+}
+const isNoMove = ({ elements }) => elements.every((x, i) => Math.abs(x - (i % 5 ? 0 : 1)) < 1e-6);
+
+/** What comes later wears the materials of the house wherever it has the same: one shader, one picture. */
+function shareMaterials(house, late) {
+  const known = new Map();
+  house.traverse(({ material }) => {
+    const plain = material && plainOf(material);
+    if (plain?.name && !known.has(plain.name)) known.set(plain.name, plain);
+  });
+  late.traverse((object) => {
+    if (object.isMesh) object.material = known.get(object.material.name) ?? object.material;
+  });
+}
+
+const download = (shape, onProgress, attempt = 0) =>
+  downloadShape(shape, onProgress).catch(async (error) => {
+    // the visitor is in the yard already and waits for this: never give up
+    console.warn("[Loader] once more", error);
+    await new Promise((resolve) => setTimeout(resolve, 1000 * Math.min(++attempt, 8)));
+    return download(shape, onProgress, attempt);
+  });
+
+// Nothing may slow the first picture down, so the rooms are only unpacked once it is there.
+let picture;
+const firstPicture = new Promise((resolve) => (picture = resolve));
+export const firstPictureIsDone = () => picture();
+
+// When the yard has all it needs, the rooms get the whole line, with the light on their walls.
+async function bringRooms() {
+  await downloadYard();
+  downloadWindow();
+  const [files, { scene: house }] = await Promise.all([
+    download(ROOMS_SHAPE, ({ loaded }) => (loadingProgress.rooms = Math.min(loaded / ROOMS_BYTES, 0.99))),
+    modelPromise,
+    downloadLight(),
+    firstPicture,
+  ]);
+  bicyclePromise = bringBicycle(house);
+  const gltf = await unpackShape(shapeLoader, files);
+  const rooms = gltf.scene;
+  shareMaterials(house, rooms);
+  printBook(rooms);
+  nameSkillScreens(rooms);
+  hangTelevision(rooms);
+  applyBakedLight(rooms, lightMaps);
+  hangClips(rooms);
+  lightDoorLock(rooms);
+  hangPictures(rooms, {}, gltf.parser.textureLoader);
+  forgetOriginals(gltf);
+  return rooms;
+}
+
+// The bicycle and the tar stand deep in the house, so they come after the rooms, and then the pictures.
+async function bringBicycle(house) {
   try {
     const files = await downloadShape(BICYCLE_SHAPE).catch(() => downloadShape(BICYCLE_SHAPE));
-    await modelPromise; // the light of the house has to be there first
-    const gltf = await unpackShape(loader, files);
+    const gltf = await unpackShape(shapeLoader, files);
+    shareMaterials(house, gltf.scene);
     applyBakedLight(gltf.scene, lightMaps);
     mergeStaticMeshes(gltf.scene, KEEP_SEPARATE);
     hangPictures(gltf.scene, {}, gltf.parser.textureLoader);
@@ -125,36 +197,34 @@ async function bringBicycle(loader) {
   }
 }
 
-/** The bicycle, ready to be put into the house (scene/model/Bicycle.jsx), or null. */
-export const loadBicycle = () => loadHouseModel().then(() => bicyclePromise);
+/** Everything behind the wall, ready to be put into the house (scene/model/Rooms.jsx). */
+export const loadRooms = () => loadHouseModel().then(() => roomsPromise);
+/** The bicycle, ready for the same, or null. After the rooms. */
+export const loadBicycle = () => loadRooms().then(() => bicyclePromise);
 
-// The house (Draco geometry, its pictures still missing), loaded once and cached
+// What the yard shows of the house (Draco geometry, small pictures), loaded once and cached
 export function loadHouseModel() {
   if (!modelPromise) {
     dracoLoader = new DRACOLoader().setDecoderPath(DRACO_DECODER_PATH);
     // fetch + compile the decoder while the geometry is still downloading (used to wait for it)
     dracoLoader.preload();
-    const loader = new GLTFLoader().setDRACOLoader(dracoLoader);
+    shapeLoader = new GLTFLoader().setDRACOLoader(dracoLoader);
     modelPromise = trackPromise(
       Promise.all([
         downloadShape(HOUSE_SHAPE, trackDownload("model")).then((files) => {
-          bicyclePromise = bringBicycle(loader); // the line is free now, while the house is unpacked
-          return unpackShape(loader, files);
+          roomsPromise = bringRooms(); // the line is free now, while the house is unpacked
+          return unpackShape(shapeLoader, files);
         }),
         loadRoomViews(),
       ]).then(([gltf, views]) => {
         lightMaps = createLightMaps();
         gltf.bakedLight = { ...lightMaps, ...views };
-        printBook(gltf.scene);
-        nameSkillScreens(gltf.scene);
-        hangTelevision(gltf.scene);
+        hangShade(gltf.scene);
         applyBakedLight(gltf.scene, lightMaps);
-        hangClips(gltf.scene);
-        lightDoorLock(gltf.scene);
         gatherPlants(gltf.scene);
-        // ~540 meshes -> one per material (draw calls are the main cost per frame)
-        const { merged } = mergeStaticMeshes(gltf.scene, KEEP_SEPARATE);
-        gltf.scene.add(createDepthFirst(merged.filter((mesh) => mesh.geometry.index)));
+        // one mesh per material (draw calls are the main cost per frame)
+        mergeStaticMeshes(gltf.scene, keepsOwnPlace);
+        drawDepthFirst(gltf.scene);
         hangPictures(gltf.scene, lightMaps, gltf.parser.textureLoader);
         forgetOriginals(gltf);
         markParsed("model");
@@ -165,22 +235,21 @@ export function loadHouseModel() {
   return modelPromise;
 }
 
-/** The car in the yard: its three meshes and the gold on it, or null if it does not arrive. */
+/** The car in the yard: its three meshes the gold on it and its lamps, or null if it does not arrive. */
 export function loadCar() {
   if (!carPromise) {
     loadHouseModel(); // makes the decoder
-    const loader = new GLTFLoader().setDRACOLoader(dracoLoader);
     carPromise = trackPromise(
       Promise.all([
         downloadShape(CAR_SHAPE)
           .catch(() => downloadShape(CAR_SHAPE))
-          .then((files) => unpackShape(loader, files)),
-        new TextureLoader().loadAsync(CAR_GOLD_URL),
+          .then((files) => unpackShape(shapeLoader, files)),
+        ...[CAR_GOLD_URL, CAR_LAMPS_URL].map((url) => new TextureLoader().loadAsync(url)),
       ]).then(
-        ([gltf, gold]) => {
+        ([gltf, gold, lamps]) => {
           gold.colorSpace = NoColorSpace; // distances
           forgetOriginals(gltf);
-          return { scene: gltf.scene, gold };
+          return { scene: gltf.scene, gold, lamps };
         },
         (error) => {
           console.warn("[Loader] the yard stays empty", error);

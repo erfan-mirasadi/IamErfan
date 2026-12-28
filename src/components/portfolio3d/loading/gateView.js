@@ -13,19 +13,30 @@ const WALL_Z = 12; // whatever reaches further than this is not only seen throug
 
 /** Returns what has to run right before the scene is drawn, with the camera where it will be. */
 export function createGateView(house) {
-  const parts = []; // merged surfaces: [geometry, how much of it the terrace shows]
-  const things = []; // { mesh, sphere }, sphere: null = never seen from there
+  let parts = []; // merged surfaces: [geometry, how much of it the terrace shows]
+  let things = []; // { mesh, sphere }, sphere: null = never seen from there
   const toHouse = new Matrix4();
   const place = new Matrix4();
   const eye = new Vector3();
   const toWindow = new Vector3();
   const toThing = new Vector3();
   let outside = false;
+  let changed = true;
 
-  const collect = (root) => {
+  const showAll = () => {
+    if (!outside) return;
+    outside = false;
+    for (const [geometry] of parts) geometry.setDrawRange(0, Infinity);
+    for (const { mesh } of things) mesh.layers.mask = 1;
+  };
+
+  const collect = () => {
+    showAll();
+    changed = false;
+    [parts, things] = [[], []];
     house.updateWorldMatrix(true, true);
     toHouse.copy(house.matrixWorld).invert();
-    root.traverse((mesh) => {
+    house.traverse((mesh) => {
       if (!mesh.isMesh || mesh.isInstancedMesh || mesh.layers.mask !== 1) return;
       const { geometry } = mesh;
       const { shown, behind } = geometry.userData;
@@ -35,10 +46,9 @@ export function createGateView(house) {
       if (behind || shown === 0) things.push({ mesh, sphere: null });
       else if (sphere.center.z + sphere.radius < WALL_Z) things.push({ mesh, sphere });
     });
-    outside = false;
   };
-  collect(house);
-  house.addEventListener("childadded", ({ child }) => collect(child)); // the bicycle comes later
+  // the rooms and the bicycle come later
+  for (const event of ["childadded", "childremoved"]) house.addEventListener(event, () => (changed = true));
 
   // is any of it inside the cone from the eye through the window?
   const throughWindow = ({ center, radius }) => {
@@ -48,14 +58,8 @@ export function createGateView(house) {
     return toThing.angleTo(toWindow) < Math.asin(radius / far) + Math.asin(Math.min(WINDOW.radius / toWindow.length(), 1));
   };
 
-  const showAll = () => {
-    if (!outside) return;
-    outside = false;
-    for (const [geometry] of parts) geometry.setDrawRange(0, Infinity);
-    for (const { mesh } of things) mesh.layers.mask = 1;
-  };
-
   return (gl, scene, camera) => {
+    if (changed) collect();
     eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(toHouse.copy(house.matrixWorld).invert());
     const { min, max } = STAND;
     const there = eye.x > min.x && eye.x < max.x && eye.y > min.y && eye.y < max.y && eye.z > min.z && eye.z < max.z;

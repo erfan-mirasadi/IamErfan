@@ -36,13 +36,13 @@ Everything that tells a story keeps a small hole in reality, where the drawing s
 | :-- | :-- |
 | **Light** | Calculated offline with path tracing and stored in small textures, once for daylight and once for the lamps. The page only mixes the two, so real bounced light costs almost nothing per frame. |
 | **Drawing** | One post-processing pass finds the edges of the scene from its depth and colours, and decides for every pixel whether it is drawn or real. |
-| **Camera** | A Theatre.js path. Every part of it has its own scroll distance, so there is time where there is something to see. |
+| **Camera** | A path made in Theatre.js, played back by a few lines of code of its own. Every part of it has its own scroll distance, so there is time where there is something to see. |
 | **Screens** | Short films as video textures. They load late and only play while someone is looking. |
 | **Sound** | The music plays from the screens in the workshop: dull through the wall on the terrace, open once you climb in, and thin like a radio while the house is a drawing. The light behind the front wall and the rims of the small holes move with it. The strings of the setar and the tar can be plucked, every note comes from a recording of a real one. |
-| **Loading** | The drawing of the house needs only its shape, so that comes first and the house draws itself while the pictures on its walls arrive. How far the pen has come is the loading bar. |
+| **Loading** | The drawing of the house needs only its shape, so that comes first and the house draws itself while the pictures on its walls arrive. How far the pen has come is the loading bar. It starts with only what one sees from the yard: the rooms follow while the visitor is still in front of the window. |
 | **Weight** | About 540 meshes become one mesh per material while loading. Geometry is compressed with Draco, pictures with WebP. |
 
-Built with [Next.js](https://nextjs.org) 16, [React](https://react.dev) 19, [Three.js](https://threejs.org), [React Three Fiber](https://r3f.docs.pmnd.rs) 9, [Theatre.js](https://www.theatrejs.com), [postprocessing](https://github.com/pmndrs/postprocessing), GLSL, Tailwind CSS 4 and Blender.
+Built with [Next.js](https://nextjs.org) 16, [React](https://react.dev) 19, [Three.js](https://threejs.org), [React Three Fiber](https://r3f.docs.pmnd.rs) 9, [postprocessing](https://github.com/pmndrs/postprocessing), GLSL, Tailwind CSS 4 and Blender.
 
 ## Run it
 

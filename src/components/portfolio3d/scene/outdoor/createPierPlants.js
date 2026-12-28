@@ -1,15 +1,16 @@
 import * as THREE from "three";
 import { PLANTERS as SPOTS } from "./planters";
 import { facadeUniforms } from "../../daylight/facade";
+import { plainOf } from "../../daylight/bakedLight";
 import { PALM_LEAVES as PALM, PALM_PLANTER as PLANTER } from "../model/houseNodes";
 
-// Potted fan palms along the sea edges of the front terrace, so the empty side of the
+// Potted fan palms along the open edges of the front terrace, so the empty side of the
 // intro view gets some life. They are the palm + planter from the kitchen counter:
 // same geometry and materials (nothing new to download or upload), drawn as instanced
 // meshes, so all of them together cost two draw calls.
 
 const FLOOR_Y = -1.021;
-// sea breeze on the leaves (vertex shader only): the higher a leaf, the more it moves
+// a breeze on the leaves (vertex shader only): the higher a leaf, the more it moves
 const WIND = new THREE.Vector2(0.07, 0.035); // house units at the top of a palm
 const PALM_HEIGHT = 3.4;
 
@@ -138,7 +139,7 @@ export function createPierPlants(house) {
 
   // the terrace palms move in the wind (the kitchen one indoors stays still)
   // both without the light baked for the kitchen
-  const plain = (mesh) => mesh.material.userData.plain ?? mesh.material;
+  const plain = (mesh) => plainOf(mesh.material);
   const wind = windyLeaves(plain(palm));
   const stone = stonePlanter();
   const materials = [stone, wind.material];

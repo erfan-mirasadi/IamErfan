@@ -3,7 +3,7 @@ import { captureDay, blendInto } from "../../daylight/lighting";
 import { createCarMaterials } from "./carShader";
 import { carUniforms } from "./carUniforms";
 import { createFlare } from "./createFlare";
-import { METER, fromCar } from "./place";
+import { LAMP_SIGHT, METER, fromCar } from "./place";
 
 const INSIDE = 11.6; // house z: from in here nobody sees it, and the sunset in the window stays free
 // what falls on it by day and by night
@@ -42,6 +42,8 @@ export function createCar(house, car, sky) {
   const flare = createFlare();
   group.add(flare);
   carUniforms.uGold.value = car.gold;
+  carUniforms.uLamps.value = car.lamps;
+  carUniforms.uLampSight.value.set(...fromCar(...LAMP_SIGHT));
   carUniforms.uHouseOrigin.value.setFromMatrixPosition(house.matrixWorld);
   carUniforms.uSky.value = mirrorSky(sky);
   const day = { sun: captureDay(...SUN), sky: captureDay(...SKY) };

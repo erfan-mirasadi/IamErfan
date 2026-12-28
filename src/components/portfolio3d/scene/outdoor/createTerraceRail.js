@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { DECK } from "./yard";
+import { plainOf } from "../../daylight/bakedLight";
 
-// A low concrete curb along the terrace's sea edges, so the floor no longer ends in a
+// A low concrete curb along the open edges of the terrace, so the floor no longer ends in a
 // paper-thin cut, with a slim metal railing on top. Static merged geometry that reuses
 // the house's own wall concrete and window-frame metal: two draw calls, no new
 // textures or shaders and no work per frame.
@@ -12,7 +13,7 @@ const TEXTURE_REPEAT = 5.77; // world units per texture repeat on the house wall
 
 // house model coordinates (same space as the GLB)
 const FLOOR_Y = -1.021;
-const EDGE_X = 8.733; // right edge of the terrace (sea side)
+const EDGE_X = 8.733; // right edge of the terrace (pool side)
 const EDGE_Z = 15.716; // front edge
 const START_Z = 10.84; // the house's front wall, where the right edge begins
 
@@ -77,7 +78,7 @@ function findMaterial(house, name) {
   house.traverse((object) => {
     // the version without baked light: these new meshes have none
     if (!found && object.isMesh && object.material?.name === name) {
-      found = object.material.userData.plain ?? object.material;
+      found = plainOf(object.material);
     }
   });
   return found;
@@ -85,11 +86,11 @@ function findMaterial(house, name) {
 
 export function createTerraceRail(house) {
   // right edge runs from just behind the house corner to the front curb's inner face, the front
-  // edge to the yard, and from there it follows the yard out to the sea
+  // edge to the yard, and from there it follows the yard to its end
   const rightCurb = curb(EDGE_Z + CURB_INNER - (START_Z - 0.6));
   rightCurb.translate(EDGE_X, FLOOR_Y, START_Z - 0.6);
   const frontCurb = curb(EDGE_X + CURB_OUTER - DECK.right - CURB_INNER);
-  frontCurb.rotateY(-Math.PI / 2); // profile faces the sea (+Z), runs toward -X
+  frontCurb.rotateY(-Math.PI / 2); // profile faces out (+Z), runs toward -X
   frontCurb.translate(EDGE_X + CURB_OUTER, FLOOR_Y, EDGE_Z);
   const yardCurb = curb(DECK.front - EDGE_Z);
   yardCurb.translate(DECK.right, FLOOR_Y, EDGE_Z);

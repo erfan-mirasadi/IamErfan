@@ -5,7 +5,10 @@ import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshBasicMaterial } 
 // draws the shape of the house first, into the depth buffer only. After that every pixel is
 // shaded about once. It costs one cheap draw call and saves about a quarter of the frame.
 
-/** `meshes`: opaque and static, all in the same space. The result belongs next to them. */
+// how much of a surface the terrace shows, see gateView.js
+const shownOf = ({ userData: { shown, behind }, index }) => shown ?? (behind ? 0 : index.count);
+
+/** `meshes`: opaque and static, indexed, all without a place of their own. The result belongs next to them. */
 export function createDepthFirst(meshes) {
   let vertices = 0;
   let corners = 0;
@@ -16,14 +19,15 @@ export function createDepthFirst(meshes) {
   const position = new Float32Array(vertices * 3);
   const index = new Uint32Array(corners);
   // what the terrace shows comes first here too (gateView.js)
-  const shown = meshes.reduce((sum, { geometry }) => sum + geometry.userData.shown, 0);
+  const shown = meshes.reduce((sum, { geometry }) => sum + shownOf(geometry), 0);
   let v = 0;
   let front = 0;
   let behind = shown;
   for (const { geometry } of meshes) {
     position.set(geometry.attributes.position.array, v * 3);
     const from = geometry.index.array;
-    for (let i = 0; i < from.length; i++) index[i < geometry.userData.shown ? front++ : behind++] = from[i] + v;
+    const seen = shownOf(geometry);
+    for (let i = 0; i < from.length; i++) index[i < seen ? front++ : behind++] = from[i] + v;
     v += geometry.attributes.position.count;
   }
   const geometry = new BufferGeometry();

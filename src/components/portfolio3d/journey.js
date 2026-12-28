@@ -43,3 +43,25 @@ export function scrollFor(place) {
   }
   return (low + high) / 2;
 }
+
+// The rooms come after the first picture. Until they are there the visitor stays in the yard: up to
+// here the first download has all there is to see (scripts/lighting/first-picture.mjs).
+export const HOLD = 0.24;
+const GLIDE = 3 / PAGES; // how fast they catch up then, like SCROLL_MAX_SPEED in Viewer.jsx
+const door = { open: false, reach: scrollFor(HOLD), asked: 0 };
+
+export const openTheRooms = () => {
+  door.open = true;
+};
+/** The visitor wants to go further than they can: the house is not there yet, or they are on their way. */
+export const isWaiting = (slack = 0) => door.asked > door.reach + slack;
+/** Once per frame, with where the visitor has scrolled to. */
+export function walkOn(scroll, dt) {
+  door.asked = scroll;
+  const ahead = scroll - door.reach;
+  if (!door.open || door.reach > 1 || ahead <= 0) return;
+  door.reach += Math.min(GLIDE, ahead * 5) * dt;
+  if (scroll - door.reach < 1e-4) door.reach = 2;
+}
+/** Where on the camera path the visitor is. */
+export const placeNow = (scroll) => placeAt(Math.min(scroll, door.reach));

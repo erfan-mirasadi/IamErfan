@@ -5,7 +5,7 @@ import { useThree } from "@react-three/fiber";
 import { loadHouseModel } from "../../loading/sceneLoader";
 import { createGateView } from "../../loading/gateView";
 import { castShadows } from "./castShadows";
-import Bicycle from "./Bicycle";
+import Rooms from "./Rooms";
 
 // the model is preloaded (with download progress) in loading/sceneLoader.js
 export default function HouseModel({ onLoad, ...props }) {
@@ -35,7 +35,7 @@ export default function HouseModel({ onLoad, ...props }) {
   return (
     <>
       <primitive object={scene} {...props} />
-      <Bicycle house={scene} />
+      <Rooms house={scene} />
     </>
   );
 }

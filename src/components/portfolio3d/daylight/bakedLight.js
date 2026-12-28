@@ -16,7 +16,7 @@ const uniforms = {
   uDetailMap: facadeUniforms.uDetailMap,
   uDayLight: { value: new THREE.Vector3(1, 1, 1) },
   uLampLight: { value: new THREE.Vector3() },
-  uHouseOrigin: { value: new THREE.Vector3() }, // <Center> only moves the house
+  uHouseOrigin: { value: new THREE.Vector3() }, // place.js: it is moved, never turned
   uRoomLight: { value: 1 },
 };
 
@@ -211,6 +211,17 @@ const ANISOTROPY = 2;
 const glowOf = (intensity) => (intensity > 10 ? 3.6 : Math.min(intensity, 2.6));
 
 const variants = new Map(); // source material + where it is used -> its baked version
+// Baked version -> source material. Never in its userData: every clone() writes that out as text,
+// and with a material in there all of its pictures too. That cost phones a second of loading.
+const sources = new WeakMap();
+/** The material without the light that was baked for one place in the house. */
+export const plainOf = (material) => sources.get(material) ?? material;
+/** A copy that still knows where it comes from. */
+export function copyOf(material) {
+  const copy = material.clone();
+  if (sources.has(material)) sources.set(copy, sources.get(material));
+  return copy;
+}
 const roomMaterials = new Set();
 let roomView = null; // what they mirror, see createRoomReflections
 
@@ -224,7 +235,7 @@ function bakedVariant(source, { light, zone }) {
   const material = source.clone();
   material.name = source.name;
   material.emissiveIntensity = glowOf(source.emissiveIntensity);
-  material.userData.plain = source;
+  sources.set(material, source);
   material.userData.attributes = inMap ? ["uv1"] : ["_bakedday", "_bakedlamp"];
   material.defines = {
     ...material.defines,

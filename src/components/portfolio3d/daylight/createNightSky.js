@@ -1,7 +1,8 @@
 import * as THREE from "three";
 
-// Night sky: a dome around the camera painted in one shader (deep blue gradient, a
-// moving sea, a shooting star now and then) plus a field of twinkling stars. Two draw
+// Night sky: a dome around the camera painted in one shader (deep blue gradient, the dark
+// trees of the garden, and over the house a breath of the milky way, shooting stars and a
+// satellite on its way) plus a field of twinkling stars. Two draw
 // calls, only drawn at night. It follows the camera (the sky is "at infinity") and
 // stays inside the camera's far plane (60).
 const DOME_RADIUS = 50;
@@ -40,48 +41,72 @@ const domeFragment = /* glsl */ `
     return vec3(sin(azimuth) * cos(elevation), sin(elevation), -cos(azimuth) * cos(elevation));
   }
 
-  // one shooting star every few seconds, in the sky the intro camera looks at
-  vec3 shootingStar(vec3 d) {
-    float period = 9.0;
-    float cycle = floor(uTime / period);
-    float age = uTime - cycle * period;
-    float life = 0.85;
-    if (age > life || hash1(cycle * 7.13) < 0.35) return vec3(0.0);
-    float azimuth = mix(1.1, 1.9, hash1(cycle * 1.37));
-    float elevation = mix(0.42, 0.8, hash1(cycle * 2.71 + 4.0));
-    vec3 a = dirFrom(azimuth, elevation);
-    vec3 b = dirFrom(azimuth + mix(0.28, 0.5, hash1(cycle * 0.53 + 9.0)), elevation - 0.26);
-    float k = age / life;
+  // a point with a tail that gets thinner, flying from a to b. k: 0..1, how far it is
+  float streak(vec3 d, vec3 a, vec3 b, float k, float tail, float wide) {
     vec3 head = normalize(mix(a, b, k));
     vec3 back = normalize(a - b);
-    float len = 0.16 * k + 0.02;
     vec3 e = d - head;
-    float s = clamp(dot(e, back), 0.0, len);
-    float dist = length(e - back * s);
-    float glow = exp(-pow(dist / 0.0016, 2.0)) * (1.0 - s / len);
-    return vec3(0.85, 0.9, 1.0) * glow * sin(k * 3.14159) * 4.0;
+    float s = clamp(dot(e, back), 0.0, tail);
+    float off = length(e - back * s) / wide;
+    return exp(-off * off) * (1.0 - s / tail);
   }
 
-  vec3 sea(vec3 d) {
-    float down = max(-d.y, 0.0012);
-    float dist = 1.0 / down; // the eye is one unit above the water
-    vec2 p = d.xz * dist;
-    float fade = exp(-dist * 0.018); // calmer far away, no shimmering noise at the horizon
-    float t = uTime;
-    vec2 w = vec2(
-      sin(p.x * 1.3 + t * 0.9) + 0.6 * sin(p.y * 2.1 - t * 1.2 + p.x * 0.4) + 0.3 * sin((p.x + p.y) * 4.7 + t * 2.3),
-      sin(p.y * 1.1 - t * 0.7) + 0.6 * sin(p.x * 1.9 + t * 1.1 - p.y * 0.3) + 0.3 * sin((p.x - p.y) * 5.3 - t * 1.9)
-    );
-    vec3 n = normalize(vec3(w * (0.035 + 0.045 * fade), 1.0).xzy);
-    vec3 r = reflect(d, n);
-    r.y = abs(r.y);
-    float fresnel = 0.02 + 0.98 * pow(1.0 - clamp(dot(n, -d), 0.0, 1.0), 5.0);
-    return mix(vec3(0.0015, 0.003, 0.009), skyColor(r), fresnel);
+  // Over the roof, where the visitor looks in the opening: every few seconds one falls
+  vec3 shootingStar(vec3 d) {
+    float period = 5.5;
+    float cycle = floor(uTime / period);
+    float age = uTime - cycle * period - 0.4;
+    float life = mix(0.7, 1.15, hash1(cycle * 3.31));
+    if (age < 0.0 || age > life || hash1(cycle * 7.13) < 0.22) return vec3(0.0);
+    float way = hash1(cycle * 5.77) < 0.5 ? -1.0 : 1.0;
+    float azimuth = mix(-0.62, 0.12, hash1(cycle * 1.37));
+    float elevation = mix(0.31, 0.44, hash1(cycle * 2.71 + 4.0));
+    vec3 a = dirFrom(azimuth * way, elevation);
+    vec3 b = dirFrom((azimuth + mix(0.3, 0.46, hash1(cycle * 0.53 + 9.0))) * way, elevation - mix(0.07, 0.13, hash1(cycle * 4.19)));
+    float k = age / life;
+    float glow = streak(d, a, b, k, 0.15 * k + 0.02, 0.0013);
+    return mix(vec3(0.75, 0.86, 1.0), vec3(1.0, 0.86, 0.68), hash1(cycle * 6.07) * 0.8) * glow * sin(k * 3.14159) * 4.5;
+  }
+
+  // a small steady light that needs most of a minute from one side to the other
+  vec3 satellite(vec3 d) {
+    float k = fract(uTime / 70.0 + 0.3) * 1.4;
+    if (k > 1.0) return vec3(0.0);
+    vec3 off = d - dirFrom(mix(0.75, -0.8, k), mix(0.24, 0.37, k));
+    return vec3(1.0, 0.95, 0.88) * exp(-dot(off, off) / 0.0000011) * smoothstep(0.0, 0.1, k) * smoothstep(1.0, 0.8, k) * 0.9;
+  }
+
+  float bumps(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = p - i;
+    f *= f * (3.0 - 2.0 * f);
+    float n = i.x + i.y * 57.0;
+    return mix(mix(hash1(n), hash1(n + 1.0), f.x), mix(hash1(n + 57.0), hash1(n + 58.0), f.x), f.y);
+  }
+
+  // the milky way rises behind the house
+  vec3 milkyWay(vec3 d) {
+    vec3 pole = vec3(0.62, 0.70, 0.355);
+    float across = dot(d, pole) - 0.02;
+    float band = exp(-across * across * 42.0);
+    if (band < 0.03) return vec3(0.0);
+    vec2 at = vec2(dot(d, vec3(0.75, -0.66, 0.0)), across) * vec2(7.0, 13.0) + 20.0;
+    float cloud = bumps(at) * 0.6 + bumps(at * 2.3 + 7.0) * 0.4;
+    float dust = smoothstep(0.35, 0.75, bumps(at * vec2(1.2, 2.2) + 3.0)) * exp(-across * across * 260.0);
+    return mix(vec3(0.010, 0.013, 0.030), vec3(0.024, 0.018, 0.026), cloud) * band * smoothstep(0.2, 0.9, cloud) * (1.0 - 0.75 * dust);
+  }
+
+  // where the sky ends: trees, blacker than the night
+  float treeLine(vec3 d) {
+    float a = atan(d.x, -d.z);
+    return 0.022 + 0.016 * sin(a * 5.0 + 1.0) * sin(a * 3.0) + 0.012 * abs(sin(a * 23.0 + 2.0 * sin(a * 7.0))) + 0.004 * abs(sin(a * 97.0));
   }
 
   void main() {
     vec3 d = normalize(vDir);
-    vec3 color = d.y >= 0.0 ? skyColor(d) + shootingStar(d) : sea(d);
+    vec3 color = skyColor(d);
+    if (d.z < 0.0 && d.y > 0.12) color += milkyWay(d) + shootingStar(d) + satellite(d);
+    if (d.y < 0.07) color = mix(vec3(0.0011, 0.0016, 0.0028), color, smoothstep(-0.0012, 0.0012, d.y - treeLine(d)));
     gl_FragColor = vec4(color, uOpacity);
     #include <colorspace_fragment>
   }

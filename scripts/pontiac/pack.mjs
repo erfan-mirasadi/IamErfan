@@ -5,8 +5,8 @@
  * 2. nothing that no line of sight from the camera path reaches: its rear, its right side
  * 3. how much of the sky and of the floor every point sees (soft shadows)
  *
- * Usage: node pack.mjs <work dir with pontiac.bin/json and gold.png> <repo root>
- * Writes public/models/pontiac.{json,bin}, public/textures/pontiac-gold.webp and
+ * Usage: node pack.mjs <work dir with pontiac.bin/json, gold.png and lamps.png> <repo root>
+ * Writes public/models/pontiac.{json,bin}, public/textures/pontiac-{gold,lamps}.webp and
  * src/components/portfolio3d/scene/car/pontiac.data.json
  */
 import { createHash } from "node:crypto";
@@ -281,8 +281,11 @@ writeFileSync(join(repo, "public/models/pontiac.bin"), geometry);
 // the gold on top: distances, so it may be small and stays sharp
 const gold = await sharp(join(work, "gold.png")).greyscale().resize(720, 900, { kernel: "mitchell" }).webp({ quality: 82, smartSubsample: false }).toBuffer();
 writeFileSync(join(repo, "public/textures/pontiac-gold.webp"), gold);
+// the headlights (lamps.py)
+const lamps = await sharp(join(work, "lamps.png")).webp({ quality: 80, effort: 6 }).toBuffer();
+writeFileSync(join(repo, "public/textures/pontiac-lamps.webp"), lamps);
 
-const hash = createHash("sha1").update(description).update(geometry).update(gold).digest("hex").slice(0, 10);
+const hash = createHash("sha1").update(description).update(geometry).update(gold).update(lamps).digest("hex").slice(0, 10);
 mkdirSync(join(repo, "src/components/portfolio3d/scene/car"), { recursive: true });
 writeFileSync(join(repo, "src/components/portfolio3d/scene/car/pontiac.data.json"), JSON.stringify({ version: hash, bytes: geometry.length }));
 console.log(`pontiac.bin ${(geometry.length / 1024).toFixed(0)} KB, gold ${(gold.length / 1024).toFixed(0)} KB`);

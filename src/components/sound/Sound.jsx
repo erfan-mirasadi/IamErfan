@@ -9,6 +9,7 @@ import { swellLamps } from "../portfolio3d/daylight/bakedLight";
 import { daylight } from "../portfolio3d/daylight/daylight";
 import { getMusic, hear, heard, houseIsReady, listen, tune } from "./sound";
 import { createInstrument } from "./createInstrument";
+import { loadRooms } from "../portfolio3d/loading/sceneLoader";
 
 /** Ties the music to the house: what the visitor hears depends on where they are, and the house
  *  moves to it. Only uniforms change, so it costs next to nothing. */
@@ -19,11 +20,15 @@ export default function Sound({ effect }) {
   const on = useRef(0);
   const hush = useRef(0);
 
-  // Before SceneWarmup compiles the scene. The tar comes later, its strings join it when it is
-  // opened: they share their shader with these.
+  // The setar comes with the rooms, before their shaders are compiled (Rooms.jsx). The tar comes
+  // even later, its strings join it when it is opened: they share their shader with these.
   useLayoutEffect(() => {
-    scene.getObjectByName("setar")?.add(instruments[0].object);
+    let left = false;
+    loadRooms().then((rooms) => {
+      if (!left) (rooms.getObjectByName("setar") ?? scene.getObjectByName("setar"))?.add(instruments[0].object);
+    });
     return () => {
+      left = true;
       for (const { object, dispose } of instruments) {
         object.removeFromParent();
         dispose();

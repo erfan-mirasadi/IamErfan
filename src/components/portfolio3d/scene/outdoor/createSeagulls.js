@@ -1,10 +1,18 @@
 import * as THREE from "three";
 
-// A few gulls soaring in wide, slow circles over the sea, right of the house (world
-// space). Part of each circle is behind the house, so they come and go instead of
-// always being on screen. One instanced mesh = one draw call; wings flap in the shader.
-const FLOCKS = [{ center: [22, 4.4, 8.5], radius: [6, 8.5], count: 3, speed: 0.12 }];
-const WINGSPAN_SCALE = 0.85;
+// The birds of the morning, in the sky over the house (world space): a few gulls soar in wide,
+// slow circles above the roof, and now and then a flock crosses behind it in a loose V.
+// One instanced mesh = one draw call; wings flap in the shader.
+const CIRCLES = { center: [-6, 9.4, -1], radius: [10, 15], count: 3, speed: 0.11, size: 0.62 };
+const FLOCK = {
+  count: 9,
+  from: [-42, 11.2, -13],
+  to: [36, 13.2, -11],
+  crossing: 34, // seconds
+  every: 46,
+  start: 0.22, // how far they are when the page opens
+  size: 0.4,
+};
 
 function gullGeometry() {
   // body along +Z (forward), wings along X; aWeight: 0 body, 0.5 wrist, 1 wing tip
@@ -54,7 +62,7 @@ const fragmentShader = /* glsl */ `
   uniform vec3 uColor;
   varying float vShade;
   void main() {
-    // dark silhouette against the sunset, wing tips a touch darker
+    // dark silhouette against the sky, wing tips a touch darker
     gl_FragColor = vec4(uColor * (1.0 - vShade * 0.35), 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -68,17 +76,26 @@ export function createSeagulls() {
     seed = (seed * 16807) % 2147483647;
     return seed / 2147483647;
   };
-  for (const flock of FLOCKS) {
-    for (let i = 0; i < flock.count; i++) {
-      birds.push({
-        center: new THREE.Vector3(...flock.center),
-        radius: flock.radius[0] + random() * (flock.radius[1] - flock.radius[0]),
-        speed: flock.speed * (0.85 + random() * 0.3),
-        angle: random() * Math.PI * 2,
-        lift: 0.6 + random() * 1.4,
-        liftSpeed: 0.2 + random() * 0.3,
-      });
-    }
+  for (let i = 0; i < CIRCLES.count; i++) {
+    birds.push({
+      size: CIRCLES.size,
+      center: new THREE.Vector3(...CIRCLES.center),
+      radius: CIRCLES.radius[0] + random() * (CIRCLES.radius[1] - CIRCLES.radius[0]),
+      speed: CIRCLES.speed * (0.85 + random() * 0.3),
+      angle: random() * Math.PI * 2,
+      lift: 0.6 + random() * 1.4,
+      liftSpeed: 0.2 + random() * 0.3,
+    });
+  }
+  for (let i = 0; i < FLOCK.count; i++) {
+    // the first one leads, the others follow left and right behind it
+    const row = Math.ceil(i / 2);
+    birds.push({
+      size: FLOCK.size * (0.9 + random() * 0.2),
+      behind: row * 1.5 + random() * 0.7,
+      beside: (i % 2 ? 1 : -1) * (row * 1.15 + random() * 0.5),
+      phase: random() * 10,
+    });
   }
 
   const geometry = gullGeometry();
@@ -88,36 +105,31 @@ export function createSeagulls() {
   );
   geometry.setAttribute(
     "aFlap",
-    new THREE.InstancedBufferAttribute(new Float32Array(birds.map(() => 7 + random() * 3)), 1),
+    new THREE.InstancedBufferAttribute(new Float32Array(birds.map((bird) => (bird.center ? 7 : 9) + random() * 3)), 1),
   );
 
   const material = new THREE.ShaderMaterial({
     vertexShader,
     fragmentShader,
     side: THREE.DoubleSide,
-    uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color("#2b2522") } },
+    uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color("#241f1f") } },
   });
 
   const mesh = new THREE.InstancedMesh(geometry, material, birds.length);
   mesh.name = "Seagulls";
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  // fixed bounds around every flight circle, so the birds are skipped whenever
-  // they are out of view (e.g. inside the house) without recomputing each frame
-  const bounds = new THREE.Box3();
-  for (const flock of FLOCKS) {
-    const reach = flock.radius[1] + 2.5; // circle + lift + wings
-    const center = new THREE.Vector3(...flock.center);
-    bounds.expandByPoint(center.clone().addScalar(reach));
-    bounds.expandByPoint(center.clone().addScalar(-reach));
-  }
-  mesh.boundingSphere = bounds.getBoundingSphere(new THREE.Sphere());
+  mesh.frustumCulled = false; // whoever is out in the yard has them in view
 
   const position = new THREE.Vector3();
   const ahead = new THREE.Vector3();
   const matrix = new THREE.Matrix4();
-  const bank = new THREE.Quaternion();
-  const scale = new THREE.Vector3().setScalar(WINGSPAN_SCALE);
   const up = new THREE.Vector3(0, 1, 0);
+  const bank = new THREE.Quaternion();
+  const scale = new THREE.Vector3();
+  const from = new THREE.Vector3(...FLOCK.from);
+  const to = new THREE.Vector3(...FLOCK.to);
+  const forward = to.clone().sub(from).normalize();
+  const sideways = new THREE.Vector3().crossVectors(forward, up).normalize();
   // all birds circle the same way, so they always bank toward the inside of the turn
   const roll = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.32);
 
@@ -128,20 +140,34 @@ export function createSeagulls() {
       bird.center.z + Math.sin(angle) * bird.radius,
     );
 
-  // night: 0..1, the gulls go to sleep at night
-  function update(time, night = 0) {
-    mesh.visible = night < 0.5;
+  // the place of one bird of the flock, a little restless in its row
+  const inFlock = (bird, way, time, out) =>
+    out
+      .lerpVectors(from, to, way)
+      .addScaledVector(forward, -bird.behind + Math.sin(time * 0.31 + bird.phase) * 0.4)
+      .addScaledVector(sideways, bird.beside + Math.sin(time * 0.23 + bird.phase * 2) * 0.35)
+      .addScaledVector(up, Math.sin(time * 0.4 + bird.phase) * 0.35 + Math.sin(way * 7) * 0.8);
+
+  // night: 0..1, the birds sleep at night. outside: whether the visitor still is
+  function update(time, night = 0, outside = true) {
+    mesh.visible = outside && night < 0.5;
     if (!mesh.visible) return;
     material.uniforms.uTime.value = time;
+    const way = ((time / FLOCK.every + (FLOCK.start * FLOCK.crossing) / FLOCK.every) % 1) * (FLOCK.every / FLOCK.crossing);
     birds.forEach((bird, i) => {
-      const angle = bird.angle + time * bird.speed;
-      pathPoint(bird, angle, time, position);
-      pathPoint(bird, angle + 0.05, time + 0.05 / bird.speed, ahead);
+      if (bird.center) {
+        const angle = bird.angle + time * bird.speed;
+        pathPoint(bird, angle, time, position);
+        pathPoint(bird, angle + 0.05, time + 0.05 / bird.speed, ahead);
+      } else {
+        inFlock(bird, way, time, position);
+        inFlock(bird, way + 0.02, time + 0.02 * FLOCK.crossing, ahead);
+      }
       // face the flight direction and bank into the circle
       matrix.lookAt(ahead, position, up);
-      matrix.makeRotationFromQuaternion(bank.setFromRotationMatrix(matrix).multiply(roll));
-      matrix.scale(scale);
-      matrix.setPosition(position);
+      bank.setFromRotationMatrix(matrix);
+      if (bird.center) bank.multiply(roll);
+      matrix.compose(position, bank, scale.setScalar(bird.center || way < 1 ? bird.size : 0));
       mesh.setMatrixAt(i, matrix);
     });
     mesh.instanceMatrix.needsUpdate = true;

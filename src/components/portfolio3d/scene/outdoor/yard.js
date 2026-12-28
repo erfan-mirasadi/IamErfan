@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-// The wooden yard in front of the house, between the terrace and the sea. The car stands on it.
+// The wooden yard in front of the house and its terrace. The car stands on it.
 // House coordinates: left and right are x, back and front are z.
 export const DECK = { left: -24.6, right: -1.2, back: 10.84, front: 35 };
 export const WALL_LEFT = -24; // the wall of the house runs on to here, so there is house behind the car

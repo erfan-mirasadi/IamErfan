@@ -1,5 +1,5 @@
 import { Color, MathUtils } from "three";
-import baked from "./bakedLight.data.json";
+import baked from "./bakedLight.data.json" with { type: "json" }; // Node reads it too: scripts/lighting/first-picture.mjs
 
 // The sun of the 3D scene, in house coordinates.
 export const SUN = {

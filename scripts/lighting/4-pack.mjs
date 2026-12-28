@@ -14,10 +14,9 @@ import { ALL_EXTENSIONS, EXTTextureWebP, KHRDracoMeshCompression } from "@gltf-t
 import { dedup, prune } from "@gltf-transform/functions";
 import draco3d from "draco3dgltf";
 import sharp from "sharp";
-import { FloatType, Matrix3, Matrix4, Vector3 } from "three";
-import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
+import { Matrix3, Matrix4, Vector3 } from "three";
 import { createLightAround, INSIDE_OUT } from "./lost-light.mjs";
-import { openSea } from "./open-sea.mjs";
+import { DARKEST, SKY_STOPS, packSky } from "./sky.mjs";
 
 const [workDir, skyFile, repo] = process.argv.slice(2);
 const layout = JSON.parse(readFileSync(join(workDir, "layout.json")));
@@ -37,9 +36,7 @@ const LOOK = {
   lampCasing: 0.4, // the parts of a lamp that don't glow sit right in its light: keep them calm
 };
 // stored light: 2^darkest .. 2^(darkest + stops), 8 bits
-const DARKEST = -7;
 const STOPS = 10;
-const SKY_STOPS = 12; // the sky needs room for the setting sun
 const VIEW_WIDTH = 512; // room reflections
 const ROOM = place.room;
 
@@ -253,24 +250,7 @@ for (const [name, pixels] of Object.entries(views)) {
 }
 
 // ---------- sky ----------
-{
-  const bytes = readFileSync(skyFile);
-  const loader = new HDRLoader();
-  loader.setDataType(FloatType);
-  const sky = loader.parse(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length));
-  const turn = Math.round((place.sky.turn / 360) * sky.width);
-  const sea = openSea(sky);
-  const pixels = Buffer.alloc(sea.length);
-  for (let y = 0; y < sky.height; y++) {
-    for (let x = 0; x < sky.width; x++) {
-      const from = (y * sky.width + ((x - turn + sky.width) % sky.width)) * 3;
-      for (let k = 0; k < 3; k++) pixels[(y * sky.width + x) * 3 + k] = encode(sea[from + k], SKY_STOPS);
-    }
-  }
-  await sharp(pixels, { raw: { width: sky.width, height: sky.height, channels: 3 } })
-    .webp({ quality: 95, smartSubsample: true, effort: 6 })
-    .toFile(join(textures, "sky-day.webp"));
-}
+await packSky(skyFile, repo);
 
 // ---------- model ----------
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({

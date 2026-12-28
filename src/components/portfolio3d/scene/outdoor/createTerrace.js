@@ -4,12 +4,12 @@ import { createTerraceRail } from "./createTerraceRail";
 import { createStringLights } from "./createStringLights";
 import { createHangingVines } from "./createHangingVines";
 import { createYard } from "./yard";
+import { createPool } from "./createPool";
 import { createCar } from "../car/createCar";
 import { facadeUniforms } from "../../daylight/facade";
 
-// Everything added onto the front terrace, in house model coordinates. The group lives
-// outside <Center> (so it never changes how the house gets centered) and copies the
-// house's world transform instead.
+// Everything added onto the front terrace, in house model coordinates. The group lives next to
+// the house and copies its place.
 export function createTerrace(house, car, sky) {
   const group = new THREE.Group();
   group.name = "Terrace";
@@ -21,7 +21,8 @@ export function createTerrace(house, car, sky) {
   const vines = createHangingVines();
   const yard = createYard(house);
   const pontiac = createCar(house, car, sky); // null if it did not arrive
-  const parts = [plants, rail, lights, vines, yard, pontiac].filter(Boolean);
+  const pool = pontiac && createPool(); // it mirrors the same sky as the car
+  const parts = [plants, rail, lights, vines, yard, pontiac, pool].filter(Boolean);
   parts.forEach((part) => group.add(part.object));
 
   const lastHouseMatrix = new THREE.Matrix4();
@@ -44,6 +45,7 @@ export function createTerrace(house, car, sky) {
       lights?.update(time, night);
       vines.update(cameraInHouse);
       pontiac?.update(cameraInHouse, night);
+      if (pool) pool.object.visible = pontiac.object.visible;
       facadeUniforms.uFacadeTime.value = time;
       facadeUniforms.uFacadeNight.value = night;
     },

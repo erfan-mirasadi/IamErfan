@@ -32,7 +32,8 @@ function canMerge(mesh, keep) {
   mesh.traverseAncestors((parent) => {
     if (!parent.visible) visible = false;
   });
-  if (!visible || mesh.renderOrder !== 0 || mesh.layers.mask !== 1) return false;
+  // (no layer at all: gateView.js leaves it out just now)
+  if (!visible || mesh.renderOrder !== 0 || mesh.layers.mask > 1) return false;
   const { material, geometry } = mesh;
   if (Array.isArray(material) || geometry.groups.length > 0) return false;
   if (Object.keys(geometry.morphAttributes).length > 0) return false;
@@ -41,29 +42,35 @@ function canMerge(mesh, keep) {
   return true;
 }
 
-/**
- * Merges the static opaque meshes under `root` per material, in `root`'s space.
- * `keepNames`: nodes (and everything under them) that must stay untouched.
- * Returns how many meshes were merged, and the merged ones.
- */
-export function mergeStaticMeshes(root, keepNames) {
-  root.updateMatrixWorld(true);
-  const toRoot = new Matrix4().copy(root.matrixWorld).invert();
-
+/** All static opaque meshes under `root`, without the nodes in `keepNames` (and what is under them). */
+export function staticMeshes(root, keepNames) {
   const keep = new Set();
   for (const name of keepNames) root.getObjectByName(name)?.traverse((o) => keep.add(o));
+  const meshes = [];
+  root.traverse((object) => canMerge(object, keep) && meshes.push(object));
+  return meshes;
+}
 
+/**
+ * Merges the static opaque meshes under `root` per material, in `root`'s space.
+ * `guest`: another root in the same place, what is merged of it moves over to `root`.
+ * `keepNames`: nodes (and everything under them) that must stay untouched.
+ * Returns the work in steps, one per material, so it can be spread over many frames.
+ */
+export function planMerge(root, keepNames, guest = null) {
   const byMaterial = new Map();
-  root.traverse((object) => {
-    if (!canMerge(object, keep)) return;
-    const list = byMaterial.get(object.material) ?? [];
-    list.push(object);
-    byMaterial.set(object.material, list);
-  });
+  const toRoot = new Map(); // mesh -> its place in the root it comes from
+  for (const from of [root, guest]) {
+    if (!from) continue;
+    from.updateMatrixWorld(true);
+    const inverse = new Matrix4().copy(from.matrixWorld).invert();
+    for (const mesh of staticMeshes(from, keepNames)) {
+      toRoot.set(mesh, new Matrix4().multiplyMatrices(inverse, mesh.matrixWorld));
+      byMaterial.set(mesh.material, [...(byMaterial.get(mesh.material) ?? []), mesh]);
+    }
+  }
 
-  let before = 0;
-  const merged = [];
-  const matrix = new Matrix4();
+  const steps = [];
   for (const [material, meshes] of byMaterial) {
     const attributes = neededAttributes(material);
     const usable = meshes.filter((mesh) =>
@@ -73,36 +80,41 @@ export function mergeStaticMeshes(root, keepNames) {
     for (const indexed of [true, false]) {
       const group = usable.filter((mesh) => Boolean(mesh.geometry.index) === indexed);
       if (group.length < 2) continue;
-      // what the terrace shows comes first, so out there the rest can be left out (gateView.js)
-      const isBehind = (mesh) => Boolean(mesh.geometry.userData.behind);
-      group.sort((a, b) => isBehind(a) - isBehind(b));
-      const corners = ({ geometry }) => (geometry.index ?? geometry.attributes.position).count;
-      const shown = group.reduce((sum, mesh) => sum + (isBehind(mesh) ? 0 : corners(mesh)), 0);
+      steps.push(() => {
+        // what the terrace shows comes first, so out there the rest can be left out (gateView.js)
+        const isBehind = (mesh) => Boolean(mesh.geometry.userData.behind);
+        group.sort((a, b) => isBehind(a) - isBehind(b));
+        const corners = ({ geometry }) => (geometry.index ?? geometry.attributes.position).count;
+        const shown = group.reduce((sum, mesh) => sum + (isBehind(mesh) ? 0 : corners(mesh)), 0);
 
-      // work on copies in root space, the originals stay valid if merging fails
-      const copies = group.map((mesh) => {
-        const copy = new BufferGeometry();
-        for (const name of attributes) copy.setAttribute(name, mesh.geometry.attributes[name].clone());
-        if (indexed) copy.setIndex(mesh.geometry.index.clone());
-        return copy.applyMatrix4(matrix.multiplyMatrices(toRoot, mesh.matrixWorld));
+        // work on copies in root space, the originals stay valid if merging fails
+        const copies = group.map((mesh) => {
+          const copy = new BufferGeometry();
+          for (const name of attributes) copy.setAttribute(name, mesh.geometry.attributes[name].clone());
+          if (indexed) copy.setIndex(mesh.geometry.index.clone());
+          return copy.applyMatrix4(toRoot.get(mesh));
+        });
+        const geometry = mergeGeometries(copies, false);
+        copies.forEach((copy) => copy.dispose());
+        if (!geometry) return; // incompatible attribute types: leave these alone
+
+        geometry.userData.shown = shown;
+        const mesh = new Mesh(geometry, material);
+        mesh.name = `merged:${material.name}`;
+        mesh.castShadow = group.some((m) => m.castShadow);
+        mesh.receiveShadow = group.some((m) => m.receiveShadow);
+        root.add(mesh);
+        for (const original of group) {
+          original.removeFromParent();
+          original.geometry.dispose();
+        }
       });
-      const geometry = mergeGeometries(copies, false);
-      copies.forEach((copy) => copy.dispose());
-      if (!geometry) continue; // incompatible attribute types: leave these alone
-
-      geometry.userData.shown = shown;
-      const mesh = new Mesh(geometry, material);
-      mesh.name = `merged:${material.name}`;
-      mesh.castShadow = group.some((m) => m.castShadow);
-      mesh.receiveShadow = group.some((m) => m.receiveShadow);
-      root.add(mesh);
-      for (const original of group) {
-        original.removeFromParent();
-        original.geometry.dispose();
-      }
-      before += group.length;
-      merged.push(mesh);
     }
   }
-  return { before, merged };
+  return steps;
+}
+
+/** The same at once. */
+export function mergeStaticMeshes(root, keepNames) {
+  for (const step of planMerge(root, keepNames)) step();
 }

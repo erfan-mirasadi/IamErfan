@@ -4,20 +4,23 @@ import pontiac from "../scene/car/pontiac.data.json";
 // Static URLs of the heavy 3D assets.
 // No three.js imports here, so Server Components (app/page.js) can import it too.
 
-// The house with its baked light, built from main-draco.glb by scripts/lighting. Its shape comes
-// first (the description and the geometry), the pictures on it follow, see pictures.js
+// The house with its baked light, built from main-draco.glb by scripts/lighting. First comes the
+// shape of what the yard shows, then the rooms behind the wall, see sceneLoader.js
 const shapeOf = (name) => ({
   description: `/models/${name}.json?v=${pictures.version[name]}`,
   geometry: `/models/${name}.bin?v=${pictures.version[name]}`,
 });
 export const HOUSE_SHAPE = shapeOf("house");
-export const BICYCLE_SHAPE = shapeOf("bicycle"); // comes last, see sceneLoader.js
+export const ROOMS_SHAPE = shapeOf("rooms");
+export const ROOMS_BYTES = pictures.size.rooms;
+export const BICYCLE_SHAPE = shapeOf("bicycle");
 // the car in the yard, the first thing one sees (scripts/pontiac)
 export const CAR_SHAPE = {
   description: `/models/pontiac.json?v=${pontiac.version}`,
   geometry: `/models/pontiac.bin?v=${pontiac.version}`,
 };
 export const CAR_GOLD_URL = `/textures/pontiac-gold.webp?v=${pontiac.version}`;
+export const CAR_LAMPS_URL = `/textures/pontiac-lamps.webp?v=${pontiac.version}`;
 export const PICTURES_PATH = "/textures/house/";
 export const DRACO_DECODER_PATH = "/draco/";
 // drei's "sunset" preset, packed from public/hdri/venice_sunset_1k.hdr by scripts/lighting
@@ -27,13 +30,20 @@ export const ROOM_VIEW_URLS = {
   dayView: "/textures/room-day.webp",
   lampView: "/textures/room-lamps.webp",
 };
-// ... and the lightmaps, which come with the pictures: [file, bytes]
-export const LIGHT_MAPS = {
-  dayMap: ["/textures/light-day.webp", 337496],
-  lampMap: ["/textures/light-lamps.webp", 141700],
+// ... and the pictures the first view cannot do without: [file, bytes]
+const [day, lamps] = pictures.light.map(([name, bytes]) => [`/textures/${name}`, bytes]);
+export const YARD_MAPS = {
+  dayMap: day, // the lightmaps, with nothing but the part that the yard shows
+  lampMap: lamps,
   detailMap: ["/textures/surface-detail.webp", 80158], // grain and scratches shared by all big surfaces
   boardMap: ["/textures/boards.webp", 88478], // the terrace floor (daylight/facade.js)
   leafShade: ["/textures/leaf-shade.webp", 28342], // the shadow of its palms
+};
+
+// the lightmaps of the whole house, they come with the rooms
+export const HOUSE_MAPS = {
+  dayMap: ["/textures/light-day.webp", 337496],
+  lampMap: ["/textures/light-lamps.webp", 141700],
 };
 
 // <link rel="preload"> hints: the browser starts downloading these together with the
@@ -49,7 +59,7 @@ export const SCENE_PRELOADS = [
   `${DRACO_DECODER_PATH}draco_decoder.wasm`,
 ].map((href) => ({ href, as: "fetch", crossOrigin: "anonymous" }));
 // three's image loaders read these through an <img crossorigin="anonymous">
-for (const href of [ENV_MAP_URL, CAR_GOLD_URL, ...Object.values(ROOM_VIEW_URLS)]) {
+for (const href of [ENV_MAP_URL, CAR_GOLD_URL, CAR_LAMPS_URL, ...Object.values(ROOM_VIEW_URLS)]) {
   SCENE_PRELOADS.push({ href, as: "image", crossOrigin: "anonymous" });
 }
 

@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { clips, loadStills, openVideo } from "../portfolio3d/scene/model/screens";
+import { loadRooms } from "../portfolio3d/loading/sceneLoader";
 import { getUi, look, subscribeUi } from "./state";
 
 const NEAR = 7.2; // where on the path the clips start to download: at the far end of the lab
@@ -17,12 +18,15 @@ export default function Clips() {
   useEffect(() => {
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     still.current = calm || Boolean(navigator.connection?.saveData);
-    loadStills();
-    if (still.current)
-      clips.forEach(({ live, texture }) => {
-        live?.finish();
-        texture.needsUpdate = true;
-      });
+    // the screens come with the rooms
+    loadRooms().then(() => {
+      loadStills();
+      if (still.current)
+        clips.forEach(({ live, texture }) => {
+          live?.finish();
+          texture.needsUpdate = true;
+        });
+    });
     const pause = () => clips.forEach(({ video }) => video?.pause());
     // an opened project starts from its first picture, drawn, then real
     let last = getUi().open;

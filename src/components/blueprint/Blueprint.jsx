@@ -21,9 +21,11 @@ import {
 import { BlueprintEffect } from "./BlueprintEffect";
 import { THINGS } from "./things";
 import { getUi, look, setUi, subscribeUi } from "./state";
-import { placeAt } from "../portfolio3d/journey";
+import { isWaiting, placeNow } from "../portfolio3d/journey";
 import { paintProgress } from "../portfolio3d/loading/pictures";
 import { facadeUniforms } from "../portfolio3d/daylight/facade";
+import { copyOf } from "../portfolio3d/daylight/bakedLight";
+import { firstPictureIsDone } from "../portfolio3d/loading/sceneLoader";
 
 const WAVE_REACH = 58; // meters: further than anything in the house
 const IDLE = 2600; // ms without moving, then the lens closes and leaves the picture alone
@@ -100,7 +102,7 @@ function keepReal(node) {
   const alpha = { value: 1 };
   const seeThrough = [];
   const mark = (source) => {
-    const material = source.clone();
+    const material = copyOf(source);
     if (source.transparent) {
       // leaves and strings keep their own alpha, only the way it is stored changes
       material.onBeforeCompile = source.onBeforeCompile;
@@ -167,7 +169,7 @@ export default function Blueprint({ effect }) {
   const find = (name) => {
     if (!nodes.current.has(name)) {
       const node = scene.getObjectByName(name);
-      if (!node) return undefined; // the bicycle comes later
+      if (!node) return undefined; // the rooms come later
       nodes.current.set(name, node);
     }
     return nodes.current.get(name);
@@ -211,6 +213,7 @@ export default function Blueprint({ effect }) {
           sendWave(ahead(2.5), arrives ? 1 : 0, 1.4);
         }
       } else if (ui.phase === "real" && before.phase !== "real") {
+        firstPictureIsDone();
         sendWave(ahead(4.6), 0, 2.4); // the drawing pours back into the car at the gate: all of it is real
       }
       look.calm.aim = ui.open || ui.map || (ui.step === "contact" && look.scroll.goal === null) ? 1 : 0;
@@ -317,9 +320,9 @@ export default function Blueprint({ effect }) {
     effect.camera = camera;
 
     // travelling: a place picked on the map, the house stays a drawing on the way there
-    const place = placeAt(scroll.offset);
+    const place = placeNow(scroll.offset);
     look.scroll.at = place;
-    if (look.scroll.goal !== null && Math.abs(scroll.offset - look.scroll.goal) < 0.0015) {
+    if (look.scroll.goal !== null && Math.abs(scroll.offset - look.scroll.goal) < 0.0015 && !isWaiting(0.01)) {
       look.scroll.goal = null;
       if (ui.step === "contact") look.calm.aim = 1;
       else {

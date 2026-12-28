@@ -1,30 +1,33 @@
 import { LinearFilter, RepeatWrapping, Texture } from "three";
-import { LIGHT_MAPS, PICTURES_PATH } from "./sceneAssets";
+import { HOUSE_MAPS, PICTURES_PATH, YARD_MAPS } from "./sceneAssets";
 import list from "./pictures.data.json";
 
-// The pictures on the house are more than half of the download, and the drawing of the house
-// needs none of them. So the visitor sees the house draw itself while they arrive: first what
-// the gate shows, then the rest in the order of the walk. Until its picture is there, a surface
-// wears a blur of it (scripts/lighting/5-split.mjs).
+// The pictures on the house are more than half of the download, and the first view needs hardly
+// any: the yard is painted in the shader, and the rooms are small and far away behind the round
+// window. So it waits for the light on the walls and a few patterns, everything else comes while
+// the visitor looks around, in the order of the walk. Until its picture is there, a surface wears
+// a small copy of it (scripts/lighting/5-split.mjs).
 
-const lightMaps = Object.values(LIGHT_MAPS);
-const gate = [...lightMaps, ...list.gate.map(([name, bytes]) => [PICTURES_PATH + name, bytes])];
-const later = list.later.map(([name, bytes]) => [PICTURES_PATH + name, bytes]);
-const GATE_BYTES = gate.reduce((sum, [, bytes]) => sum + bytes, 0);
+const yard = Object.values(YARD_MAPS);
+const lightMaps = Object.values(HOUSE_MAPS);
+const early = list.early.map(([name, bytes]) => [PICTURES_PATH + name, bytes]);
+const late = list.late.map(([name, bytes]) => [PICTURES_PATH + name, bytes]);
+const YARD_BYTES = yard.reduce((sum, [, bytes]) => sum + bytes, 0);
 
 // one frame hands about this many pixels to the graphics card (one large picture or four small)
 const PIXELS_PER_FRAME = 1024 * 1024;
 
-const missing = new Set(gate.map(([url]) => url)); // what the gate still waits for
+const missing = new Set(yard.map(([url]) => url)); // what the first view still waits for
 const waiting = []; // downloaded and unpacked, on the way to the graphics card
 const surfaces = new Map(); // url -> the textures that show it
+const unpacked = new Map(); // url -> its picture, for surfaces that come later than it
 let bytesHere = 0;
 
 let hung;
 const house = new Promise((resolve) => (hung = resolve));
 
-/** 0..1, and 1 only when everything the gate shows is really on the house. */
-export const paintProgress = () => (missing.size ? Math.min(0.99, bytesHere / GATE_BYTES) : 1);
+/** 0..1, and 1 only when everything the first view needs is really on the house. */
+export const paintProgress = () => (missing.size ? Math.min(0.99, bytesHere / YARD_BYTES) : 1);
 
 async function fetchPicture(url, priority) {
   for (let attempt = 0; ; attempt++) {
@@ -44,29 +47,34 @@ async function bring([url, bytes], priority) {
     const blob = await fetchPicture(url, priority);
     if (missing.has(url)) bytesHere += bytes;
     const loader = await house;
-    if (!surfaces.has(url)) return missing.delete(url); // nothing on the house shows it
     // unpacked the way GLTFLoader does it: off the main thread where the browser can
     const address = URL.createObjectURL(blob);
     const picture = await loader.loadAsync(address);
     URL.revokeObjectURL(address);
-    waiting.push({ url, image: picture.isTexture ? picture.image : picture });
+    unpacked.set(url, picture.isTexture ? picture.image : picture);
+    if (surfaces.has(url)) waiting.push({ url, textures: [...surfaces.get(url)] });
+    else missing.delete(url); // nothing that is there yet shows it
   } catch (error) {
     console.warn("[Loader] a surface keeps its blur", error);
     missing.delete(url);
   }
 }
 
-/** What the gate shows. Resolves when all of it is downloaded and unpacked. */
-export const downloadGate = () => Promise.all(gate.map((picture) => bring(picture, "high")));
-/** The rooms further in. */
-export const downloadRest = () => later.forEach((picture) => bring(picture, "low"));
+/** What the first view needs. Resolves, like the others, when all of it is there and unpacked. */
+export const downloadYard = () => Promise.all(yard.map((picture) => bring(picture, "high")));
+/** What the round window shows, sharp. */
+export const downloadWindow = () => Promise.all(early.map((picture) => bring(picture, "low")));
+/** The light of all the rooms, nobody may go in without it. */
+export const downloadLight = () => Promise.all(lightMaps.map((picture) => bring(picture, "high")));
+/** The pictures in the rooms. */
+export const downloadRest = () => Promise.all(late.map((picture) => bring(picture, "low")));
 
 /** The lightmaps: raw data (not colors), without mipmaps so their charts never bleed into each other. */
 export function createLightMaps() {
   const blank = document.createElement("canvas");
   blank.width = blank.height = 1;
   const maps = {};
-  for (const [key, [url]] of Object.entries(LIGHT_MAPS)) {
+  for (const [key, [url]] of Object.entries(YARD_MAPS)) {
     const map = new Texture(blank);
     map.name = url;
     // their UVs follow the glTF convention (v = 0 at the top)
@@ -82,8 +90,15 @@ export function createLightMaps() {
 
 /** Finds out which surface under `scene` wants which picture. `loader` unpacks them. */
 export function hangPictures(scene, maps, loader) {
-  const add = (url, texture) => surfaces.set(url, (surfaces.get(url) ?? new Set()).add(texture));
-  for (const map of Object.values(maps)) add(map.name, map);
+  const add = (url, texture) => {
+    if (surfaces.get(url)?.has(texture)) return;
+    surfaces.set(url, (surfaces.get(url) ?? new Set()).add(texture));
+    if (unpacked.has(url)) waiting.push({ url, textures: [texture] });
+  };
+  for (const [key, map] of Object.entries(maps)) {
+    add(map.name, map);
+    if (HOUSE_MAPS[key]) add(HOUSE_MAPS[key][0], map);
+  }
   scene.traverse((object) => {
     for (const material of [object.material ?? []].flat()) {
       for (const value of Object.values(material)) {
@@ -98,9 +113,9 @@ export function hangPictures(scene, maps, loader) {
 export function showNextPictures(gl) {
   let pixels = 0;
   while (waiting.length && pixels < PIXELS_PER_FRAME) {
-    const { url, image } = waiting.shift();
+    const { url, textures } = waiting.shift();
+    const image = unpacked.get(url);
     pixels += image.width * image.height;
-    const textures = [...surfaces.get(url)];
     // another size needs new memory on the card, so the blur goes first
     for (const texture of textures) texture.dispose();
     for (const texture of textures) {

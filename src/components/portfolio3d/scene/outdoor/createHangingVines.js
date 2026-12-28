@@ -312,8 +312,9 @@ function shadowOnWall(parts) {
   context.fillStyle = "#fff";
   const scale = pixels / width;
   const at = v();
-  context.beginPath();
+  // one by one: a single outline around thousands of leaves takes a hundred times longer to fill
   for (const { matrix } of parts) {
+    context.beginPath();
     OUTLINE.forEach(([px, py], i) => {
       at.set(px, py, 0).applyMatrix4(matrix);
       const reach = (WALL_Z - at.z) / OUTSIDE_SUN.z;
@@ -322,9 +323,8 @@ function shadowOnWall(parts) {
       if (i) context.lineTo(u, w);
       else context.moveTo(u, w);
     });
-    context.closePath();
+    context.fill();
   }
-  context.fill();
   const texture = new THREE.CanvasTexture(canvas);
   texture.format = THREE.RedFormat;
   return texture;

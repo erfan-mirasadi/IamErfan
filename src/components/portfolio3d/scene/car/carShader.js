@@ -60,7 +60,7 @@ const fragmentHead = /* glsl */ `
       // the moon behind the visitor and the bright mist around it: they draw the edges of a black car
       float moon = max( dot( d, vec3( 0.30, 0.42, 0.856 ) ), 0.0 );
       float mist = exp( - pow2( ( d.y - 0.36 ) * 5.0 ) ) * smoothstep( - 0.25, 0.95, d.z );
-      mist += 1.5 * exp( - pow2( ( d.y - 0.16 ) * 5.5 ) ) * smoothstep( 0.02, 0.6, d.x ); // and over the sea next to the yard
+      mist += 1.5 * exp( - pow2( ( d.y - 0.16 ) * 5.5 ) ) * smoothstep( 0.02, 0.6, d.x ); // and over the water next to the yard
       night = night * 2.2 + vec3( 0.30, 0.36, 0.55 ) * ( 0.8 * mist + 1.5 * pow( moon, 70.0 ) + 0.16 * pow( moon, 7.0 ) );
       // and what the house throws into the damp air above it
       night += vec3( 0.17, 0.11, 0.06 ) * exp( - h * 5.0 ) * smoothstep( 0.2, - 0.9, d.z );
@@ -145,55 +145,38 @@ const fragmentHead = /* glsl */ `
 
 const lampAt = (i) => `vec2( ${LAMPS[i][2].toFixed(3)}, ${LAMPS[i][1].toFixed(3)} )`;
 
-// one square headlight: ribbed glass, and behind it a mirror shaped like a bowl
+// one square headlight: real glass and its silver bowl, photographed from where the visitor starts
+// (scripts/pontiac/lamps.py). What lies deep in it moves a little when the visitor does
 const lens = /* glsl */ `
+  uniform sampler2D uLamps;
+  uniform vec3 uLampSight; // the eye while they were photographed
+
   vec4 headlight( vec3 n, vec3 v ) {
     vec2 at = vMeters.zy;
-    vec2 middle = abs( at.x ) < 0.56 ? ${lampAt(2)} : ${lampAt(3)};
+    bool outer = abs( at.x ) > 0.56;
+    vec2 middle = outer ? ${lampAt(3)} : ${lampAt(2)};
     middle.x *= sign( at.x );
-    vec2 q = ( at - middle ) / vec2( 0.079, 0.050 ); // - 1 .. 1
-    // the ribs: fine ones everywhere, a round field with broad ones in the middle
-    float field = 1.0 - smoothstep( 0.44, 0.47, length( q * vec2( 1.0, 0.86 ) ) );
-    float every = mix( 0.0052, 0.0088, field );
-    float rib = fract( at.x / every ) * 2.0 - 1.0;
-    float step1 = fract( q.y * mix( 2.5, 3.5, field ) + 0.5 ) * 2.0 - 1.0; // glass prisms, one row above the other
-    float line = abs( fract( q.y * mix( 2.5, 3.5, field ) ) - 0.5 );
-    vec2 bend = vec2( rib * mix( 0.17, 0.30, field ), step1 * mix( 0.05, 0.16, field ) );
-    float melt = smoothstep( 0.35, 1.2, fwidth( at.x ) / every );
-
-    vec3 color = vec3( 0.0 );
-    float glow = 0.0;
-    // axes of the lamp: to the right as one looks at it, up, out
-    vec3 inward = vec3( dot( - v, vec3( - 1.0, 0.0, 0.0 ) ), - v.y, - v.z ); // car: z right, y up, x forward
-    for ( int i = 0; i < 3; i ++ ) {
-      vec2 b = bend * mix( 1.0, 0.0, melt * 0.5 ) + ( float( i ) - 1.0 ) * vec2( 0.13, 0.05 );
-      vec3 d = normalize( vec3( inward.xy * 0.72 + b, inward.z ) ); // bent by the glass
-      // follow it to the bowl
-      vec2 on = q + d.xy / max( - d.z, 0.2 ) * vec2( 0.62, 0.95 );
-      vec2 wall = clamp( on, vec2( - 1.0 ), vec2( 1.0 ) );
-      vec3 bowl = normalize( vec3( - wall * vec2( 0.62, 0.42 ), 1.0 ) );
-      vec3 out1 = reflect( d, bowl );
-      out1.xy += b * 0.5;
-      vec3 house = normalize( vec3( - out1.x, out1.y, abs( out1.z ) + 0.05 ) );
-      vec3 seen = around( vPlace, house, 0.05 );
-      float edge = max( abs( on.x ), abs( on.y ) );
-      seen *= mix( 1.0, 0.16, smoothstep( 0.92, 1.12, edge ) ); // the flat sides of the bowl
-      // the bulb in its middle and the cap in front of it
-      float bulb = length( on * vec2( 1.0, 0.62 ) );
-      seen *= mix( 0.22, 1.0, smoothstep( 0.10, 0.2, bulb ) );
-      color += seen / 3.0;
-      glow += exp( - bulb * bulb * 5.0 ) / 3.0;
-    }
-    color = mix( vec3( luminance( color ) ), color, 0.6 ) * vec3( 0.68, 0.70, 0.68 ) * ( 1.0 - 0.45 * smoothstep( 0.44, 0.5, line ) * ( 1.0 - melt ) );
-    color *= 1.0 - 0.5 * smoothstep( 0.9, 1.02, max( abs( q.x ), abs( q.y ) ) );
+    vec2 q = ( at - middle ) / vec2( - 0.079, 0.050 ); // - 1 .. 1, x to the right as one looks at it
+    vec3 before = normalize( uLampSight - vPlace );
+    vec2 slide = v.xy / max( v.z, 0.25 ) - before.xy / before.z;
+    float edge = max( abs( q.x ), abs( q.y ) );
+    vec2 p = clamp( q - vec2( slide.x, slide.y * 1.5 ) * 0.55 * ( 1.0 - q * q ), - 0.985, 0.985 );
+    vec2 uv = ( p * 0.5 + 0.5 + vec2( outer ? 1.0 : 0.0, at.x < 0.0 ? 1.0 : 0.0 ) ) * 0.5;
+    vec3 glass = texture2D( uLamps, uv ).rgb;
+    glass *= glass; // back to light, near enough
+    float grey = luminance( glass );
+    vec3 light = uSkyLight + uSunLight * 0.055;
+    vec3 color = mix( vec3( grey ), glass, 0.8 ) * light * 1.35 * ( 1.0 - 0.6 * smoothstep( 0.93, 1.0, edge ) );
     // switched on: the whole bowl is full of light, blinding for whoever stands in the beam
-    float into = smoothstep( 0.55, 1.0, v.z );
-    float hot = ( 0.16 + 5.0 * glow * glow + 0.28 * field ) * ( 0.75 + 0.25 * rib * ( 1.0 - melt ) ) * ( 1.0 - 0.5 * smoothstep( 0.80, 1.0, max( abs( q.x ), abs( q.y ) ) ) );
-    color += uCarLights * mix( vec3( 1.0, 0.70, 0.40 ), vec3( 1.0, 0.90, 0.74 ), saturate( glow * 1.6 ) ) * hot * mix( 0.6, 5.5, into );
+    if ( uCarLights > 0.0 ) {
+      float bulb = length( ( q - slide * 0.5 ) * vec2( 1.0, 0.62 ) );
+      float glow = exp( - bulb * bulb * 5.0 );
+      float hot = ( 0.12 + 5.0 * glow * glow + 0.5 * exp( - bulb * bulb * 9.0 ) ) * ( 0.35 + 1.5 * grey ) * ( 1.0 - 0.5 * smoothstep( 0.80, 1.0, edge ) );
+      color += uCarLights * mix( vec3( 1.0, 0.70, 0.40 ), vec3( 1.0, 0.90, 0.74 ), saturate( glow * 1.6 ) ) * hot * mix( 0.6, 5.5, smoothstep( 0.55, 1.0, v.z ) );
+    }
     // the outside of the glass
-    float facing = saturate( dot( n, v ) );
-    float shine = 0.04 + 0.96 * pow( 1.0 - facing, 5.0 );
-    return vec4( color * ( 1.0 - shine ) + around( vPlace, reflect( - v, n ), 0.004 ) * shine, 1.0 );
+    float shine = 0.04 + 0.96 * pow( 1.0 - saturate( dot( n, v ) ), 5.0 );
+    return vec4( color * ( 1.0 - shine ) + skyAt( reflect( - v, n ), 0.004 ) * shine, 1.0 );
   }
 `;
 

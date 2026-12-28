@@ -8,16 +8,14 @@ import { setConsoleFunction } from "three";
 import HouseScene from "./scene/HouseScene";
 import TerraceLife from "./scene/TerraceLife";
 import DayNightController from "./daylight/DayNightController";
-import { getProject } from "@theatre/core";
-import { SheetProvider, PerspectiveCamera } from "@theatre/r3f";
-import animationState from "../../lib/Portfolio.theatre-project-state.json";
 import Blueprint, { useBlueprintEffect } from "../blueprint/Blueprint";
 import Clips from "../blueprint/Clips";
 import Sound from "../sound/Sound";
 import Interface from "../blueprint/Interface";
 import { PLACES } from "../blueprint/things";
-import { PAGES, placeAt } from "./journey";
+import { PAGES, placeNow, walkOn } from "./journey";
 import { opening, OPENING_END } from "./opening";
+import { createPathCamera, poseCamera } from "./cameraPath";
 import SmoothKeyboardNavigation from "./SmoothKeyboardNavigation";
 import CameraDragOrbit from "./CameraDragOrbit";
 import SceneWarmup from "./loading/SceneWarmup";
@@ -44,20 +42,21 @@ setConsoleFunction((type, message, ...params) => {
   console[type](message, ...params);
 });
 
+// Asking every shader whether it was made well stops the page until it is: only while developing
+const trustShaders = ({ gl }) => {
+  gl.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
+};
+
 // Start downloading the model, Draco decoder and environment map as soon as
 // this module runs in the browser (before React even renders the Canvas)
 preloadSceneAssets();
-
-// Initialize Theatre.js project and sheet
-const project = getProject("Portfolio", { state: animationState });
-const sheet = project.sheet("Scene");
 
 // Scroll feel: the camera glides to the scroll position in ~0.2s instead of jumping
 // with every wheel notch, and never rushes through the house faster than ~3 screens/s
 const SCROLL_DAMPING = 0.2;
 const SCROLL_MAX_SPEED = 3 / PAGES;
 
-// drives the module-level `sheet` (the same one SheetProvider hands to the camera)
+// takes the camera along its path
 function AnimatedScene({ onActiveStepUpdate }) {
   const scroll = useScroll();
   const currentActiveStepRef = useRef("intro");
@@ -69,15 +68,15 @@ function AnimatedScene({ onActiveStepUpdate }) {
     scene.background = scene.environment = envMap;
   }, [scene, envMap]);
 
-  useFrame(() => {
-    if (!sheet) return;
-    const position = placeAt(scroll.offset);
+  useFrame(({ camera }, delta) => {
+    walkOn(scroll.offset, Math.min(delta, 0.1));
+    const position = placeNow(scroll.offset);
     // the scroll stands still most of the time: nothing to recompute then
     if (position === lastPositionRef.current) return;
     lastPositionRef.current = position;
     // until the camera is in the window it follows the opening shot, see opening.js
     opening.place = position;
-    sheet.sequence.position = Math.max(position, OPENING_END);
+    poseCamera(camera, Math.max(position, OPENING_END));
 
     // Find active step
     let newActiveStep = "intro";
@@ -94,7 +93,7 @@ function AnimatedScene({ onActiveStepUpdate }) {
     }
   });
 
-  return <PerspectiveCamera theatreKey="Camera" makeDefault />;
+  return null;
 }
 
 export default function PortfolioViewer({ assetBytes }) {
@@ -110,6 +109,7 @@ export default function PortfolioViewer({ assetBytes }) {
     () => ({
       shadows: { enabled: true, type: THREE.PCFShadowMap },
       dpr: [1, 1],
+      camera: createPathCamera(OPENING_END),
       gl: {
         antialias: false,
         preserveDrawingBuffer: false,
@@ -137,6 +137,7 @@ export default function PortfolioViewer({ assetBytes }) {
             {...canvasProps}
             // nothing is drawn while loading, rendering starts after the warm-up
             frameloop={sceneWarm ? "always" : "never"}
+            onCreated={trustShaders}
           >
             {/* lower resolution on slow devices: see PerformanceMonitor in HouseScene */}
             <ScrollControls
@@ -144,24 +145,22 @@ export default function PortfolioViewer({ assetBytes }) {
               damping={SCROLL_DAMPING}
               maxSpeed={SCROLL_MAX_SPEED}
             >
-              <SheetProvider sheet={sheet}>
-                <Suspense fallback={null}>
-                  <HouseScene blueprint={blueprint} />
-                  {/* before SceneWarmup, so their shaders are compiled behind the loader */}
-                  <DayNightController />
-                  <TerraceLife />
-                  <AnimatedScene onActiveStepUpdate={setActiveStep} />
-                  <SmoothKeyboardNavigation />
-                  <CameraDragOrbit />
-                  <Blueprint effect={blueprint} />
-                  <Clips />
-                  <Sound effect={blueprint} />
-                  <SceneWarmup
-                    onWarm={handleSceneWarm}
-                    onReady={handleSceneReady}
-                  />
-                </Suspense>
-              </SheetProvider>
+              <Suspense fallback={null}>
+                <HouseScene blueprint={blueprint} />
+                {/* before SceneWarmup, so their shaders are compiled behind the loader */}
+                <DayNightController />
+                <TerraceLife />
+                <AnimatedScene onActiveStepUpdate={setActiveStep} />
+                <SmoothKeyboardNavigation />
+                <CameraDragOrbit />
+                <Blueprint effect={blueprint} />
+                <Clips />
+                <Sound effect={blueprint} />
+                <SceneWarmup
+                  onWarm={handleSceneWarm}
+                  onReady={handleSceneReady}
+                />
+              </Suspense>
             </ScrollControls>
           </Canvas>
         </SceneErrorBoundary>

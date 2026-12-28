@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CONTACT, PLACES, THINGS } from "./things";
 import { getUi, look, setUi, subscribeUi } from "./state";
-import { scrollFor } from "../portfolio3d/journey";
+import { isWaiting, scrollFor } from "../portfolio3d/journey";
+import { loadingProgress } from "../portfolio3d/loading/sceneLoader";
 import { paintProgress } from "../portfolio3d/loading/pictures";
 import DayNight from "./DayNight";
 import MusicSwitch from "../sound/MusicSwitch";
@@ -39,6 +40,24 @@ function Painting() {
     return () => clearInterval(timer);
   }, []);
   return <p ref={ref} className="bp-painting" />;
+}
+
+/** In the yard: how to go on, and on a slow connection what keeps them there. */
+function ClimbIn() {
+  const ref = useRef(null);
+  useEffect(() => {
+    const write = () => {
+      const text = isWaiting() && loadingProgress.rooms < 1 ? `Opening up, ${Math.round(loadingProgress.rooms * 100)}%` : "Scroll to climb in";
+      if (ref.current.textContent !== text) ref.current.textContent = text;
+    };
+    const timer = setInterval(write, 200);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <p ref={ref} className="bp-scroll">
+      Scroll to climb in
+    </p>
+  );
 }
 
 const CONTACT_PLACE = PLACES.find(({ id }) => id === "contact");
@@ -186,7 +205,7 @@ export default function Interface({ activeStep, ready, failed, sizes }) {
       )}
       {phase === "real" && !open && !map && <Things step={step} last={last} />}
       {phase === "lines" && <Painting />}
-      {phase === "real" && step === "intro" && !map && <p className="bp-scroll">Scroll to climb in</p>}
+      {phase === "real" && step === "intro" && !map && <ClimbIn />}
       {phase === "real" && step === LAST_ROOM.id && arrived && !open && !map && <Onward />}
       {contact && (
         <section className="bp-contact" aria-label="Contact">
