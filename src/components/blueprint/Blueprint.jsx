@@ -55,6 +55,17 @@ function boundsOf(node) {
   return (node.userData.bounds = { center, radius: center.distanceTo(corner) });
 }
 
+/** One ball around everything a thing is made of. */
+const _span = new Vector3();
+function ballOf(nodes) {
+  const [first, ...rest] = nodes.map(boundsOf);
+  return rest.reduce((ball, { center, radius }) => {
+    const apart = _span.copy(center).sub(ball.center).length();
+    const wide = Math.max((apart + ball.radius + radius) / 2, ball.radius, radius);
+    return { center: ball.center.clone().addScaledVector(_span, apart ? (wide - ball.radius) / apart : 0), radius: wide };
+  }, first);
+}
+
 /**
  * The spot where the hole of a thing sits: its middle, a `pin` on its picture (0..1 across and
  * down) or a place in the space of the thing itself (three numbers).
@@ -127,9 +138,10 @@ function keepReal(node) {
 }
 
 const alphas = new Map(); // node -> its switch
+const namesOf = (thing) => (thing.with ? [thing.node, thing.with] : [thing.node]); // two things that belong together
 /** Gives everything under `root` that can be opened its switch. Before its shaders are compiled. */
 export function prepareThings(root) {
-  for (const { node: name } of Object.values(THINGS).flat()) {
+  for (const name of Object.values(THINGS).flat().flatMap(namesOf)) {
     const node = root.getObjectByName(name);
     if (node && !alphas.has(node)) alphas.set(node, keepReal(node));
   }
@@ -162,6 +174,7 @@ export default function Blueprint({ effect }) {
     }
     return nodes.current.get(name);
   };
+  const findAll = (thing) => namesOf(thing).map(find).filter(Boolean);
 
   useEffect(() => {
     look.scroll.el = scroll.el;
@@ -179,16 +192,16 @@ export default function Blueprint({ effect }) {
       const before = last;
       last = ui;
       if (ui.open !== before.open) {
-        const node = find((ui.open ?? before.open).node);
-        const { center } = boundsOf(node);
+        const parts = findAll(ui.open ?? before.open);
+        const ball = ballOf(parts);
         if (ui.open) {
-          look.keep.node = node;
+          look.keep.nodes = parts;
           look.keep.t = 1;
-          look.focus.node = node;
+          look.focus.ball = ball;
           look.focus.zoom = ui.open.zoom;
         }
         look.focus.aim = ui.open ? 1 : 0;
-        sendWave(center, ui.open ? 1 : 0);
+        sendWave(ball.center, ui.open ? 1 : 0);
       } else if (ui.map !== before.map) {
         look.keep.t = 0;
         if (ui.map) sendWave(ahead(1.5), 1, 1);
@@ -286,9 +299,8 @@ export default function Blueprint({ effect }) {
     let best = -1;
     let closest = Infinity;
     things.forEach((thing, i) => {
-      const node = lenses[i + 1].aim > 0 && find(thing.node);
-      if (!node) return;
-      const hit = _raycaster.intersectObject(node, true)[0];
+      if (!(lenses[i + 1].aim > 0)) return;
+      const hit = _raycaster.intersectObjects(findAll(thing), true)[0];
       if (hit && hit.distance < closest) {
         closest = hit.distance;
         best = i;
@@ -404,7 +416,7 @@ export default function Blueprint({ effect }) {
     u("uOpen").value = 2.2 * gone;
     u("uHush").value = port ? 0.72 * (1 - gone) : 0;
     facadeUniforms.uFacadeSketch.value = port ? 1 - gone : 0; // the pen finds the holes in the wall by their light
-    for (const [node, setReal] of alphas) setReal(keep.t > 0 && keep.node === node);
+    for (const [node, setReal] of alphas) setReal(keep.t > 0 && keep.nodes.includes(node));
     // for the small map
     camera.getWorldDirection(_point);
     look.camera.yaw = Math.atan2(_point.x, -_point.z);
@@ -418,8 +430,8 @@ const _aim = new Vector3();
 const _turn = new Matrix4();
 export function focusCamera(camera, quaternion, width, height) {
   const { focus } = look;
-  if (!focus.t || !focus.node) return camera.fov;
-  const { center, radius } = boundsOf(focus.node);
+  if (!focus.t || !focus.ball) return camera.fov;
+  const { center, radius } = focus.ball;
   const ease = focus.t;
   const distance = camera.position.distanceTo(center);
   const wide = width > height;

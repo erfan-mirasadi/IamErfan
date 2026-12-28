@@ -310,6 +310,35 @@ def cut(shape, z0, z1, angle=35):
     return joined(pieces)
 
 
+def plate(outline, z0, z1, bevel=2.0, steps=3, corners=1, longest=2.6):
+    """Flat parts with a soft edge on the side that looks at us (z1)."""
+    ring = rounded(outline, corners)
+    ring = Polygon(ring).simplify(0.12)
+    ring = np.asarray(ring.exterior.coords)[:-1]
+    if np.sum(ring[:, 0] * np.roll(ring[:, 1], -1) - np.roll(ring[:, 0], -1) * ring[:, 1]) < 0:
+        ring = ring[::-1]
+    far = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.vstack([ring, ring[:1]]), axis=0), axis=1))]
+    at = np.unique(np.concatenate([np.linspace(a, b, max(1, int(np.ceil((b - a) / longest))) + 1)[:-1] for a, b in zip(far, far[1:])]))
+    ring = np.stack([np.interp(at, far, np.r_[ring[:, k], ring[0, k]]) for k in range(2)], 1)
+    ahead = np.roll(ring, -1, 0) - np.roll(ring, 1, 0)
+    ahead /= np.linalg.norm(ahead, axis=1, keepdims=True)
+    inside = np.stack([-ahead[:, 1], ahead[:, 0]], 1)
+    n, turns = len(ring), np.linspace(0, np.pi / 2, steps + 1)
+    rows = [np.c_[ring, np.full(n, z0)]]
+    rows += [np.c_[ring + inside * bevel * (1 - np.cos(t)), np.full(n, z1 - bevel * (1 - np.sin(t)))] for t in turns]
+    v, f, i = np.vstack(rows), [], np.arange(n)
+    j = np.roll(i, -1)
+    for k in range(len(rows) - 1):
+        f += [np.stack([i + k * n, j + k * n, j + (k + 1) * n], -1), np.stack([i + k * n, j + (k + 1) * n, i + (k + 1) * n], -1)]
+    for k, up in ((0, False), (len(rows) - 1, True)):
+        flat = v[k * n : (k + 1) * n, :2]
+        lid = mapbox_earcut.triangulate_float64(flat, np.array([n])).reshape(-1, 3)
+        a, b, c = (flat[lid[:, m]] for m in range(3))
+        sign = (b - a)[:, 0] * (c - a)[:, 1] - (b - a)[:, 1] * (c - a)[:, 0] > 0
+        f.append(np.where((sign == up)[:, None], lid, lid[:, ::-1]) + k * n)
+    return creased(v, np.concatenate(f), 40)
+
+
 def joined(pieces):
     v, n, f, start = [], [], [], 0
     for piece in pieces:

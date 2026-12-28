@@ -53,23 +53,13 @@ export const THINGS = {
   Art: [
     {
       node: "setar",
-      label: "Setar",
-      title: "Setar",
+      with: "tar", // they lie side by side and open together
+      label: "Tar & Setar",
+      zoom: 0.92,
+      title: "Tar & Setar",
       text: [
-        "It’s a setar, a traditional Persian instrument. I don’t only write codes, I also express with my soul.",
-        "That’s how I find peace in music. Code has logic, music has soul.",
-      ],
-    },
-    {
-      node: "tar",
-      pin: [0, 842, -45], // millimeters from the bottom of its bowl: the box with the pegs, so the bowl stays free
-      label: "Tar",
-      zoom: 1.45,
-      side: "left",
-      title: "Tar",
-      text: [
-        "The louder cousin of the setar: two bowls carved from mulberry wood, two skins as thin as paper, six strings.",
-        "Go ahead, run over the strings.",
+        "A tar and a setar, two traditional Persian instruments. I don’t only write codes, I also express with my soul.",
+        "That’s how I find peace in music. Code has logic, music has soul. Go ahead, run over the strings.",
       ],
     },
     {

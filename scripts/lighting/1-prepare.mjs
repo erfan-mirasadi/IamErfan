@@ -47,10 +47,11 @@ const doc = await io.read(input);
 const root = doc.getRoot();
 
 // ---------- things built by scripts ----------
-// they come in millimeters: `at` is where their zero goes, `x` where their x axis points to
+// they come in millimeters: `at` is where their zero goes, `turn` (a quaternion) how they lie or lean
+const known = JSON.parse(readFileSync(new URL("scene.json", import.meta.url)));
 for (const name of ["bicycle", "tar"]) {
   if (!existsSync(join(workDir, `${name}.glb`))) continue;
-  const { at, x, lean, scale, replaces } = JSON.parse(readFileSync(new URL("scene.json", import.meta.url)))[name];
+  const { at, turn, scale, replaces } = known[name];
   const [scene] = root.listScenes();
   const holds = (node) => node.getName() === replaces || node.listChildren().some(holds);
   const remove = (node) => {
@@ -62,12 +63,18 @@ for (const name of ["bicycle", "tar"]) {
   const map = mergeDocuments(doc, other);
   map.get(other.getRoot().listScenes()[0]).dispose();
   const thing = map.get(other.getRoot().listNodes()[0]);
-  const turn = Math.atan2(-x[2], x[0]) / 2;
-  const back = (-lean * Math.PI) / 360;
-  const [st, ct, sb, cb] = [Math.sin(turn), Math.cos(turn), Math.sin(back), Math.cos(back)];
-  thing.setTranslation(at).setRotation([ct * sb, st * cb, -st * sb, ct * cb]).setScale([scale, scale, scale]);
+  thing.setTranslation(at).setRotation(turn).setScale([scale, scale, scale]);
   scene.addChild(thing);
   await doc.transform(prune({ keepAttributes: true, keepLeaves: true }), unpartition());
+}
+
+// ---------- things of the model that have another place now ----------
+// `at` and `turn` move them as they stand in the model, in house coordinates
+for (const [name, { at, turn }] of Object.entries(known.moved)) {
+  const [scene] = root.listScenes();
+  const holds = (node) => node.getName() === name || node.listChildren().some(holds);
+  const top = scene.listChildren().find(holds);
+  scene.addChild(doc.createNode(`${name}-place`).setTranslation(at).setRotation(turn).addChild(top));
 }
 
 const materialsBefore = root.listMaterials().length;

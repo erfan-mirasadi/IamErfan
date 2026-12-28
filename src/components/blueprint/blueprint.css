@@ -224,7 +224,7 @@
   align-items: flex-end;
   padding: calc(var(--edge) * 1.6);
 }
-.bp-story:is([data-node="setar"], [data-node="tar"]) { touch-action: none; } /* a finger on the strings plays, it does not scroll */
+.bp-story[data-node="setar"] { touch-action: none; } /* a finger on the strings plays, it does not scroll */
 .bp-story > div {
   width: 44vw;
   animation: bp-in 0.8s 0.35s var(--ease) both;

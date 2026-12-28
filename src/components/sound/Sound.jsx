@@ -7,7 +7,7 @@ import { getUi, look, subscribeUi } from "../blueprint/state";
 import { facadeUniforms } from "../portfolio3d/daylight/facade";
 import { swellLamps } from "../portfolio3d/daylight/bakedLight";
 import { daylight } from "../portfolio3d/daylight/daylight";
-import { getMusic, hear, heard, houseIsReady, listen } from "./sound";
+import { getMusic, hear, heard, houseIsReady, listen, tune } from "./sound";
 import { createInstrument } from "./createInstrument";
 
 /** Ties the music to the house: what the visitor hears depends on where they are, and the house
@@ -41,16 +41,17 @@ export default function Sound({ effect }) {
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.1);
-    const { open } = getUi();
+    const { open, step } = getUi();
     const playing = getMusic().playing;
-    const held = instruments.find(({ kind }) => kind === open?.node);
-    if (held && !held.object.parent) scene.getObjectByName(held.kind)?.add(held.object);
+    const held = instruments.filter(({ kind }) => kind === open?.node || kind === open?.with);
+    for (const { kind, object } of held) if (!object.parent) scene.getObjectByName(kind)?.add(object);
+    if (held.length || step === "Art") tune();
     on.current = MathUtils.damp(on.current, playing ? 1 : 0, 3, dt);
     if (on.current < 0.002) on.current = 0;
-    hush.current = MathUtils.damp(hush.current, held ? 1 : 0, 3, dt);
+    hush.current = MathUtils.damp(hush.current, held.length ? 1 : 0, 3, dt);
     hear(dt);
     listen(camera, { drawn: look.wave.t, hush: hush.current });
-    for (const instrument of instruments) instrument.update(dt, state.clock.elapsedTime, instrument === held, camera, size);
+    for (const instrument of instruments) instrument.update(dt, state.clock.elapsedTime, held.includes(instrument), camera, size);
 
     const dance = calm.current ? 0 : on.current;
     facadeUniforms.uMusic.value = dance;

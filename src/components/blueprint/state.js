@@ -9,8 +9,8 @@ export const look = {
   // the wave that turns the house into its drawing: grows out of `from`, or shrinks back into it
   wave: { from: new Vector3(), t: 1, aim: 1, seconds: 1.2 },
   calm: { t: 0, aim: 0 }, // 1 = faint lines, so text on top stays readable
-  keep: { node: null, t: 0 }, // the one thing that stays real
-  focus: { node: null, t: 0, aim: 0 },
+  keep: { nodes: [], t: 0 }, // the one thing that stays real
+  focus: { ball: null, t: 0, aim: 0 },
   drawn: 0, // how much of the house the pen has drawn while its pictures arrive, 0..1
   scroll: { el: null, at: 0, goal: null },
   camera: { x: 0, z: 0, yaw: 0 },

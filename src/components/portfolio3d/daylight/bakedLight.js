@@ -138,6 +138,8 @@ const facadeLights = [
   return chunk.replace(from, to);
 }, THREE.ShaderChunk.lights_fragment_begin);
 
+const WINDOW = { at: [-3.65, 1.91, 12], r: 1.4, bright: 5 };
+const LACQUER = ["Bike", "tar"]; // materials that mirror it
 const fragmentLight = /* glsl */ `
   #ifdef BAKED_MAP
     vec3 bakedLight = decodeLight( texture2D( uDayMap, vBakedUv ).rgb ) * uDayLight
@@ -155,6 +157,9 @@ const fragmentLight = /* glsl */ `
   #ifdef BAKED_ROOM
     // reflections of the room itself, moved to where this pixel really is
     vec3 mirror = reflect( - geometryViewDir, geometryNormal );
+    #ifdef LACQUER
+      vec3 straight = inverseTransformDirection( mirror, viewMatrix );
+    #endif
     mirror = normalize( mix( mirror, geometryNormal, pow4( material.roughness ) ) );
     mirror = inverseTransformDirection( mirror, viewMatrix );
     vec3 place = clamp( vHousePlace, ROOM_MIN + 0.05, ROOM_MAX - 0.05 );
@@ -166,6 +171,16 @@ const fragmentLight = /* glsl */ `
     // a dark corner has nothing bright to reflect either
     float seen = clamp( luminance( bakedLight ) / uRoomLight, 0.0, 1.6 );
     radiance *= mix( 1.0, seen, 0.45 + 0.4 * material.roughness );
+    #ifdef LACQUER
+      // the round window is far brighter than the small picture of the room can hold: on paint and
+      // varnish it is a hard spot of light, on rubber a soft one
+      if ( straight.z > 0.01 ) {
+        float away = ( ${WINDOW.at[2].toFixed(1)} - vHousePlace.z ) / straight.z;
+        float beside = length( vHousePlace.xy + straight.xy * away - vec2( ${WINDOW.at[0]}, ${WINDOW.at[1]} ) ) - ${WINDOW.r.toFixed(2)};
+        float soft = 0.05 + away * material.roughness * material.roughness * 1.3;
+        radiance += uDayLight * ( ${WINDOW.bright.toFixed(1)} * smoothstep( soft, - soft, beside ) / ( 1.0 + soft * soft ) );
+      }
+    #endif
   #elif defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
     radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );
   #endif
@@ -218,6 +233,7 @@ function bakedVariant(source, { light, zone }) {
       ROOM_MIN: glslVec3(data.room.min),
       ROOM_MAX: glslVec3(data.room.max),
       ROOM_EYE: glslVec3(data.room.eye),
+      ...(LACQUER.includes(source.name) && { LACQUER: "" }),
     }),
   };
   if (!inRoom) {

@@ -1,5 +1,5 @@
 import { MathUtils, Vector3 } from "three";
-import { SCALE, pluckString } from "./strings";
+import { SCALE, pluckString, tuneStrings } from "./strings";
 
 // The music plays inside the house, at the screens of the workshop, and the visitor hears it from
 // where they stand: through the glass while they are still on the terrace, open once they climb in,
@@ -263,9 +263,15 @@ export function hear(delta) {
 }
 
 // ---------- the setar and the tar ----------
-/** One note of an instrument, in the key of the music. step counts up the scale, 0 is the deepest. */
-export function pluck(kind, step, loudness = 1, later = 0) {
+/** The visitor comes near them: time to fetch and to tune their strings. */
+export const tune = () => {
+  if (graph && wanted) tuneStrings(graph.context);
+};
+
+/** One stroke on a string, in the key of the music. step counts up the scale, 0 is the deepest. */
+export function pluck({ kind, string, step, loudness = 1, later = 0 }) {
   if (!graph || !wanted || graph.context.state !== "running") return false;
-  pluckString(kind, graph.context, graph.strings, SCALE[MathUtils.clamp(Math.round(step), 0, SCALE.length - 1)], loudness, later);
+  const frequency = SCALE[MathUtils.clamp(Math.round(step), 0, SCALE.length - 1)];
+  pluckString({ kind, string, frequency, loudness, later }, graph.context, graph.strings);
   return true;
 }

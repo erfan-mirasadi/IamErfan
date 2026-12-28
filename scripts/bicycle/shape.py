@@ -16,7 +16,7 @@ from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
 import solid
-from solid import Volume, circle, closed, curve, cut, finer, flipped, joined, limb, mirrored, pillow, rod, swept, triangles_of, turned
+from solid import Volume, circle, closed, curve, cut, finer, flipped, joined, limb, mirrored, pillow, plate, rod, swept, triangles_of, turned
 
 work, font_file = sys.argv[1:]
 REAR = np.array([597, 676])
@@ -168,40 +168,56 @@ both("steel", rod((*mm((742, 197)), 15), (*mm((742, 209)), 15), 3, 8), rod((*mm(
 both("dark", cut(Polygon(mm([(733, 197.5), (778, 195), (779, 199), (734, 201.5)])), 13, 28))
 
 # ---------- cockpit ----------
-stem = Volume((*mm((1184, 308)), *mm((1345, 226))), 62, 1.8)
+stem = Volume((*mm((1184, 308)), *mm((1345, 226))), 178, 1.8)
 STEM = [(1180, 266), (1212, 255.5), (1230, 250), (1260, 243), (1290, 237.5), (1312, 236.5), (1322, 243), (1321, 254), (1312, 262), (1290, 268.5), (1254, 276.5), (1257.5, 286), (1232, 295), (1208, 303), (1196, 307)]
 stem.add(pillow(mm(STEM), np.c_[mm([(1210, 285), (1235, 262), (1275, 254), (1315, 248)]), [12, 12, 11, 10], [22, 21, 19, 22]], blur=26, power=2.6))
 TOPS = [(1300, 250, 0, 13, 13), (1303, 249.5, 30, 12, 11), (1306, 248.5, 62, 12, 9)]
-arm = lambda x, y, z: ((np.abs((x - mm((1307 + 0, 0))[0] - 0.02 * np.abs(z)) / 19) ** 2.3 + np.abs((y - mm((0, 248.5))[1]) / 8.5) ** 2.3) ** (1 / 2.3) - 1) * 8.5
-arm.box = (*mm((1285, 262)), *mm((1330, 236)))
-stem.add(arm, soft=14).cut(mm([(1194, 200), (1194, 262), (1208, 303.5), (1208, 330), (1400, 330), (1400, 200)]), keep=True)
-add("satin", stem.surface(3600))
+WING = [(0, 1307, 248.5, 19, 9), (60, 1308, 248, 20, 8.6), (110, 1310, 247, 19.5, 8.6), (140, 1312, 246.3, 17.5, 9.4), (162, 1315, 245.4, 14.4, 11), (176, 1321, 244.6, 11.5, 11)]
 
-BAR = [(1307, 248.5, 60), (1309, 247.5, 105), (1312, 246, 150), (1319, 244.5, 180), (1334, 243.5, 198), (1352, 245.5, 205), (1370, 253, 207), (1383, 268, 208), (1388, 288, 209), (1384, 309, 210), (1370, 327, 212), (1349, 339, 214), (1322, 346, 216), (1296, 348.7, 217), (1277, 349, 217)]
+
+def arm(x, y, z):
+    """The handlebar beside the stem: a flat wing that grows round toward the bend. Keys: z, x, y, deep, high."""
+    side = np.abs(z)
+    middle, height, deep, high = (np.interp(side, [k[0] for k in WING], [k[i] for k in WING]) for i in range(1, 5))
+    row = mm(np.stack([middle.ravel(), height.ravel()], 1))
+    dx, dy = np.abs(x - row[:, 0].reshape(x.shape)), np.abs(y - row[:, 1].reshape(x.shape))
+    power = np.interp(side, [0, 120, 176], [2.6, 2.3, 2.0])
+    out = ((dx / deep) ** power + (dy / high) ** power) ** (1 / power) - 1
+    return np.maximum(out * np.minimum(deep, high), side - 176)
+
+
+arm.box = (*mm((1285, 264)), *mm((1342, 232)))
+stem.add(arm, soft=10).cut(mm([(1194, 200), (1194, 262), (1208, 303.5), (1208, 330), (1400, 330), (1400, 200)]), keep=True)
+add("satin", stem.surface(6000))
+
+BAR = [(1313, 246, 148), (1317, 245, 165), (1325, 244.2, 181), (1338, 244.2, 190), (1354, 246.5, 194.5), (1371, 254, 197), (1383, 268, 198.5), (1388, 288, 200.5), (1384, 309, 203), (1370, 327, 206), (1349, 339, 208.5), (1322, 346, 210.5), (1296, 348.7, 211.5), (1277, 349, 212)]
 bar = curve([(*mm(p[:2]), p[2]) for p in BAR], 220)
 along = np.r_[0, np.cumsum(np.linalg.norm(np.diff(bar, axis=0), axis=1))]
-TAPE = 21.0  # one turn of the tape covers this much, its edge stands up a little
-turns = np.arange(0, along[-1], TAPE)
-at = np.sort(np.r_[turns + 0.01, turns + TAPE * 0.55, np.minimum(turns + TAPE - 0.9, along[-1])])
-at = at[(at < along[-1] - 0.5)]
-at = np.r_[at, along[-1]]
+TAPE = 19.0  # one turn of the tape covers this much, its edge stands up a little
+steps = [0.0, 0.12, 0.4, 0.7, 0.93]
+at = np.array([(k + t) * TAPE for k in range(int(along[-1] / TAPE) + 1) for t in steps])
+at = np.r_[at[at < along[-1] - 1], along[-1]]
 path = np.stack([np.interp(at, along, bar[:, k]) for k in range(3)], 1)
-thick = 14.6 + 1.3 * ((at % TAPE) / TAPE) ** 0.7
-flat = np.interp(at, [0, 110, 190], [1.32, 1.18, 1.0])
-both("tape", swept(path, thick * flat, thick / flat**0.8, 12, angle=42))
+turn = (at % TAPE) / TAPE
+thick = 14.7 + 0.95 * np.interp(turn, [0, 0.12, 0.93, 1], [0.0, 0.25, 1, 0.2])
+flat = np.interp(at, [0, 40, 90], [1.12, 1.08, 1.0])
+both("tape", swept(path, thick * flat, thick / flat**0.8, 20, angle=60))
+both("satin", rod(path[0] - (path[1] - path[0]) / np.linalg.norm(path[1] - path[0]) * 3, path[0] + (path[1] - path[0]), 15.4, 20))  # the band that holds its end
 end_at, back = path[-1], (path[-1] - path[-2]) / np.linalg.norm(path[-1] - path[-2])
 both("gloss", swept(np.stack([end_at + back * k for k in (0, 3, 5)]), [15.4, 14, 8], [15.4, 14, 8], 14))
 
-HOOD = [(1361, 233), (1378, 231), (1397, 228), (1413, 222.5), (1421, 212), (1426, 200), (1437, 194), (1449, 196.5), (1461, 206), (1462, 211), (1455, 221), (1444, 236), (1437, 243), (1423, 254), (1405, 261), (1392, 264), (1381, 258), (1368, 246)]
-hood = Volume((*mm((1355, 268)), *mm((1468, 190))), (184, 226), 1.6)
-hood.add(pillow(mm(HOOD), np.c_[mm([(1375, 242), (1405, 244), (1430, 225), (1448, 205)]), [15, 15, 14, 11], [16, 16.5, 15, 12]], z=205, blur=22, power=2.3))
-both("rubber", hood.surface(1500))
+HOOD = [(1358, 238.5), (1368, 234.2), (1382, 231.6), (1398, 228.4), (1413, 222.5), (1421, 212), (1426, 200), (1437, 194), (1449, 196.5), (1461, 206), (1462, 211), (1455, 221), (1444, 236), (1437, 243), (1423, 254), (1405, 261), (1394, 264.5), (1384, 261), (1371, 250), (1362, 243)]
+hood = Volume((*mm((1355, 268)), *mm((1468, 190))), (177, 219), 1.4)
+hood.add(pillow(mm(HOOD), np.c_[mm([(1366, 242), (1384, 244), (1407, 244), (1430, 225), (1448, 206), (1458, 212)]), [15, 15, 15, 14, 11, 9], [16.6, 17, 16.5, 15.5, 13.5, 11.5]], z=198, blur=20, power=2.4))
+both("rubber", hood.surface(2600))
 LEVER = [(1450, 217), (1457, 211.5), (1462, 215), (1465, 235), (1466, 258), (1463.5, 283), (1459.5, 305), (1460, 313), (1465, 326), (1463.5, 333), (1458, 330), (1452, 318), (1450, 308), (1454, 285), (1456.5, 262), (1454, 245), (1447, 238), (1443, 233)]
-lever = Volume((*mm((1440, 336)), *mm((1470, 208))), (192, 218), 1.4)
-lever.add(pillow(mm(LEVER), np.c_[mm([(1455, 225), (1461, 260), (1457, 305), (1461, 326)]), [5, 4.5, 4, 3.5], [9, 8, 6, 5]], z=205, blur=20, corners=1))
-both("gloss", lever.surface(900))
+lever = Volume((*mm((1440, 336)), *mm((1470, 208))), (184, 212), 1.2)
+lever.add(pillow(mm(LEVER), np.c_[mm([(1455, 225), (1461, 260), (1457, 305), (1461, 326)]), [5, 4.5, 4, 3.5], [10.5, 9.5, 7, 5.5]], z=198, blur=20, corners=1))
+both("gloss", lever.surface(1500))
 PADDLE = [(1438.5, 282), (1447, 276), (1455, 266), (1454, 290), (1451, 308), (1447, 314.5), (1438, 309)]
-both("satin", cut(Polygon(mm(PADDLE)).buffer(2, join_style="round").buffer(-1), 200, 204.5))
+both("satin", cut(Polygon(mm(PADDLE)).buffer(2, join_style="round").buffer(-1), 193.5, 202))
+both("dark", *(cut(LineString(mm([(1440, y + 2), (1452, y - 3.5)])).buffer(0.55), 193.1, 202.4) for y in np.arange(283, 309, 3.6)))
+both("grey", cut(Polygon(mm([(1466.4, 246), (1467.3, 258), (1464.6, 286), (1461.4, 303), (1460.2, 302), (1463.2, 285), (1465.6, 258)])).buffer(0.25), 193.5, 202.5))
 
 
 # ---------- wheels ----------
@@ -219,6 +235,7 @@ def wheel(middle, flanges, disc_side=-1):
     add("rubber", turned([*whole(TYRE), (309, -10), (309, 10)], 96, middle, angle=50))
     # the shoulder of a tyre is brighter: a thin line where it leaves the rim
     add("rim", turned([*whole(RIM), (311, -10), (311, 10)], 120, middle, wave, angle=50))
+    add("dark", turned([(314.6, 15.0), (315.6, 15.5), (316.6, 14.9)], 96, middle, closed_profile=False))
     for i in range(SPOKES):
         z, r = flanges[i % 2]
         lean = (1 if (i // 2) % 2 else -1) * np.radians(62)
@@ -240,23 +257,23 @@ add("gloss", turned([(6, -58), (12, -58), (13, -44), (13, -40), (26, -36), (27, 
 add("gloss", turned([(6, -49), (11, -49), (13, -38), (26, -33), (27, -30), (26, -27), (12, -22), (11, 26), (13, 31), (23, 34), (24, 36.5), (23, 39), (12, 42), (11, 49), (6, 49)], 28, axle))
 
 # discs
-def disc(middle, z):
+def disc(middle, z, size=1.0):
     ring = circle(80, steps=96).difference(circle(64.5, steps=72))
     slots = [affinity.rotate(LineString([(68.5, -1.6), (76, 3.4)]).buffer(1.9, 3), k * 15 + (7.5 if row else 0), origin=(0, 0)) for k in range(24) for row in (0,)]
     waves = [affinity.rotate(Point(63.2, 0).buffer(4.6, 4), k * 30 + 15, origin=(0, 0)) for k in range(12)]
-    flat = affinity.translate(ring.difference(unary_union(slots + waves)), *middle)
+    flat = affinity.translate(affinity.scale(ring.difference(unary_union(slots + waves)), size, size, origin=(0, 0)), *middle)
     add("steel", cut(flat, z - 0.9, z + 0.9))
     arm = Polygon([(17, -11), (34, -9), (49, -14), (60, -11.5), (67, -8), (67, 2), (57, 3), (44, 0), (34, 10), (17, 12)]).buffer(2).buffer(-1)
     star = unary_union([affinity.rotate(arm, k * 60, origin=(0, 0)) for k in range(6)] + [circle(23)]).difference(circle(12))
-    add("satin", cut(affinity.translate(star, *middle), z - 1.8, z + 1.8))
+    add("satin", cut(affinity.translate(affinity.scale(star, size, size, origin=(0, 0)), *middle), z - 1.8, z + 1.8))
     for k in range(6):
         t = np.radians(k * 60 - 4)
-        p = np.array([middle[0] + 64 * np.cos(t), middle[1] + 64 * np.sin(t)])
+        p = np.array([middle[0] + 64 * size * np.cos(t), middle[1] + 64 * size * np.sin(t)])
         add("steel", rod((*p, z - 2.6), (*p, z + 2.6), 2.6, 8))
     add("dark", turned([(8, z - 6), (19, z - 6), (19, z - 1.6), (8, z - 1.6)], 24, middle))
 
 
-disc((0, 0), -49)
+disc((0, 0), -49, 0.875)
 disc(axle, -42)
 
 
@@ -269,7 +286,14 @@ def caliper(outline, piston, z):
 
 
 caliper([(1322, 653), (1326, 637), (1337, 621), (1352, 612), (1360, 618), (1362, 640), (1360, 660), (1346, 664), (1331, 662)], (1346, 643), -43)
-caliper([(646, 668), (645, 652), (651, 638), (660, 636), (669, 648), (672, 668), (668, 681), (656, 683)], (657, 660), -50)
+# the rear one sits on the chain stay: two halves, bolted, with an arm to the frame
+REAR_CALIPER = [(646.1, 649.3), (648.5, 641.7), (654.1, 637.4), (660.6, 638), (666.5, 642.3), (670.8, 651.4), (672.4, 660), (669.2, 664.3), (672.4, 670.2), (672.2, 678.8), (667.6, 683.7), (661.1, 683.1), (655.8, 677.7), (653.1, 670.8), (649.3, 663.2)]
+block = Volume((*mm(REAR_CALIPER).min(0), *mm(REAR_CALIPER).max(0)), (-70, -32), 1.3)
+block.add(pillow(mm(REAR_CALIPER), (3.5, 16), z=-51, power=5, corners=1)).cut(mm([(659.2, 654.6), (663.3, 653.6), (666.5, 663.2), (662.2, 664.3)]), 0.4)
+add("grey", block.surface(1500))
+add("satin", rod((*mm((657.4, 647.6)), -68.5), (*mm((657.4, 647.6)), -33.6), 8.4, 20))
+add("steel", rod((*mm((657.4, 647.6)), -69), (*mm((657.4, 647.6)), -33.2), 3.2, 10))
+add("gloss", *(rod((*mm(at), -67.5), (*mm(at), -34.4), 3.6, 6) for at in [(664.9, 677.7), (653.1, 661.6), (667, 655.7)]))
 
 # axles
 add("satin", rod((0, 0, 60), (0, 0, 75.5), 9, 20), rod((0, 0, -75), (0, 0, -62), 8, 20))
@@ -299,12 +323,12 @@ INNER, OUTER = 24.5, 61.5
 for k, teeth in enumerate(COGS):
     z = INNER + (OUTER - INNER) * k / (len(COGS) - 1)
     hole = gear_radius(COGS[min(k + 2, len(COGS) - 1)]) - 7
-    shape = gear(teeth, 0.9, k * 0.4).difference(circle(max(hole, 14), steps=36))
+    shape = gear(teeth, 0.9, k * 0.21).difference(circle(max(hole, 14), steps=36))
     if k < 4:  # the big ones are light: windows between their arms
         r = gear_radius(teeth)
         windows = [affinity.rotate(Point((hole + r) / 2 - 1, 0).buffer((r - hole) / 2 - 6.4, 4), a, origin=(0, 0)) for a in range(0, 360, 24)]
         shape = shape.difference(unary_union(windows))
-    add("chain" if k > 1 else "steel", cut(shape, z - 0.9, z + 0.9, 30))
+    add("cog" if k > 1 else "steel", cut(shape, z - 0.9, z + 0.9, 30))
 add("dark", turned([(13, 23), (22, 23), (22, 50), (17, 63), (13, 63)], 28))
 add("steel", turned([(9, 62), (17.5, 62), (17.5, 65.5), (15, 66.5), (9, 66.5)], 28))
 
@@ -387,21 +411,46 @@ def lump(material, outline, z, half, reach=5, triangles=500, power=2.8, holes=()
     add(material, volume.surface(triangles))
 
 
-GUIDE, LOWER = mm((606, 747)), mm((598, 797))
-lump("satin", [(577, 670), (590, 670), (599, 677), (603, 687), (607, 696), (597, 700), (583, 698), (577, 690)], 76, 5, 4, 500)
-lump("satin", [(525.5, 717), (531, 712), (557, 710), (561, 728), (559, 745), (540, 748), (526, 745)], 84, 17, 6, 700)
-lump("gloss", [(556, 718), (572, 710), (588, 711), (604, 717), (618, 728), (622, 742), (616, 751), (596, 753), (572, 750), (556, 744)], 78, 15, 13, 900, power=2.2, corners=2)
-lump("satin", [(562, 742), (590, 744), (592, 756), (568, 757)], 82, 10, 4, 300)
-lump("steel", [(556, 707), (578, 699), (585, 700), (585, 709), (577, 712), (565, 716), (559, 730), (556, 745), (552, 758), (545, 757), (547, 742), (552, 724)], 98, 4, 3, 600)
-lump("steel", [(560, 734), (567, 728), (580, 727), (592, 728), (592, 734), (578, 735), (565, 741)], 95, 3.5, 3, 300)
-add("steel", rod((*mm((578.5, 704.5)), 78), (*mm((578.5, 704.5)), 103), 7, 14))
-CAGE = [(600, 748), (607, 743), (617, 745), (622, 752), (621, 772), (613, 798), (606, 816), (592, 820), (566, 811), (561, 804), (568, 800), (584, 800), (592, 806), (601, 792), (606, 772)]
-add("satin", cut(Polygon(mm(CAGE)).buffer(1.5, 3), 66.5, 68.5), cut(Polygon(mm(CAGE)).buffer(1.5, 3), 52.5, 54.5))
+GUIDE, LOWER = mm((605, 738)), mm((595.5, 793.9))
+# the black end of the frame around the axle, with the maker's sign on it
+DROPOUT = [(577.5, 679.4), (580, 674.3), (584.3, 671.6), (594.7, 670.8), (599.3, 672.9), (603.1, 678.3), (606.3, 693.3), (599.3, 696.8), (590.7, 701.1), (585.9, 699.2), (578.9, 693.6)]
+add("satin", plate(mm(DROPOUT), 69, 81, 1.8))
+SIGN = [(584.3, 678.8), (591.2, 677.7), (594.5, 679.6), (593.7, 683.1), (589.6, 685.3), (588, 690.1), (586.1, 689.6), (587.7, 684.2), (591.5, 682.6), (592, 680.4), (589.9, 679.6), (585.1, 680.7)]
+add("grey", cut(Polygon(mm(SIGN)).buffer(0), 80.9, 81.35))
+# battery and motor
+lump("satin", [(527.8, 717), (532.1, 714.6), (544.5, 710.5), (559.5, 708.4), (561.7, 719.1), (552.5, 738.5), (547.7, 747.1), (542.3, 748.2), (526.7, 746.6), (525.9, 740.6)], 83, 14.5, 3, 900, power=5)
+add("satin", plate(mm([(528.3, 719.1), (542.3, 714), (545, 719.1), (544.5, 744.9), (528.3, 743.9)]), 95.5, 98.8, 1.2))
+# the parallelogram: a glossy shell, faceted, open below
+lump("gloss", [(554.7, 727.2), (559.5, 717), (568.1, 712.7), (582.6, 710.8), (596.6, 711.1), (609, 714.8), (617.6, 722.4), (622.7, 733.1), (623.5, 741.7), (621.3, 748.2), (616.5, 753), (604.1, 751.4), (590.7, 752.5), (572.4, 751.4), (556.8, 753), (551.5, 750.9), (552, 738.5)], 79, 14, 8, 1500, power=2.8)
+lump("gloss", [(592.9, 714.8), (607.4, 717.5), (616, 725.1), (619.7, 735.8), (618.7, 744.9), (613.3, 748.2), (595, 745.5)], 90.5, 5.5, 4, 600, power=3)
+add("satin", plate(mm([(553.1, 745.5), (566, 740.6), (590.7, 740.1), (591.2, 747.1), (582.6, 749.8), (566.5, 750.9), (553.1, 750.3)]), 84, 95.8, 1.6))
+add("satin", plate(mm([(568.1, 750.3), (589.6, 750.9), (589.1, 758.4), (582.6, 756.8), (569.2, 758.4)]), 72, 90, 2))
+add("satin", plate(mm([(550.9, 748.7), (565.4, 749.8), (564.4, 757), (552.5, 756.2)]), 76, 92, 1.6))
+# the bright arm that holds it all, and the shorter one below
+HOLDER = [(580, 697.6), (573, 700.3), (560.3, 704.1), (556.8, 708.4), (554.7, 719.1), (548.5, 735.3), (545.5, 740.6), (545.8, 749.2), (550.9, 749.2), (552, 742.3), (556.3, 735.8), (561.9, 720.8), (565.4, 714), (572.4, 711.1), (579.4, 711.3), (584.3, 709.5), (586.9, 704.9), (585.1, 699.8)]
+lump("steel", HOLDER, 97.5, 4.2, 2.6, 1300, power=4, step=1.0)
+add("steel", plate(mm([(542.3, 754.1), (546.6, 753.5), (546.6, 748.2), (550.7, 748.2), (551.5, 758.4), (546.6, 759.2), (545.8, 756.8), (542.3, 757)]), 94.5, 99, 0.8))
+lump("steel", [(591.8, 726.1), (587.5, 725.3), (576.2, 725.1), (567.9, 728.3), (560.1, 733.7), (558.2, 737.4), (560.9, 739.6), (570.8, 733.1), (578.3, 731), (586.4, 734.5), (590.7, 733.7), (592.9, 729.9)], 98, 3.8, 2.4, 760, power=3, step=1.0)
+for spot, r in (((580, 704.4), 5.6), ((588, 729.9), 3.4)):
+    add("steel", turned([(r * 0.45, 100.5), (r, 100.5), (r, 102.6), (r * 0.8, 103.2), (r * 0.45, 103.2)], 20, mm(spot)))
+    add("satin", rod((*mm(spot), 78), (*mm(spot), 101.6), r * 0.55, 6))
+# the cage: a slim arm down to the lower wheel, then a foot like a triangle
+CAGE = [(607.9, 750.9), (621.9, 750.3), (620.8, 767), (618.1, 785), (614.4, 800.9), (610.1, 817), (603.1, 818.6), (593.4, 818.3), (569.7, 813.8), (562.2, 808.9), (563.8, 802.2), (582.6, 796.6), (594.5, 790.6), (602, 785.8), (605.8, 769.7)]
+WINDOW = [(572.4, 808.1), (582.6, 804.6), (593.9, 800.6), (602, 797.1), (606.3, 796), (604.1, 808.9), (600.4, 813.2), (592.9, 813.2), (577.3, 810.3)]
+near = Polygon(mm(CAGE)).buffer(1.2, 3).difference(Polygon(mm(WINDOW)).buffer(-0.4))
+add("satin", cut(near, 66.3, 68.6))
+add("gloss", cut(near.buffer(-1.8), 68.5, 69.2))
+add("satin", cut(near, 52.4, 54.5))
 for middle, teeth in ((GUIDE, 12), (LOWER, 14)):
-    spokes = [affinity.rotate(box(6, -2.2, gear_radius(teeth) - 5, 2.2), a, origin=(0, 0)) for a in range(0, 360, 60)]
-    shape = unary_union([gear(teeth, 0.8).difference(circle(gear_radius(teeth) - 7.5)), circle(8.5), *spokes])
+    # thin spokes that curve on their way out
+    t = np.linspace(0, 1, 6)
+    far = gear_radius(teeth) - 5
+    spoke = LineString(np.c_[(6 + (far - 6) * t) * np.cos(0.55 * t), (6 + (far - 6) * t) * np.sin(0.55 * t)]).buffer(1.25, 2)
+    spokes = [affinity.rotate(spoke, a, origin=(0, 0)) for a in range(0, 360, 60)]
+    shape = unary_union([gear(teeth, 0.8).difference(circle(gear_radius(teeth) - 6.5)), circle(8.5), *spokes])
     add("gloss", cut(affinity.translate(shape, *middle), 59.4, 61.6))
-    add("steel", rod((*middle, 51.5), (*middle, 69.5), 4.2, 12))
+    add("steel", rod((*middle, 51.5), (*middle, 70), 3.8, 14))
+    add("steel", cut(affinity.translate(circle(7.4).difference(circle(5.6)), *middle), 61.6, 62.4))
 
 lump("satin", [(855, 612), (862, 605), (889, 599), (902, 607), (906, 622), (902, 637), (884, 641), (860, 640), (855, 630)], 45, 14, 6, 700)
 lump("gloss", [(892, 612), (905, 610), (915, 624), (913, 640), (906, 647), (890, 645), (886, 630)], 36, 15, 5, 700)
@@ -449,6 +498,9 @@ for k in range(links):
     plate = Polygon([*half, *(p - side * 2 * np.dot(p - a, side) for p in half[::-1])])
     near, far = (1.4, 2.3) if k % 2 else (2.3, 3.2)
     add("chain", cut(plate, z + near, z + far), cut(plate, z - far, z - near))
+    gap = [waist + ahead * x + side * y for x, y in ((-2.9, 0), (-1.8, 1.25), (1.8, 1.25), (2.9, 0), (1.8, -1.25), (-1.8, -1.25))]
+    gap = np.c_[np.array(gap), np.full(6, z + far + 0.08)]
+    add("dark", (gap, np.tile([0.0, 0, 1], (6, 1)), np.array([(0, 2, 1), (0, 3, 2), (0, 4, 3), (0, 5, 4)])))
     add("chain", rod((*a, depth[k] - 3.4), (*a, depth[k] + 3.4), 2.6, 5))
 
 # ---------- small things ----------
@@ -528,7 +580,35 @@ def lettering(shape, start, end, volume, longest=9.0, fit=True, left=None):
 
 
 lettering(word("PINARELLO", 33), (1020.5, 658.5), (1215.5, 411.5), frame)
-lettering(word("DOGMA", 11), (612, 687), (716, 705), frame, 6)
+
+
+def dogma(high=10.6, thick=1.75, slant=0.34):
+    """The name on the chain stay: one line for every letter, all of them a little open."""
+    lines = [
+        [[(0, 1), (0.86, 1), (1.12, 0.78), (1.12, 0.22), (0.86, 0), (0, 0), (0, 0.62)]],
+        [[(1.55, 0), (1.55, 1), (2.6, 1), (2.6, 0), (1.55, 0)]],
+        [[(4.05, 1), (3.02, 1), (3.02, 0), (4.05, 0), (4.05, 0.5), (3.55, 0.5)]],
+        [[(4.5, 0), (4.5, 1), (5.12, 0.42), (5.74, 1), (5.74, 0)]],
+        [[(6.16, 0), (6.16, 0.62), (6.5, 1), (7.3, 1), (7.3, 0)], [(6.16, 0.36), (7.3, 0.36)]],
+    ]
+    shape = unary_union([LineString(np.array(line) * (high - thick)).buffer(thick / 2, cap_style="flat", join_style="round", quad_segs=2) for letter in lines for line in letter])
+    return affinity.affine_transform(shape, [1, slant, 0, 1, 0, 0])
+
+
+lettering(dogma(), (612.5, 686.5), (717, 705.5), frame, 6)
+# on the rims, dark on dark: only the light finds it
+RIM_NAME = unary_union([piece.buffer(-0.45) for piece in word("PRINCETON CARBONWORKS", 9.5, 0, 0.62).geoms])
+RIM_NAME = affinity.scale(RIM_NAME, np.radians(74) * 293 / RIM_NAME.bounds[2], 1, origin=(0, 0))
+for middle in ((0, 0), axle):
+    points, faces, _ = zip(*(triangles_of(piece) for piece in RIM_NAME.geoms))
+    for flat, face in zip(points, faces):
+        flat, face = finer(flat, face, 6)
+        turn = np.radians(69) - flat[:, 0] / 293
+        r = 288.5 + flat[:, 1]
+        depth = np.interp(r, [k[0] for k in RIM[::-1]], [k[1] for k in RIM[::-1]]) + 0.35
+        v = np.c_[middle[0] + r * np.cos(turn), middle[1] + r * np.sin(turn), depth]
+        n = np.tile([0.0, 0, 1], (len(v), 1))
+        add("dark", solid.outward(v, n, face))
 BADGE = Polygon(mm([(808.5, 368), (856, 357), (848, 370), (850, 374), (812.5, 383.5)]))
 middle = np.array(BADGE.centroid.coords[0]) - [2, 0]
 cross = affinity.rotate(word("X", 16, 0.1), 13, origin=(0, 0))
@@ -545,10 +625,10 @@ lettering(right, *ends, frame, 6, fit=False, left=left)
 # room it turns from blue to purple to rose. So the whole bicycle is a single draw call.
 # material: color (as on a screen), roughness, metalness (a little of it takes the grey shine off black)
 LOOK = {
-    "paint": ((216, 215, 210), 0.22, 0.0), "gloss": ((17, 17, 19), 0.24, 0.15), "satin": ((20, 20, 22), 0.46, 0.35),
-    "dark": ((44, 44, 47), 0.5, 0.5), "steel": ((205, 206, 208), 0.27, 1.0), "chain": ((172, 168, 161), 0.36, 1.0),
-    "grey": ((168, 169, 172), 0.36, 1.0), "tape": ((15, 15, 16), 0.66, 0.5), "rubber": ((17, 17, 18), 0.74, 0.5),
-    "rim": ((17, 17, 19), 0.34, 0.25), "ink": (None, 0.26, 0.2),
+    "paint": ((204, 204, 202), 0.2, 0.0), "gloss": ((15, 16, 19), 0.16, 0.1), "satin": ((21, 22, 25), 0.42, 0.1),
+    "dark": ((40, 41, 45), 0.5, 0.4), "steel": ((205, 206, 208), 0.27, 1.0), "chain": ((172, 168, 161), 0.36, 1.0), "cog": ((184, 176, 166), 0.3, 1.0),
+    "grey": ((168, 169, 172), 0.36, 1.0), "tape": ((18, 19, 21), 0.62, 0.0), "rubber": ((28, 30, 34), 0.78, 0.0),
+    "rim": ((18, 19, 22), 0.34, 0.1), "ink": (None, 0.26, 0.2),
 }
 INK = [  # bottom to top, start to end of a word
     [(150, 92, 140), (104, 66, 128), (146, 104, 150), (92, 74, 142), (178, 132, 166), (120, 96, 160), (86, 78, 150), (170, 116, 158)],
@@ -558,7 +638,7 @@ INK = [  # bottom to top, start to end of a word
 ]
 picture = np.zeros((8, 8, 3), np.uint8)
 shine = np.zeros((8, 8, 3), np.uint8)
-picture[4:] = np.array(INK)[::-1] * 0.8
+picture[4:] = np.array(INK)[::-1] * 0.9
 shine[4:] = (255, round(LOOK["ink"][1] * 255), round(LOOK["ink"][2] * 255))
 
 v, n, f, uv, start = [], [], [], [], 0
