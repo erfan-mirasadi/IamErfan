@@ -6,10 +6,10 @@ import { look } from "../../blueprint/state";
 // way across the picture. The way comes from the depth and from where the camera stood one frame
 // ago, so the edges of a wide lens rush past while the middle stays calm. Only scrolling counts,
 // looking around with the cursor stays sharp. When nobody scrolls it costs nothing.
-const SHUTTER = 0.009; // seconds
-const LONGEST = 0.012; // of the height of the picture
-const FULL = 0.55; // places per second on the path: from here on the trace has its full length
-const SAMPLES = 7;
+const SHUTTER = 0.0135; // seconds
+const LONGEST = 0.019; // of the height of the picture
+const FULL = 0.45; // places per second on the path: from here on the trace has its full length
+const SAMPLES = 9;
 
 const fragmentShader = /* glsl */ `
   uniform mat4 uBefore; // this picture -> where the same point was one frame ago

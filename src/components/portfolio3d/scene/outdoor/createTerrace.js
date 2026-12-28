@@ -32,7 +32,7 @@ export function createTerrace(house, car, sky) {
   return {
     object: group,
     // time: seconds, night: 0 (day) .. 1 (night)
-    update(camera, time, night) {
+    update(camera, time, night, gl) {
       // the group is a direct child of the scene: copy the house's world matrix
       if (!lastHouseMatrix.equals(house.matrixWorld)) {
         lastHouseMatrix.copy(house.matrixWorld);
@@ -44,7 +44,7 @@ export function createTerrace(house, car, sky) {
       plants?.update(cameraInHouse, time);
       lights?.update(time, night);
       vines.update(cameraInHouse);
-      pontiac?.update(cameraInHouse, night);
+      pontiac?.update(cameraInHouse, night, gl);
       if (pool) pool.object.visible = pontiac.object.visible;
       facadeUniforms.uFacadeTime.value = time;
       facadeUniforms.uFacadeNight.value = night;

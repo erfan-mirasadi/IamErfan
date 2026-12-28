@@ -30,7 +30,7 @@ export default function TerraceLife() {
 
   useFrame((state) => {
     const time = state.clock.elapsedTime;
-    terrace.update(state.camera, time, daylight.night);
+    terrace.update(state.camera, time, daylight.night, state.gl);
     gulls.update(time, daylight.night, daylight.houseZ > OUTSIDE);
   });
 

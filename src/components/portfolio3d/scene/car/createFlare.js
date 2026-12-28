@@ -11,8 +11,8 @@ const GHOST = 2;
 // kind, where on the line through the middle of the picture (1 = on the light, - 1 = opposite),
 // how big (1 = half the height of the picture), how strong, color
 const PARTS = [
-  [VEIL, 1, 0.66, 0.9, [1.0, 0.8, 0.56]],
-  [STREAK, 1, 0.9, 0.32, [0.72, 0.82, 1.0]],
+  [VEIL, 1, 0.78, 1.15, [1.0, 0.8, 0.56]],
+  [STREAK, 1, 1.0, 0.42, [0.72, 0.82, 1.0]],
   [GHOST, -0.3, 0.1, 0.035, [0.35, 0.8, 0.62]],
   [GHOST, -0.55, 0.05, 0.03, [0.6, 0.72, 1.0]],
   [GHOST, -0.85, 0.17, 0.034, [0.86, 0.42, 0.62]],

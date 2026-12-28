@@ -39,6 +39,7 @@ export const facadeUniforms = {
   uHaloNight: { value: 0.5 },
   uCarHere: carUniforms.uCarHere,
   uCarLights: carUniforms.uCarLights,
+  uCarShade: carUniforms.uCarShade,
 };
 
 export const facadeHead = /* glsl */ `
@@ -371,7 +372,14 @@ export const facadeMirror = /* glsl */ `
         vec3 way = vec3( toMirror.z, toMirror.y, - toMirror.x );
         float clear = 1.0;
         float t = 0.03;
+        // most rays pass it by: only those that come near its box are followed
+        vec3 slabs = ( vec3( - 1.37, 0.67, 0.0 ) - q ) / way;
+        vec3 thick = ( vec3( 2.55, 0.7, 1.0 ) + 0.35 ) / abs( way );
+        vec3 first = slabs - thick, last = slabs + thick;
+        float away = min( last.x, min( last.y, last.z ) );
+        bool passes = away < 0.0 || max( first.x, max( first.y, first.z ) ) > away;
         for ( int i = 0; i < 14; i ++ ) {
+          if ( passes ) break;
           float d = carShape( q + way * t );
           clear = min( clear, 0.5 + 0.5 * d / ( 0.012 + t * ( 0.03 + material.roughness * 0.55 ) ) );
           t += clamp( d, 0.05, 0.6 );

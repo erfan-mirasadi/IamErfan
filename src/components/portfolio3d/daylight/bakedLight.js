@@ -129,7 +129,7 @@ const facadeLights = [
       directLight.color = sunOutside;
       float facesSun = smoothstep( 0.0, 0.12, dot( nonPerturbedNormal, directLight.direction ) ) * facadeShade;
       facadeSun = facesSun > 0.0 ? mix( leafLight( vHousePlace ), 1.0, smoothstep( 16.0, 25.0, vHousePlace.z ) * 0.55 ) * portalLight( vHousePlace ) : 0.0;
-      if ( facadeFloor && facadeSun > 0.0 ) facadeSun *= carSun( vHousePlace, OUTSIDE_SUN );
+      if ( facadeFloor && facadeSun > 0.0 ) facadeSun *= carSun( vHousePlace );
       directLight.color *= facesSun * facadeSun;`,
   ],
   // its shadows are written there too

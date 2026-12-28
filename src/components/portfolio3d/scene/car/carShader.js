@@ -9,13 +9,45 @@ import { LAMPS } from "./place";
 // to the boards of the yard or into the real sky, with the horizon where it belongs. The other
 // materials of the car take the same light. All of it is one draw call.
 
+const skyLights = /* glsl */ `
+  uniform sampler2D uSky; // the sunset, with mipmaps
+  uniform vec3 uSunLight;
+  uniform vec3 uSkyLight; // what the sky gives to a surface that looks up
+  uniform float uSkyDay;
+`;
+
+// the gold lines lie on the paint: a hair nearer to the eye, or the two flicker
+const placeOf = (kind) => /* glsl */ `
+    if ( abs( ${kind} - 6.0 ) < 0.5 ) world.xyz += normalize( cameraPosition - world.xyz ) * 0.012;
+    gl_Position = projectionMatrix * viewMatrix * world;`;
+
 const vertexShader = /* glsl */ `
+  invariant gl_Position;
   attribute vec4 color;
   varying vec3 vPlace;
   varying vec3 vMeters;
   varying vec3 vLook;
   varying vec3 vShade;
+  varying vec3 vUnder;
   uniform vec3 uHouseOrigin;
+  #include <common>
+  uniform sampler2D uDetailMap;
+  ${facadeHead}
+  ${skyLights}
+
+  // what the floor under this point throws back up. It is blurred over more than a meter, so asking
+  // at every corner is enough
+  vec3 floorGlow( vec3 hit ) {
+    float open = carSky( hit );
+    vec3 color = uFloorColor * 0.77;
+    color *= uSkyLight * open + uSunLight * OUTSIDE_SUN.y * RECIPROCAL_PI * carSun( hit ) * 0.55 + vec3( 1.0, 0.86, 0.66 ) * carBeams( hit, vec3( 0.0, 1.0, 0.0 ) );
+    vec3 ring = vec3( PORTAL.x - hit.x, PORTAL.y - RIM - YARD_FLOOR, WALL_Z + 0.09 - hit.z );
+    float far = length( ring );
+    color += uFloorColor * 0.8 * HALO * 1.2 * ring.y / far / ( 0.02 + far * far * 0.5 + far * 0.12 );
+    vec3 sky = textureLod( uSky, vec2( 0.5, 0.99 ), 7.7 ).rgb * uSkyDay * ( 1.0 - uFacadeNight ) + vec3( 0.0088, 0.0154, 0.0638 ) * uFacadeNight;
+    return color + sky * open * 0.04;
+  }
+
   void main() {
     vec4 world = modelMatrix * vec4( position, 1.0 );
     vPlace = world.xyz - uHouseOrigin;
@@ -23,9 +55,19 @@ const vertexShader = /* glsl */ `
     vLook = mat3( modelMatrix ) * normal;
     // the light that reaches this point from above and from the floor (scripts/pontiac/pack.mjs)
     vShade = vec3( color.r * color.r, color.g * color.g, floor( color.b * 12.75 + 0.5 ) );
-    // the gold lines lie on the paint: a hair nearer to the eye, or the two flicker
-    if ( abs( vShade.z - 6.0 ) < 0.5 ) world.xyz += normalize( cameraPosition - world.xyz ) * 0.012;
-    gl_Position = projectionMatrix * viewMatrix * world;
+    vUnder = floorGlow( vec3( vPlace.x, YARD_FLOOR, vPlace.z ) + vec3( vLook.x, 0.0, vLook.z ) * 1.6 );
+    ${placeOf("vShade.z")}
+  }
+`;
+
+// Only its shape, before everything else is drawn: what lies behind the car or deep inside it is
+// never painted then. Up close that was half of the picture.
+const shapeShader = /* glsl */ `
+  attribute vec4 color;
+  invariant gl_Position;
+  void main() {
+    vec4 world = modelMatrix * vec4( position, 1.0 );
+    ${placeOf("floor( color.b * 12.75 + 0.5 )")}
   }
 `;
 
@@ -33,16 +75,14 @@ const fragmentHead = /* glsl */ `
   #include <common>
   uniform sampler2D uDetailMap;
   ${facadeHead}
-  uniform sampler2D uSky; // the sunset, with mipmaps
+  ${skyLights}
   uniform sampler2D uGold; // distance to the edge of the gold, seen from above
   uniform vec3 uEye;
-  uniform vec3 uSunLight;
-  uniform vec3 uSkyLight; // what the sky gives to a surface that looks up
-  uniform float uSkyDay;
   varying vec3 vPlace;
   varying vec3 vMeters;
   varying vec3 vLook;
   varying vec3 vShade;
+  varying vec3 vUnder;
 
   const vec4 YARD = vec4( ${[DECK.left, DECK.back, DECK.right, DECK.front].map((n) => n.toFixed(2)).join(", ")} );
 
@@ -125,7 +165,7 @@ const fragmentHead = /* glsl */ `
     vec4 board = boards( hit.zx, vec2( soft, 0.0 ), vec2( 0.0, soft ) );
     vec3 color = uFloorColor * ( 1.0 + board.z * 0.55 ) * ( 1.0 - board.w * 0.8 ) * 0.8;
     float open = carSky( hit );
-    color *= uSkyLight * open + uSunLight * OUTSIDE_SUN.y * RECIPROCAL_PI * carSun( hit, OUTSIDE_SUN ) * 0.55 + vec3( 1.0, 0.86, 0.66 ) * carBeams( hit, vec3( 0.0, 1.0, 0.0 ) );
+    color *= uSkyLight * open + uSunLight * OUTSIDE_SUN.y * RECIPROCAL_PI * carSun( hit ) * 0.55 + vec3( 1.0, 0.86, 0.66 ) * carBeams( hit, vec3( 0.0, 1.0, 0.0 ) );
     // the ring of light around the window falls on the boards
     vec3 ring = vec3( PORTAL.x - hit.x, PORTAL.y - RIM - YARD_FLOOR, WALL_Z + 0.09 - hit.z );
     float far = length( ring );
@@ -196,10 +236,15 @@ const lens = /* glsl */ `
     vec3 color = mix( vec3( luminance( light ) ), light, 0.45 ) * mix( vec3( grey ), glass, 0.35 ) * ( 0.45 + 2.6 * grey ) * 1.5 * ( 1.0 - 0.6 * smoothstep( 0.93, 1.0, edge ) );
     // switched on: the whole bowl is full of light, blinding for whoever stands in the beam
     if ( uCarLights > 0.0 ) {
-      float bulb = length( ( q - slide * 0.5 ) * vec2( 1.0, 0.62 ) );
+      vec2 off = q - slide * 0.5;
+      float bulb = length( off * vec2( 1.0, 0.62 ) );
       float glow = exp( - bulb * bulb * 5.0 );
-      float hot = ( 0.12 + 5.0 * glow * glow + 0.5 * exp( - bulb * bulb * 9.0 ) ) * ( 0.35 + 1.5 * grey ) * ( 1.0 - 0.5 * smoothstep( 0.80, 1.0, edge ) );
-      color += uCarLights * mix( vec3( 1.0, 0.70, 0.40 ), vec3( 1.0, 0.90, 0.74 ), saturate( glow * 1.6 ) ) * hot * mix( 0.6, 5.5, smoothstep( 0.55, 1.0, v.z ) );
+      // the glass is pressed into upright ribs, every one of them shows the filament once more
+      float pixel = fwidth( q.x ) * 5.5;
+      float ribs = mix( pow( 0.5 + 0.5 * cos( q.x * 34.5 ), 1.6 ), 0.44, smoothstep( 0.4, 1.4, pixel * 1.2 ) );
+      float bowl = exp( - pow2( off.y * 1.9 ) ) * ( 0.35 + 1.25 * ribs ) + 0.10;
+      float hot = ( 0.55 * bowl + 7.5 * glow * glow * glow + 1.3 * glow * ( 0.55 + ribs ) ) * ( 0.22 + 2.1 * grey ) * ( 1.0 - 0.72 * smoothstep( 0.78, 1.0, edge ) );
+      color += uCarLights * mix( vec3( 1.0, 0.64, 0.31 ), vec3( 1.0, 0.91, 0.76 ), saturate( glow * 1.5 ) ) * hot * mix( 0.6, 6.0, smoothstep( 0.55, 1.0, v.z ) );
     }
     // the outside of the glass
     float shine = 0.04 + 0.96 * pow( 1.0 - saturate( dot( n, v ) ), 5.0 );
@@ -256,15 +301,15 @@ const fragmentShader = /* glsl */ `
     float faces = dot( n, OUTSIDE_SUN );
     float sun = 0.0;
     if ( faces > 0.0 && uFacadeNight < 0.98 ) sun = smoothstep( 0.0, 0.1, faces ) * mix( leafLight( vPlace ), 1.0, 0.35 ) * smoothstep( 0.12, 0.5, sky + ground );
-    vec3 under = floorAt( vec3( vPlace.x, YARD_FLOOR, vPlace.z ) + vec3( n.x, 0.0, n.z ) * 1.6, vec3( 0.0, - 1.0, 0.0 ), 0.5 );
-    vec3 light = uSkyLight * sky * ( 0.75 + 0.35 * n.z ) + under * ground;
+    vec3 light = uSkyLight * sky * ( 0.75 + 0.35 * n.z ) + vUnder * ground;
     light += uSunLight * sun * max( faces, 0.0 ) * RECIPROCAL_PI;
     // the glow of the wall on whatever looks at it
     light += HALO * max( - n.z, 0.0 ) * 0.10;
     // and what the headlights spill on everything right next to them
     if ( uCarLights > 0.0 && vMeters.x > 0.55 ) {
       vec3 lamp = vec3( abs( vMeters.x - 0.9 ), vMeters.y - 0.585, max( abs( abs( vMeters.z ) - 0.56 ) - 0.14, 0.0 ) );
-      light += vec3( 1.0, 0.78, 0.5 ) * uCarLights * 1.5 * exp( - dot( lamp, lamp ) * 60.0 );
+      float near = dot( lamp, lamp );
+      light += vec3( 1.0, 0.78, 0.5 ) * uCarLights * ( 2.4 * exp( - near * 60.0 ) + 0.55 * exp( - near * 11.0 ) * ( 0.5 + 0.5 * saturate( n.z ) ) );
     }
     // small things deep in the nose: the golden shelf, the letters, the glass of the parking lights
     bool letters = kind == 4 && vMeters.z < - 0.255 && vMeters.z > - 0.36 && abs( vMeters.y - 0.585 ) < 0.04 && vMeters.x < 0.95 && vMeters.x > 0.8;
@@ -335,6 +380,16 @@ const materialOf = (name, defines, more) => {
 };
 
 export const createCarMaterials = () => ({
+  shape: new ShaderMaterial({
+    name: "CarShape",
+    vertexShader: shapeShader,
+    fragmentShader: "void main() { gl_FragColor = vec4( 0.0 ); }",
+    colorWrite: false,
+    // a hair behind the real one, see loading/createDepthFirst.js
+    polygonOffset: true,
+    polygonOffsetFactor: 2,
+    polygonOffsetUnits: 64,
+  }),
   body: materialOf("CarBody", {}),
   glass: materialOf("CarGlass", { GLASS: "" }, { transparent: true, depthWrite: false }),
   lens: materialOf("CarLens", { LENS: "" }),

@@ -4,6 +4,7 @@ export const carUniforms = {
   uCarHere: { value: 0 },
   uCarLights: { value: 0 }, // the headlights, 0..1
   uSky: { value: null },
+  uCarShade: { value: null }, // its shadow on the floor, see carShade.js
   uGold: { value: null },
   uLamps: { value: null },
   uLampSight: { value: new Vector3() },

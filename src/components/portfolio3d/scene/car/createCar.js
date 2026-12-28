@@ -1,6 +1,7 @@
-import { Color, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from "three";
+import { Color, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, RepeatWrapping } from "three";
 import { captureDay, blendInto } from "../../daylight/lighting";
 import { createCarMaterials } from "./carShader";
+import { createCarShade } from "./carShade";
 import { carUniforms } from "./carUniforms";
 import { createFlare } from "./createFlare";
 import { LAMP_SIGHT, METER, fromCar } from "./place";
@@ -40,6 +41,12 @@ export function createCar(house, car, sky) {
     mesh.frustumCulled = false;
     group.add(mesh);
   }
+  const shape = new Mesh(group.getObjectByName("pontiac-body").geometry, materials.shape);
+  shape.name = "pontiac-shape";
+  shape.renderOrder = -2;
+  shape.frustumCulled = false;
+  group.add(shape);
+  const shade = createCarShade();
   const flare = createFlare();
   group.add(flare);
   carUniforms.uGold.value = car.gold;
@@ -51,10 +58,11 @@ export function createCar(house, car, sky) {
 
   return {
     object: group,
-    update(eye, night) {
+    update(eye, night, gl) {
       group.visible = eye.z > INSIDE;
       carUniforms.uCarHere.value = group.visible ? 1 : 0;
       if (!group.visible) return;
+      shade.draw(gl);
       carUniforms.uEye.value.copy(eye);
       const { uSunLight, uSkyLight, uCarLights } = carUniforms;
       uSunLight.value.multiplyScalar(blendInto(uSunLight.value, day.sun, MOON, night));
@@ -65,6 +73,7 @@ export function createCar(house, car, sky) {
     },
     dispose() {
       Object.values(materials).forEach((material) => material.dispose());
+      shade.dispose();
       flare.geometry.dispose();
       flare.material.dispose();
       carUniforms.uSky.value?.dispose();
