@@ -10,6 +10,7 @@ export const INTERACTIVE_NODES = [
   "BodyBulding",
   "Bike",
   "setar",
+  "tar",
   "Project_1",
   "Project_2",
   "Project_3",

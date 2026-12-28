@@ -214,7 +214,7 @@ const glide = (name, param, value, seconds) => {
   param.setTargetAtTime(value, graph.context.currentTime, seconds);
 };
 
-/** drawn: how much of the house is a drawing (0..1). hush: the visitor plays the setar themselves. */
+/** drawn: how much of the house is a drawing (0..1). hush: the visitor plays an instrument themselves. */
 export function listen(camera, { drawn, hush }) {
   if (!graph || !state.playing) return;
   _to.copy(PLAYER).sub(camera.position);
@@ -262,10 +262,10 @@ export function hear(delta) {
   heard.bass = (heard.bands[0] + heard.bands[1] + heard.bands[2]) / 3;
 }
 
-// ---------- the setar ----------
-/** One note of the setar, in the key of the music. step counts up the scale, 0 is the deepest. */
-export function pluck(step, loudness = 1, later = 0) {
+// ---------- the setar and the tar ----------
+/** One note of an instrument, in the key of the music. step counts up the scale, 0 is the deepest. */
+export function pluck(kind, step, loudness = 1, later = 0) {
   if (!graph || !wanted || graph.context.state !== "running") return false;
-  pluckString(graph.context, graph.strings, SCALE[MathUtils.clamp(Math.round(step), 0, SCALE.length - 1)], loudness, later);
+  pluckString(kind, graph.context, graph.strings, SCALE[MathUtils.clamp(Math.round(step), 0, SCALE.length - 1)], loudness, later);
   return true;
 }

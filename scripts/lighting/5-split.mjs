@@ -3,7 +3,7 @@
  * Step 5 (see README.md): takes the house apart, so a visitor does not wait for all of it.
  * 1. house: the shape alone, that is all the drawing of the house needs
  * 2. the pictures on its surfaces, in the order the walk shows them (picture-order.json)
- * 3. bicycle: a third of all the geometry, and from the gate nobody sees it
+ * 3. bicycle: from the gate nobody sees it, nor the tar that comes with it
  *
  * Usage: node 5-split.mjs <repo root>
  * Writes public/models/{house,bicycle}.{json,bin}, public/textures/house/* and
@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { seenFromGate } from "./seen-from-gate.mjs";
 
-const BICYCLE = "Bike"; // a node somewhere in it
+const LATE = ["Bike", "tar"]; // nodes somewhere in them
 const repo = process.argv[2];
 const glb = readFileSync(new URL("house.glb", import.meta.url));
 const jsonLength = glb.readUInt32LE(12);
@@ -172,8 +172,8 @@ const holds = (index, name) => {
 const roots = model.scenes[0].nodes;
 const version = {};
 for (const [name, nodes] of Object.entries({
-  house: roots.filter((index) => !holds(index, BICYCLE)),
-  bicycle: roots.filter((index) => holds(index, BICYCLE)),
+  house: roots.filter((index) => !LATE.some((late) => holds(index, late))),
+  bicycle: roots.filter((index) => LATE.some((late) => holds(index, late))),
 })) {
   const { description, geometry } = part(nodes);
   writeFileSync(join(repo, `public/models/${name}.json`), description);

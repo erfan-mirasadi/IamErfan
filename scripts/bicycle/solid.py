@@ -1,7 +1,12 @@
 """Small tools to make solid things out of outlines, tubes and circles. All sizes in millimeters."""
+import io
+import json
+import struct
+
 import fast_simplification
 import mapbox_earcut
 import numpy as np
+from PIL import Image
 from scipy.ndimage import gaussian_filter, gaussian_filter1d, map_coordinates
 from shapely.geometry import Polygon
 from skimage.measure import marching_cubes
@@ -365,3 +370,43 @@ def finer(points, faces, longest):
             else:
                 out.append((a, b, c))
         faces = out
+
+
+# ---------- a file ----------
+def write(path, name, v, n, f, uv, picture, shine):
+    """One mesh with one material as a .glb. picture: its colors, shine: roughness (green) and metalness (blue)."""
+
+    def png(pixels):
+        file = io.BytesIO()
+        Image.fromarray(pixels).save(file, "PNG")
+        return file.getvalue()
+
+    chunks = [v.astype("<f4").tobytes(), n.astype("<f4").tobytes(), uv.astype("<f4").tobytes(), f.astype("<u4").tobytes(), png(picture), png(shine)]
+    views, blob = [], b""
+    for chunk in chunks:
+        views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(chunk)})
+        blob += chunk + b"\0" * (-len(chunk) % 4)
+    low, high = v.astype("<f4").min(0).tolist(), v.astype("<f4").max(0).tolist()
+    model = {
+        "asset": {"version": "2.0", "generator": "scripts/bicycle/solid.py"},
+        "scene": 0,
+        "scenes": [{"nodes": [0]}],
+        "nodes": [{"name": name, "mesh": 0}],
+        "meshes": [{"name": name, "primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2}, "indices": 3, "material": 0}]}],
+        "materials": [{"name": name, "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicRoughnessTexture": {"index": 1}}}],
+        "textures": [{"source": 0, "sampler": 0}, {"source": 1, "sampler": 0}],
+        "samplers": [{"magFilter": 9729, "minFilter": 9729, "wrapS": 33071, "wrapT": 33071}],
+        "images": [{"name": f"{name}_color", "mimeType": "image/png", "bufferView": 4}, {"name": f"{name}_shine", "mimeType": "image/png", "bufferView": 5}],
+        "accessors": [
+            {"bufferView": 0, "componentType": 5126, "count": len(v), "type": "VEC3", "min": low, "max": high},
+            {"bufferView": 1, "componentType": 5126, "count": len(v), "type": "VEC3"},
+            {"bufferView": 2, "componentType": 5126, "count": len(v), "type": "VEC2"},
+            {"bufferView": 3, "componentType": 5125, "count": f.size, "type": "SCALAR"},
+        ],
+        "bufferViews": views,
+        "buffers": [{"byteLength": len(blob)}],
+    }
+    text = json.dumps(model).encode()
+    text += b" " * (-len(text) % 4)
+    with open(path, "wb") as file:
+        file.write(struct.pack("<4sIIII", b"glTF", 2, 28 + len(text) + len(blob), len(text), 0x4E4F534A) + text + struct.pack("<II", len(blob), 0x004E4942) + blob)

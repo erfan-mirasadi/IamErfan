@@ -8,13 +8,9 @@ right: x to the front, y up, z to the right (the side of the chain), the rear ax
 Usage: python shape.py <work dir> <font.woff2>
 Writes bicycle.glb, which step 1 of the light bake (scripts/lighting) puts into the house.
 """
-import io
-import json
-import struct
 import sys
 
 import numpy as np
-from PIL import Image
 from shapely import affinity
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
@@ -586,39 +582,4 @@ for number, material in enumerate(LOOK):
 v, n, f, uv = map(np.vstack, (v, n, f, uv))
 print("all", len(v), "points", len(f), "triangles")
 
-
-def png(pixels):
-    file = io.BytesIO()
-    Image.fromarray(pixels).save(file, "PNG")
-    return file.getvalue()
-
-
-chunks = [v.astype("<f4").tobytes(), n.astype("<f4").tobytes(), uv.astype("<f4").tobytes(), f.astype("<u4").tobytes(), png(picture), png(shine)]
-views, blob = [], b""
-for chunk in chunks:
-    views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(chunk)})
-    blob += chunk + b"\0" * (-len(chunk) % 4)
-low, high = v.astype("<f4").min(0).tolist(), v.astype("<f4").max(0).tolist()
-model = {
-    "asset": {"version": "2.0", "generator": "scripts/bicycle/shape.py"},
-    "scene": 0,
-    "scenes": [{"nodes": [0]}],
-    "nodes": [{"name": "Bike", "mesh": 0}],
-    "meshes": [{"name": "Bike", "primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2}, "indices": 3, "material": 0}]}],
-    "materials": [{"name": "Bike", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicRoughnessTexture": {"index": 1}}}],
-    "textures": [{"source": 0, "sampler": 0}, {"source": 1, "sampler": 0}],
-    "samplers": [{"magFilter": 9729, "minFilter": 9729, "wrapS": 33071, "wrapT": 33071}],
-    "images": [{"name": "Bike_color", "mimeType": "image/png", "bufferView": 4}, {"name": "Bike_shine", "mimeType": "image/png", "bufferView": 5}],
-    "accessors": [
-        {"bufferView": 0, "componentType": 5126, "count": len(v), "type": "VEC3", "min": low, "max": high},
-        {"bufferView": 1, "componentType": 5126, "count": len(v), "type": "VEC3"},
-        {"bufferView": 2, "componentType": 5126, "count": len(v), "type": "VEC2"},
-        {"bufferView": 3, "componentType": 5125, "count": f.size, "type": "SCALAR"},
-    ],
-    "bufferViews": views,
-    "buffers": [{"byteLength": len(blob)}],
-}
-text = json.dumps(model).encode()
-text += b" " * (-len(text) % 4)
-with open(f"{work}/bicycle.glb", "wb") as file:
-    file.write(struct.pack("<4sIIII", b"glTF", 2, 28 + len(text) + len(blob), len(text), 0x4E4F534A) + text + struct.pack("<II", len(blob), 0x004E4942) + blob)
+solid.write(f"{work}/bicycle.glb", "Bike", v, n, f, uv, picture, shine)

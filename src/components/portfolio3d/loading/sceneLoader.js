@@ -103,7 +103,7 @@ function gatherPlants(house) {
   mergeStaticMeshes(plants, []);
 }
 
-// The bicycle is a third of all the geometry, and from the gate nobody sees it. So first the
+// From the gate nobody sees the bicycle, nor the tar that comes in the same file. So first the
 // pictures of the gate get the whole line, then the bicycle, then the pictures of the rooms.
 async function bringBicycle(loader) {
   await downloadGate();

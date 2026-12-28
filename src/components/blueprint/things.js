@@ -61,6 +61,18 @@ export const THINGS = {
       ],
     },
     {
+      node: "tar",
+      pin: [0, 842, -45], // millimeters from the bottom of its bowl: the box with the pegs, so the bowl stays free
+      label: "Tar",
+      zoom: 1.45,
+      side: "left",
+      title: "Tar",
+      text: [
+        "The louder cousin of the setar: two bowls carved from mulberry wood, two skins as thin as paper, six strings.",
+        "Go ahead, run over the strings.",
+      ],
+    },
+    {
       node: "Book",
       label: "Book",
       side: "left",
