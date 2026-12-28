@@ -6,6 +6,9 @@ export const DECK = { left: -24.6, right: -1.2, back: 10.84, front: 35 };
 export const WALL_LEFT = -24; // the wall of the house runs on to here, so there is house behind the car
 const TERRACE = { left: -10.887, front: 15.716 }; // where the floor of the house ends
 const FLOOR_Y = -1.021;
+// for a finger (../../touch.js): the string lights hang along the rail, first here, then along DECK.right
+export const TERRACE_EDGE = { x: 8.6, z: 15.58 };
+export const RAIL_TOP = FLOOR_Y + 1.72;
 const PORTAL = [-3.77, 1.91, 1.72]; // the round window: x, y, how far the dark behind the wall stays away
 const BEHIND = 12.085; // just behind the outside of the wall
 const WALL = { right: -11.06, front: 12.099, ledge: 12.223, top: 5.294, under: 5.1 }; // where the house itself ends

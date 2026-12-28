@@ -47,10 +47,14 @@ export const PALM_LEAVES = "LIVISTONA_CHINENSIS_LIVISTONA_CHINENSIS_Mat_0002";
 // the sliding door of the bathroom, without its glass (see ../../touch.js)
 export const DOOR_LEAF = "KB3D_CPI_IntApartments737";
 
+// the red chair in the workshop, somebody may give it a push (see ../../touch.js)
+export const CHAIR = "KB3D_CPI_IntGarage18951";
+
 export const KEEP_SEPARATE = [
   ...INTERACTIVE_NODES,
   ...SKILL_SCREENS.map(({ name }) => name),
   PALM_PLANTER,
   PALM_LEAVES,
   DOOR_LEAF,
+  CHAIR,
 ];

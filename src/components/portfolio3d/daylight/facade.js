@@ -3,6 +3,7 @@ import { WALL_LEFT } from "../scene/outdoor/yard";
 import { PLANTERS } from "../scene/outdoor/planters";
 import { carGround } from "../scene/car/carGround";
 import { carUniforms } from "../scene/car/carUniforms";
+import { flare } from "../touch";
 
 // What the outside of the house is made of. The model's own pictures are too small for a wall
 // that fills the screen, so out here every surface is written in the shader instead, in real
@@ -28,6 +29,7 @@ export const facadeUniforms = {
   uVineShade: { value: null }, // shadow of the ivy
   uFacadeTime: { value: 0 },
   uFacadeNight: { value: 0 },
+  uFlare: flare, // when somebody touched the light behind the wall
   uFacadeSketch: { value: 0 }, // 1 while the house is still a drawing, see Blueprint.jsx
   uMusic: { value: 0 }, // 1 while music plays: the light behind the wall follows it, see sound/Sound.jsx
   uBands: { value: new Float32Array(11) }, // how loud, from the bass to the cymbals
@@ -48,6 +50,7 @@ export const facadeHead = /* glsl */ `
   uniform sampler2D uVineShade;
   uniform float uFacadeTime;
   uniform float uFacadeNight;
+  uniform float uFlare;
   uniform float uFacadeSketch;
   uniform float uMusic;
   uniform float uBands[ 11 ];
@@ -174,6 +177,17 @@ export const facadeHead = /* glsl */ `
       float lit = 0.10 + ( 0.5 + 1.1 * loud ) * smoothstep( reach + 0.5, reach - 0.35, far );
       light = mix( light, light * lit * 1.5, uMusic );
       dark = max( dark, 0.4 * uMusic ); // strong enough to be seen in the sun
+    }
+    float age = uFacadeTime - uFlare;
+    if ( age < 4.2 ) {
+      // touched, like the end of an eclipse: the rays go out, and then the light breaks out behind
+      // the portal again and runs along them, no two alike
+      float front = age * 1.7 - 0.5 - far - 0.5 * hash1( vec2( sheet, 5.0 ) );
+      float back = smoothstep( - 0.14, 0.08, front );
+      float burst = back * exp( - max( front, 0.0 ) * 1.5 );
+      light = light * mix( 1.0, back, smoothstep( 0.0, 0.25, age ) ) + 2.0 * burst;
+      dark = max( dark, 0.75 * burst );
+      color = mix( color, uHaloColor, 0.6 * burst );
     }
     return color * breath * mix( 0.045, 1.45, dark ) * light;
   }

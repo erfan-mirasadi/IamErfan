@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { push } from "../../touch";
 
 // Warm string lights hanging between the railing posts. Bulbs are one instanced mesh,
 // the wire is one line: two draw calls. By day they are plain glass bulbs, at night
@@ -9,6 +10,7 @@ const BULB_RADIUS = 0.042;
 const WIRE_SEGMENTS = 12; // per span
 const GLOW = 6; // emissive intensity at night: warm glow, not blown-out white
 const SWAY = 0.035; // meters at the middle of a span
+const PUSH = { far: 0.3, seconds: 9 }; // the same after somebody touched them
 
 // point on a span: straight line from a to b, hanging down as a parabola
 function hang(a, b, s, out) {
@@ -74,10 +76,14 @@ export function createStringLights(anchors) {
   const point = new THREE.Vector3();
   const matrix = new THREE.Matrix4();
   const offset = (span, s, time) =>
-    Math.sin(Math.PI * s) * SWAY * Math.sin(time * 1.3 + span.phase + s * 2.0);
+    Math.sin(Math.PI * s) * (SWAY * Math.sin(time * 1.3 + span.phase + s * 2.0) + span.pushed);
 
   function update(time, night) {
+    const age = time - push.when;
     spans.forEach((span, i) => {
+      // a push runs along the rail from one string to the next, and they swing until it is used up
+      const since = age < PUSH.seconds ? age - Math.min(span.a.distanceTo(push.at), span.b.distanceTo(push.at)) * 0.09 : 0;
+      span.pushed = since > 0 ? PUSH.far * Math.sin(since * 3.6) * Math.exp(-since * 0.6) : 0;
       for (let j = 0; j <= WIRE_SEGMENTS; j++) {
         const s = j / WIRE_SEGMENTS;
         hang(span.a, span.b, s, point).addScaledVector(span.side, offset(span, s, time));

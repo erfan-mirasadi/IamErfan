@@ -216,6 +216,52 @@
 .bp-thing[data-side="left"]::after { transform: rotate(-135deg) translateX(var(--r, 24px)); }
 .bp-thing[data-side="left"] span { left: auto; right: var(--out); }
 
+/* something here answers to a touch: three strokes of the pen, they come and go (answers.js) */
+.bp-answers {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.bp-answers[data-on="true"] { opacity: 1; }
+.bp-answers i {
+  --turn: -45deg;
+  --late: 0.09s;
+  position: absolute;
+  left: 0;
+  top: -1px;
+  width: 11px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--ink);
+  box-shadow: 0 0 0 1px var(--paper);
+  transform-origin: 0 50%;
+  transform: rotate(var(--turn)) translateX(15px);
+}
+.bp-answers i:nth-child(1) { --turn: -84deg; --late: 0s; width: 8px; }
+.bp-answers i:nth-child(3) { --turn: -6deg; --late: 0.18s; width: 8px; }
+.bp-answers span {
+  position: absolute;
+  left: 25px;
+  bottom: 17px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  text-shadow: var(--halo);
+}
+.bp-answers[data-first="false"] span { display: none; }
+.bp-answers[data-on="true"] i { animation: bp-tink 3s var(--late) var(--ease) both; }
+.bp-answers[data-on="true"] span { animation: bp-word 3s 0.2s ease both; }
+@keyframes bp-tink {
+  0% { transform: rotate(var(--turn)) translateX(11px) scaleX(0); opacity: 0; }
+  14%, 72% { transform: rotate(var(--turn)) translateX(15px); opacity: 1; }
+  88%, 100% { transform: rotate(var(--turn)) translateX(26px) scaleX(0); opacity: 0; }
+}
+@keyframes bp-word { 0%, 88%, 100% { opacity: 0; } 14%, 72% { opacity: 0.85; } }
+
 /* a thing, opened */
 .bp-story {
   position: absolute;

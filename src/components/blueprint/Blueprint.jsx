@@ -21,6 +21,7 @@ import {
 import { BlueprintEffect } from "./BlueprintEffect";
 import { THINGS } from "./things";
 import { getUi, look, setUi, subscribeUi } from "./state";
+import { showAnswers } from "./answers";
 import { isWaiting, placeNow } from "../portfolio3d/journey";
 import { paintProgress } from "../portfolio3d/loading/pictures";
 import { daylight } from "../portfolio3d/daylight/daylight";
@@ -320,6 +321,7 @@ export default function Blueprint({ effect }) {
   }
 
   const lastPick = useRef(0);
+  const answering = useRef(null); // what the pointer rests on and would answer
   const hasHand = useRef(false);
   const setHand = (hand) => {
     if (hand === hasHand.current) return;
@@ -353,15 +355,16 @@ export default function Blueprint({ effect }) {
     if (free && pointer.inside && (things.length || !pointer.touch) && now - lastPick.current > 60) {
       lastPick.current = now;
       hovered.current = pick(things);
-      let hand = hovered.current >= 0;
-      if (!hand && !pointer.touch) {
+      answering.current = null;
+      if (hovered.current < 0 && !pointer.touch) {
         aim();
-        hand = wouldAnswer(_raycaster.ray, place, daylight.night);
+        answering.current = wouldAnswer(_raycaster.ray, place, daylight.night);
       }
-      setHand(hand);
-    } else if (!free) {
-      hovered.current = -1;
-      setHand(false);
+      setHand(hovered.current >= 0 || answering.current !== null);
+    } else if (!free || !pointer.inside) {
+      if (!free) hovered.current = -1;
+      answering.current = null;
+      if (!free) setHand(false);
     }
     const small = size.width < 700;
     const breathe = Math.sin(state.clock.elapsedTime * 2.2);
@@ -393,6 +396,7 @@ export default function Blueprint({ effect }) {
         if (label.dataset.side !== side) label.dataset.side = side;
       }
     }
+    showAnswers({ free, place, night: daylight.night, hovered: answering.current, camera, size, now });
     const lead = lenses[0];
     const k = lead.r < 1 ? 1 : 1 - Math.exp(-dt / 0.055);
     const speed = Math.hypot(pointer.x - lead.x, pointer.y - lead.y);

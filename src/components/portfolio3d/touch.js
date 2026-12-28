@@ -1,12 +1,14 @@
-import { Box3, MathUtils, Ray, Sphere, Vector3, Vector4 } from "three";
+import { Box3, MathUtils, Matrix4, Ray, Sphere, Vector3, Vector4 } from "three";
 import { HOUSE_AT } from "./place";
 import { LAMPS, fromCar } from "./scene/car/place";
-import { DOOR_LEAF } from "./scene/model/houseNodes";
+import { DECK, RAIL_TOP, TERRACE_EDGE } from "./scene/outdoor/yard";
+import { CHAIR, DOOR_LEAF } from "./scene/model/houseNodes";
 import { slideSound, tickSound } from "../sound/sound";
 
-// Small things that answer when somebody touches them. Nothing on the page tells about them, nothing
-// is downloaded for them, and as long as nobody touches one it costs nothing.
-// Everything here is in house coordinates.
+// Small things that answer when somebody touches them. A quiet mark on the page gives them away
+// (../blueprint/answers.js), nothing is downloaded for them, and as long as nobody touches one it
+// costs nothing. Everything here is in house coordinates, every "when" is in the time of the scene.
+const NEVER = -100;
 
 // ---------- the sliding door of the bathroom ----------
 const DOOR_GLASS = ["739", "744", "745", "746", "747"].map((n) => `KB3D_CPI_IntApartments${n}`);
@@ -28,9 +30,61 @@ export function flashed(light) {
 
 // ---------- the night sky ----------
 /** Where a shooting star was asked for, and when (w, in the time of the sky). */
-export const wish = new Vector4(0, 1, 0, -100);
+export const wish = new Vector4(0, 1, 0, NEVER);
 const WALL = { z: 12.1, top: 5.35 };
 const WINDOW = { x: -3.77, y: 1.91, radius: 1.2 };
+
+// ---------- the birds of the morning ----------
+/** When they were startled, and whether the flock is in the sky just now. */
+export const birds = { startled: NEVER, there: false };
+
+const BEHIND_THE_WALL = 0.12; // from here on the wall hides them
+
+// ---------- the light behind the wall ----------
+/** When it flared up. A uniform, see daylight/facade.js. */
+export const flare = { value: NEVER };
+const RAYS = { from: 1.77, to: 4.1 }; // around the round window
+
+// ---------- the pool ----------
+/** Where a finger went into the water (x, z) and when. A uniform, see scene/outdoor/createPool.js. */
+export const splash = { value: new Vector3(0, 0, NEVER) };
+const WATER = -1.2;
+const CURB_TOP = -0.73; // around it, from the side of the yard it hides some of the water
+
+// ---------- the string lights along the rail ----------
+/** Where somebody pushed them and when. */
+export const push = { at: new Vector3(), when: NEVER };
+const RAIL = [
+  [new Vector3(TERRACE_EDGE.x, RAIL_TOP, TERRACE_EDGE.z), new Vector3(DECK.right, RAIL_TOP, TERRACE_EDGE.z)],
+  [new Vector3(DECK.right, RAIL_TOP, TERRACE_EDGE.z), new Vector3(DECK.right, RAIL_TOP, DECK.front)],
+];
+
+// ---------- a chair in the workshop ----------
+const SEAT = new Box3(new Vector3(1.5, -1, 6.9), new Vector3(3.05, 1.05, 8.55));
+const COLUMN = new Vector3(2.26, 0, 7.73); // it turns around this
+const chair = { t: 1, part: null, at: new Matrix4() };
+
+// the car hides what is behind it: all of it up to the hood, and the cabin on top
+const CAR_BODY = [
+  new Box3(new Vector3(-11.6, -1, 14.8), new Vector3(-7, 1.3, 27)),
+  new Box3(new Vector3(-11, 1.3, 14.8), new Vector3(-7.6, 2.15, 21.5)),
+];
+
+/** Those that were touched: nobody has to be told about them again. */
+export const known = new Set();
+/** Where the mark for each of them goes, and on which part of the way one sees it. `night`: only then, or only by day. */
+export const SIGNS = [
+  { what: "lamps", at: new Vector3(...fromCar(LAMPS[1][0], LAMPS[1][1], LAMPS[1][2])), to: 0.1 },
+  { what: "wall", at: new Vector3(WINDOW.x + 2.0, WINDOW.y + 1.55, WALL.z), to: 0.42 },
+  { what: "pool", at: new Vector3(0.5, WATER, 16.6), from: 0.05, to: 0.28 },
+  { what: "strings", at: new Vector3(DECK.right, RAIL_TOP, 16.2), to: 0.3 },
+  { what: "sky", at: new Vector3(-9, 5.8, WALL.z), to: 0.3, night: true },
+  { what: "birds", at: new Vector3(-9, 5.8, WALL.z), to: BEHIND_THE_WALL, night: false },
+  { what: "door", at: new Vector3(0.9, 1.5, -10.2), from: 2.1, to: 2.5 },
+  { what: "sky", at: new Vector3(WINDOW.x, WINDOW.y + 0.4, WALL.z), from: 3, to: 3.8, night: true },
+  { what: "chair", at: new Vector3(2.26, 0.4, 7.73), from: 2.9, to: 3.6 },
+];
+for (const { at } of SIGNS) at.add(new Vector3(...HOUSE_AT));
 
 const _ray = new Ray();
 const _hit = new Vector3();
@@ -46,7 +100,25 @@ function under(ray, place, night) {
     _ray.origin.z += door.at;
     if (hit) return "door";
   }
-  if (origin.z > WALL.z && lamps.some((lamp) => _ray.intersectsSphere(lamp))) return "lamps";
+  if (origin.z < WALL.z && place > 2.8 && place < 6.4 && _ray.intersectsBox(SEAT)) return "chair";
+  if (origin.z > WALL.z && place < 0.5) {
+    if (lamps.some((lamp) => _ray.intersectsSphere(lamp))) return "lamps";
+    if (CAR_BODY.some((box) => _ray.intersectsBox(box))) return null;
+    if (RAIL.some(([from, to]) => _ray.distanceSqToSegment(from, to, null, _hit) < 0.05)) return "strings";
+    if (direction.z < 0) {
+      _ray.at((WALL.z - origin.z) / direction.z, _hit);
+      const far = Math.hypot(_hit.x - WINDOW.x, _hit.y - WINDOW.y);
+      if (_hit.y > -1 && _hit.y < WALL.top && far > RAYS.from && far < RAYS.to) return "wall";
+    }
+    if (direction.y < 0 && _ray.at((CURB_TOP - origin.y) / direction.y, _hit).x > DECK.right + 0.1) {
+      _ray.at((WATER - origin.y) / direction.y, _hit);
+      if (_hit.x > DECK.right && _hit.x < 26 && _hit.z > TERRACE_EDGE.z && _hit.z < DECK.front + 2) return "pool";
+    }
+    if (night < 0.4 && birds.there && place < BEHIND_THE_WALL && direction.y > 0.05) {
+      _ray.at((WALL.z - origin.z) / direction.z, _hit);
+      if (direction.z > 0 || _hit.y > WALL.top) return "birds";
+    }
+  }
   if (night > 0.6) {
     // over the wall, or from inside through the round window
     _ray.at((WALL.z - origin.z) / direction.z, _hit);
@@ -57,8 +129,8 @@ function under(ray, place, night) {
   return null;
 }
 
-/** For the pointer: a hand where something would answer. */
-export const wouldAnswer = (ray, place, night) => under(ray, place, night) !== null;
+/** For the pointer: what would answer here, if anything. */
+export const wouldAnswer = under;
 
 export function touch(ray, place, night, time, house) {
   door.parts ??= house && [DOOR_LEAF, ...DOOR_GLASS].map((name) => house.getObjectByName(name)).filter(Boolean).map((part) => [part, part.position.z]);
@@ -74,12 +146,40 @@ export function touch(ray, place, night, time, house) {
     tickSound(0.3);
   }
   if (what === "sky") wish.set(ray.direction.x, ray.direction.y, ray.direction.z, time);
+  if (what === "birds") birds.startled = time;
+  if (what === "wall") flare.value = time;
+  if (what === "pool") splash.value.set(_hit.x, _hit.z, time);
+  if (what === "strings") {
+    push.at.copy(_hit);
+    push.when = time;
+  }
+  if (what === "chair" && chair.t >= 1) {
+    chair.part ??= house?.getObjectByName(CHAIR);
+    if (chair.part) {
+      chair.part.updateMatrix();
+      chair.at.copy(chair.part.matrix);
+      chair.t = 0;
+    }
+  }
+  if (what) known.add(what);
   return what;
+}
+
+const _turn = new Matrix4();
+/** One push: a whole turn, slower and slower. It ends where it was, so the light in it is right. */
+function turnChair(delta) {
+  chair.t = Math.min(1, chair.t + delta / 3.4);
+  const angle = Math.PI * 2 * (1 - (1 - chair.t) ** 2.6);
+  _turn.makeRotationY(angle);
+  _hit.copy(COLUMN).applyMatrix4(_turn);
+  _turn.setPosition(COLUMN.x - _hit.x, 0, COLUMN.z - _hit.z).multiply(chair.at);
+  _turn.decompose(chair.part.position, chair.part.quaternion, chair.part.scale);
 }
 
 /** Every frame, and done at once if nothing moves. */
 export function answer(delta) {
   if (flash >= 0 && (flash += delta) > 1) flash = -1;
+  if (chair.t < 1) turnChair(delta);
   if (door.t >= 1) return;
   door.t = Math.min(1, door.t + delta / 1.1);
   // pushed quickly, then it rolls out and stops softly

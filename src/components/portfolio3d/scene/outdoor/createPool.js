@@ -1,6 +1,7 @@
 import { Mesh, PlaneGeometry, ShaderMaterial } from "three";
 import { facadeHead, facadeUniforms } from "../../daylight/facade";
 import { carUniforms } from "../car/carUniforms";
+import { splash } from "../../touch";
 import { DECK } from "./yard";
 
 // Where the terrace and the yard end there is water: a pool of dark blue tiles, lit from inside
@@ -27,6 +28,7 @@ const fragmentShader = /* glsl */ `
   uniform vec3 uEye;
   uniform vec3 uSunLight;
   uniform vec3 uSkyLight;
+  uniform vec3 uSplash; // a finger in the water: x, z, when
   varying vec3 vPlace;
   ${facadeHead}
 
@@ -49,6 +51,16 @@ const fragmentShader = /* glsl */ `
     // small slow waves, calmer where they get smaller than a pixel
     vec2 p = vPlace.xz;
     vec2 wave = vec2( sin( p.x * 2.3 + time * 0.8 + sin( p.y * 1.1 ) ) + 0.6 * sin( p.x * 3.1 - p.y * 4.3 + time * 1.3 ), sin( p.y * 2.0 - time * 0.7 + sin( p.x * 1.4 ) ) + 0.6 * sin( p.x * 4.1 + p.y * 2.9 - time * 1.1 ) );
+    float ring = 0.0;
+    float age = time - uSplash.z;
+    if ( age < 6.0 ) {
+      // rings run away from the finger and grow faint
+      vec2 from = p - uSplash.xy;
+      float d = length( from );
+      float behind = age * 1.9 - d;
+      ring = sin( behind * 8.0 ) * exp( - pow2( ( behind - 0.55 ) * 1.2 ) ) * exp( - age * 0.5 );
+      wave += from / max( d, 0.05 ) * ring * 9.0;
+    }
     vec3 n = normalize( vec3( wave.x * 0.016, 1.0, wave.y * 0.016 ) );
 
     // down through the water to the tiles
@@ -89,6 +101,8 @@ const fragmentShader = /* glsl */ `
     // right under the wood it sees nothing but the wood
     float under = smoothstep( - 0.25, 0.35, min( vPlace.x - ${DECK.right.toFixed(2)}, vPlace.z - ${TERRACE_FRONT.toFixed(2)} ) );
     color = mix( color, seen * under, shine );
+    // a ring bundles the light like a lens, and its crest catches the sky
+    color = color * ( 1.0 + 0.8 * ring ) + ( uSkyLight * 0.3 + vec3( 0.05, 0.12, 0.14 ) * uFacadeNight ) * pow2( max( ring, 0.0 ) );
     // and the string lights along the edge, broken into flakes
     float beads = exp( - pow2( ( vPlace.x - ${(DECK.right + 1.1).toFixed(2)} + wave.x * 0.16 ) * 1.7 ) ) * smoothstep( 0.35, 1.0, sin( vPlace.z * 9.0 + wave.y * 2.2 ) );
     color += vec3( 1.0, 0.56, 0.2 ) * beads * shine * 1.3 * uFacadeNight * step( ${TERRACE_FRONT.toFixed(2)}, vPlace.z );
@@ -98,7 +112,7 @@ const fragmentShader = /* glsl */ `
 
 export function createPool() {
   const material = new ShaderMaterial({ name: "Pool", vertexShader, fragmentShader });
-  material.uniforms = { ...facadeUniforms, ...carUniforms }; // shared with the wall and the car, so not a copy
+  material.uniforms = { ...facadeUniforms, ...carUniforms, uSplash: splash }; // shared with the wall and the car, so not a copy
   const geometry = new PlaneGeometry(POOL.right - POOL.left, POOL.front - POOL.back).rotateX(-Math.PI / 2);
   const mesh = new Mesh(geometry, material);
   mesh.name = "Pool";

@@ -204,6 +204,14 @@ export default function Interface({ activeStep, ready, failed, sizes }) {
         </button>
       )}
       {phase === "real" && !open && !map && <Things step={step} last={last} />}
+      {phase === "real" && !open && !map && (
+        <div id="answers" className="bp-answers" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+          <span>touch</span>
+        </div>
+      )}
       {phase === "lines" && <Painting />}
       {phase === "real" && step === "intro" && !map && <ClimbIn />}
       {phase === "real" && step === LAST_ROOM.id && arrived && !open && !map && <Onward />}
