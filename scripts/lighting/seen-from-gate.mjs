@@ -12,19 +12,24 @@ import draco3d from "draco3dgltf";
 import { BufferAttribute, BufferGeometry, DoubleSide, Matrix4, Ray, Vector3 } from "three";
 import { MeshBVH, SAH } from "three-mesh-bvh";
 
-// The camera path outside, in house coordinates. loading/gateView.js trusts the result as long
-// as the camera is within STRAY of it.
+// The flight outside, in house coordinates: from the nose of the car to the window (opening.js).
+// loading/gateView.js trusts the result as long as the camera is within STRAY of it.
 const WALK = [
-  [-4.51, 1.89, 13.61],
-  [-4.46, 1.89, 13.83],
-  [-4.29, 1.91, 14.35],
-  [-4.03, 1.94, 14.41],
-  [-3.92, 1.95, 14.17],
-  [-3.8, 1.97, 13.67],
-  [-3.68, 1.98, 12.9],
+  [-7.66, 0.69, 31.40],
+  [-7.04, 0.74, 30.29],
+  [-6.47, 0.84, 28.81],
+  [-5.95, 0.99, 27.02],
+  [-5.48, 1.16, 25.01],
+  [-5.05, 1.34, 22.84],
+  [-4.67, 1.52, 20.58],
+  [-4.33, 1.69, 18.31],
+  [-4.04, 1.84, 16.09],
+  [-3.84, 1.92, 14.41],
+  [-3.70, 1.97, 13.22],
+  [-3.65, 1.98, 12.75],
 ];
-const OPENING = 2; // up to here the visitor sees the first picture
-const STRAY = 0.12; // meters
+const OPENING = 3; // up to here the visitor sees the first picture
+const STRAY = 0.26; // the cursor moves the camera a little
 const WINDOW = { x: -3.77, y: 1.91, z: 12, radius: 1.4 };
 const LINES = 3e6;
 const THROUGH_WINDOW = 0.85; // the rest looks everywhere
@@ -67,13 +72,14 @@ export async function seenFromGate(path) {
   let state = 7;
   const random = () => (state = (state * 16807) % 2147483647) / 2147483647;
   const stray = () => (random() * 2 - 1) * STRAY;
+  const OUTSIDE = 12.2; // never stray through the wall
   const ray = new Ray();
   let openings = 0;
   for (let i = 0; i < LINES; i++) {
     const along = random() * (WALK.length - 1);
     const step = Math.floor(along);
     ray.origin.fromArray(WALK[step]).lerp(at.fromArray(WALK[step + 1]), along - step);
-    ray.origin.set(ray.origin.x + stray(), ray.origin.y + stray(), ray.origin.z + stray());
+    ray.origin.set(ray.origin.x + stray(), ray.origin.y + stray(), Math.max(ray.origin.z + stray(), OUTSIDE));
     const through = random() < THROUGH_WINDOW;
     if (through) {
       const [turn, r] = [random() * Math.PI * 2, Math.sqrt(random()) * WINDOW.radius];

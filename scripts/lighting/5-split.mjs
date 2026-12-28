@@ -52,10 +52,10 @@ const every = [...surfaces.values()];
 console.log(`the terrace shows ${triangles(every.filter(({ hits }) => hits))} of ${triangles(every)} triangles`);
 
 // ---------- pictures ----------
-// The opening waits for a picture only if it shows: a heavy one has to cover more of the view,
+// The opening waits for a picture only if it shows: a heavy one has to cover more of the window,
 // and one that only changes how a surface shines more than one with its colors.
 // The palms out there are copies of the one in the kitchen, so its pictures are always needed.
-const WORTH = { color: 16e6, shine: 4e6 }; // bytes for the whole view
+const WORTH = { color: 5e6, shine: 1.2e6 }; // bytes for the whole window, which is small from the car
 const PALM = /LIVISTONA|PLANTER_BOTTOM/;
 const palm = new Set();
 for (const material of model.materials.filter(({ name }) => PALM.test(name))) {

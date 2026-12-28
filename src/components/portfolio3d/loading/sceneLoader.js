@@ -1,7 +1,7 @@
-import { FileLoader, ImageLoader, LinearFilter, TextureLoader } from "three";
+import { FileLoader, ImageLoader, LinearFilter, NoColorSpace, TextureLoader } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
-import { HOUSE_SHAPE, BICYCLE_SHAPE, DRACO_DECODER_PATH, ENV_MAP_URL, ROOM_VIEW_URLS } from "./sceneAssets";
+import { HOUSE_SHAPE, BICYCLE_SHAPE, CAR_SHAPE, CAR_GOLD_URL, DRACO_DECODER_PATH, ENV_MAP_URL, ROOM_VIEW_URLS } from "./sceneAssets";
 import { createLightMaps, downloadGate, downloadRest, hangPictures } from "./pictures";
 import { mergeStaticMeshes } from "./mergeStaticMeshes";
 import { createDepthFirst } from "./createDepthFirst";
@@ -56,6 +56,7 @@ let bicyclePromise = null;
 let lightMaps = null;
 let modelPromise = null;
 let envPromise = null;
+let carPromise = null;
 
 // the two panoramas of the living room: raw data (not colors), small enough to wait for
 async function loadRoomViews() {
@@ -164,6 +165,33 @@ export function loadHouseModel() {
   return modelPromise;
 }
 
+/** The car in the yard: its three meshes and the gold on it, or null if it does not arrive. */
+export function loadCar() {
+  if (!carPromise) {
+    loadHouseModel(); // makes the decoder
+    const loader = new GLTFLoader().setDRACOLoader(dracoLoader);
+    carPromise = trackPromise(
+      Promise.all([
+        downloadShape(CAR_SHAPE)
+          .catch(() => downloadShape(CAR_SHAPE))
+          .then((files) => unpackShape(loader, files)),
+        new TextureLoader().loadAsync(CAR_GOLD_URL),
+      ]).then(
+        ([gltf, gold]) => {
+          gold.colorSpace = NoColorSpace; // distances
+          forgetOriginals(gltf);
+          return { scene: gltf.scene, gold };
+        },
+        (error) => {
+          console.warn("[Loader] the yard stays empty", error);
+          return null;
+        },
+      ),
+    );
+  }
+  return carPromise;
+}
+
 // The sunset sky used for lighting + background, loaded once and cached.
 // It never rejects: without it the house still renders with the direct lights.
 export function loadEnvironmentMap() {
@@ -191,5 +219,6 @@ export function loadEnvironmentMap() {
 export function preloadSceneAssets() {
   if (typeof window === "undefined") return;
   loadHouseModel();
+  loadCar();
   loadEnvironmentMap();
 }

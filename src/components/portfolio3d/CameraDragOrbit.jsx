@@ -6,8 +6,10 @@ import * as THREE from "three";
 import { isTouchDevice, startGyroLook } from "./gyroLook";
 import { focusCamera } from "../blueprint/Blueprint";
 import { look as blueprint } from "../blueprint/state";
+import { flyIn, opening, OPENING_END } from "./opening";
 
 const _focusQuat = new THREE.Quaternion();
+const _pose = new THREE.Quaternion(); // where the camera looks before anything is added
 
 const _offsetQuat = new THREE.Quaternion();
 const _pitchQuat = new THREE.Quaternion();
@@ -54,6 +56,10 @@ export default function CameraDragOrbit() {
   const prevPosition = useRef(new THREE.Vector3());
   const baseFov = useRef(camera.fov);
   const lastAppliedFov = useRef(camera.fov);
+  const basePosition = useRef(new THREE.Vector3());
+  const lastAppliedPosition = useRef(new THREE.Vector3(NaN));
+  const baseZoom = useRef(camera.zoom);
+  const lastAppliedZoom = useRef(NaN);
 
   useEffect(() => {
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -125,6 +131,8 @@ export default function CameraDragOrbit() {
     if (camera.fov !== lastAppliedFov.current) {
       baseFov.current = camera.fov;
     }
+    if (!camera.position.equals(lastAppliedPosition.current)) basePosition.current.copy(camera.position);
+    if (camera.zoom !== lastAppliedZoom.current) baseZoom.current = camera.zoom;
 
     // 1) cursor look-around
     look.current.yaw = damp(
@@ -140,12 +148,22 @@ export default function CameraDragOrbit() {
       dt,
     );
 
+    // the first shot by the car and the flight to the window lie over the path
+    camera.position.copy(basePosition.current);
+    _pose.copy(baseQuat.current);
+    let zoom = baseZoom.current;
+    if (opening.place < OPENING_END) {
+      const { width, height } = state.size;
+      zoom = flyIn(camera.position, _pose, { fov: baseFov.current, zoom, aspect: width / height, lean: look.current });
+    }
+    const lens = baseZoom.current / zoom; // a long lens turns less far for the same distance on screen
+
     // 2) flight feel from the scroll path: bank into its turns, widen a bit when fast
     let aimBank = 0;
     let aimFovKick = 0;
     if (motion.current.tracking && !calm && dt > 0) {
       // rotation since last frame, in the camera's own space -> turn rate around its up axis
-      _deltaQuat.copy(prevBaseQuat.current).invert().multiply(baseQuat.current);
+      _deltaQuat.copy(prevBaseQuat.current).invert().multiply(_pose);
       const sign = _deltaQuat.w < 0 ? -1 : 1;
       const turnRate = (2 * sign * _deltaQuat.y) / dt;
       aimBank = clamp(turnRate * BANK_STRENGTH, -MAX_BANK, MAX_BANK);
@@ -154,7 +172,7 @@ export default function CameraDragOrbit() {
       aimFovKick = SPEED_FOV * Math.min(speed / FULL_SPEED, 1);
     }
     motion.current.tracking = true;
-    prevBaseQuat.current.copy(baseQuat.current);
+    prevBaseQuat.current.copy(_pose);
     prevPosition.current.copy(camera.position);
     motion.current.bank = damp(motion.current.bank, aimBank, MOTION_SMOOTHING, dt);
     motion.current.fovKick = damp(
@@ -164,12 +182,12 @@ export default function CameraDragOrbit() {
       dt,
     );
 
-    // 3) ALWAYS start from the Theatre.js base
-    _yawQuat.setFromAxisAngle(_yAxis, -look.current.yaw);
-    _pitchQuat.setFromAxisAngle(_xAxis, -look.current.pitch);
+    // 3) ALWAYS start from the Theatre.js base (or the opening over it)
+    _yawQuat.setFromAxisAngle(_yAxis, -look.current.yaw * lens);
+    _pitchQuat.setFromAxisAngle(_xAxis, -look.current.pitch * lens);
     _rollQuat.setFromAxisAngle(_zAxis, motion.current.bank);
     _offsetQuat.copy(_yawQuat).multiply(_pitchQuat).multiply(_rollQuat);
-    camera.quaternion.copy(baseQuat.current).multiply(_offsetQuat);
+    camera.quaternion.copy(_pose).multiply(_offsetQuat);
     let fov = baseFov.current + motion.current.fovKick;
     if (blueprint.focus.t) {
       camera.fov = fov;
@@ -178,11 +196,14 @@ export default function CameraDragOrbit() {
     }
     // Remember for next frame's comparison
     lastAppliedQuat.current.copy(camera.quaternion);
+    lastAppliedPosition.current.copy(camera.position);
 
-    if (camera.fov !== fov || blueprint.focus.t) {
+    if (camera.fov !== fov || camera.zoom !== zoom || blueprint.focus.t) {
       camera.fov = fov;
+      camera.zoom = zoom;
       camera.updateProjectionMatrix();
     }
+    lastAppliedZoom.current = camera.zoom;
     lastAppliedFov.current = camera.fov;
   });
 

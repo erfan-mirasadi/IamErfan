@@ -1,5 +1,8 @@
 import * as THREE from "three";
+import { WALL_LEFT } from "../scene/outdoor/yard";
 import { PLANTERS } from "../scene/outdoor/planters";
+import { carGround } from "../scene/car/carGround";
+import { carUniforms } from "../scene/car/carUniforms";
 
 // What the outside of the house is made of. The model's own pictures are too small for a wall
 // that fills the screen, so out here every surface is written in the shader instead, in real
@@ -34,6 +37,8 @@ export const facadeUniforms = {
   uHaloColor: { value: new THREE.Color("#ffb066") },
   uHaloDay: { value: 0.05 },
   uHaloNight: { value: 0.5 },
+  uCarHere: carUniforms.uCarHere,
+  uCarLights: carUniforms.uCarLights,
 };
 
 export const facadeHead = /* glsl */ `
@@ -58,6 +63,8 @@ export const facadeHead = /* glsl */ `
   const float WALL_Z = ${WALL_Z.toFixed(2)};
   const float RIM_Z = 12.2;
   const vec3 OUTSIDE_SUN = vec3( ${OUTSIDE_SUN.toArray().map((n) => n.toFixed(3)).join(", ")} );
+
+  ${carGround}
 
   // x, z, width of the planters (outdoor/createPierPlants.js)
   const vec3 POTS[ ${POTS.length} ] = vec3[ ${POTS.length} ]( ${POTS.join(", ")} );
@@ -209,6 +216,7 @@ export const facadeSurface = /* glsl */ `
   float facadeMetal = 0.0;
   float facadeSheet = 0.0;
   bool facadeFloor = false;
+  vec3 facadeBeams = vec3( 0.0 ); // the headlights on the floor
   {
     vec3 p = vHousePlace;
     vec3 flat3 = inverseTransformDirection( nonPerturbedNormal, viewMatrix );
@@ -229,7 +237,7 @@ export const facadeSurface = /* glsl */ `
       roughnessFactor = mix( 0.56 - board.z * 0.12, 0.2, wet );
       float under = 1.0;
       for ( int i = 0; i < ${POTS.length}; i ++ ) under *= smoothstep( 0.32, 1.15, length( p.xz - POTS[ i ].xy ) / POTS[ i ].z );
-      facadeShade = mix( 0.22, 1.0, under );
+      facadeShade = mix( 0.22, 1.0, under ) * carSky( p );
       metalnessFactor = 0.0;
       // far away the grain is smaller than a pixel: it would only sparkle
       slope = vec3( board.y, 0.0, board.x * 0.4 ) * mix( 0.28, 0.05, wet ) * ( 1.0 - smoothstep( 0.003, 0.010, pixel ) );
@@ -309,6 +317,7 @@ export const facadeSurface = /* glsl */ `
     }
     normal = normalize( normal + ( viewMatrix * vec4( slope, 0.0 ) ).xyz );
     vec3 bumpy = inverseTransformDirection( normal, viewMatrix );
+    if ( facadeFloor && uCarLights > 0.0 ) facadeBeams = vec3( 1.0, 0.86, 0.66 ) * carBeams( p, bumpy );
     // the ring of light washes over the wall and the floor
     vec3 nearest = vec3( PORTAL + outward * RIM, WALL_Z + 0.09 );
     vec3 toRing = nearest - p;
@@ -338,7 +347,7 @@ export const facadeMirror = /* glsl */ `
       vec3 hit = p + toMirror * t;
       if ( hit.x > 1.2 ) { t = ( 10.84 - p.z ) / toMirror.z; hit = p + toMirror * t; }
       float soft = 0.02 + t * material.roughness * 0.55;
-      float inWall = ( 1.0 - smoothstep( 5.05 - soft, 5.05 + soft, hit.y ) ) * ( 1.0 - smoothstep( 8.6 - soft, 8.6 + soft, hit.x ) );
+      float inWall = smoothstep( ${WALL_LEFT.toFixed(1)} - soft, ${WALL_LEFT.toFixed(1)} + soft, hit.x ) * ( 1.0 - smoothstep( 5.05 - soft, 5.05 + soft, hit.y ) ) * ( 1.0 - smoothstep( 8.6 - soft, 8.6 + soft, hit.x ) );
       float r = length( hit.xy - PORTAL );
       vec3 wall = uWallColor * ( bakedLight + sunOutside * 0.62 * ( 1.0 - 0.94 * textureLod( uLeafShade, hit.xy * 0.165 + vec2( 0.13, 0.30 ), 2.0 ).r ) / PI );
       wall += uWallColor * HALO * 0.42 / ( 0.05 + soft + pow2( max( r - RIM, 0.0 ) ) );
@@ -349,6 +358,31 @@ export const facadeMirror = /* glsl */ `
       wall = mix( portal, wall, smoothstep( RIM - soft, RIM + soft, r ) );
       wall += HALO * 14.0 * 0.02 / ( 0.02 + soft ) * exp( - pow2( ( r - RIM ) / ( 0.02 + soft ) ) );
       seen = mix( seen, wall, inWall );
+    }
+    if ( facadeFloor && uCarHere > 0.5 ) {
+      // and the car stands on it
+      vec3 q = toCar( vHousePlace );
+      if ( q.x > - 6.0 && q.x < 4.5 && abs( q.z ) < 3.5 ) {
+        vec3 way = vec3( toMirror.z, toMirror.y, - toMirror.x );
+        float clear = 1.0;
+        float t = 0.03;
+        for ( int i = 0; i < 14; i ++ ) {
+          float d = carShape( q + way * t );
+          clear = min( clear, 0.5 + 0.5 * d / ( 0.012 + t * ( 0.03 + material.roughness * 0.55 ) ) );
+          t += clamp( d, 0.05, 0.6 );
+          if ( clear < 0.0 || q.y + way.y * t > 1.4 ) break;
+        }
+        seen = mix( seen * 0.06, seen, saturate( clear ) );
+      }
+      if ( uCarLights > 0.0 && toMirror.z < 0.0 ) {
+        for ( int i = 0; i < 2; i ++ ) {
+          vec3 toLamp = ( i == 0 ? LAMP_L : LAMP_R ) - vHousePlace;
+          float along = dot( toLamp, toMirror );
+          vec3 off = abs( toLamp - toMirror * along );
+          float soft = 0.05 + along * material.roughness * 0.4;
+          if ( along > 0.0 ) seen += vec3( 1.0, 0.82, 0.58 ) * uCarLights * 34.0 * exp( - pow2( max( off.x - 0.36, 0.0 ) / soft ) - pow2( max( length( off.yz ) - 0.12, 0.0 ) / ( soft * 1.8 ) ) ) * 0.13 / ( 0.13 + soft );
+        }
+      }
     }
     if ( facadeSheet > 0.0 ) seen = mix( vec3( luminance( seen ) ), seen, 0.45 ) * mix( 0.8, 0.5, uFacadeNight );
     if ( facadeMetal > 0.0 ) {

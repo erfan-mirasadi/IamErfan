@@ -1,4 +1,5 @@
 import pictures from "./pictures.data.json";
+import pontiac from "../scene/car/pontiac.data.json";
 
 // Static URLs of the heavy 3D assets.
 // No three.js imports here, so Server Components (app/page.js) can import it too.
@@ -11,6 +12,12 @@ const shapeOf = (name) => ({
 });
 export const HOUSE_SHAPE = shapeOf("house");
 export const BICYCLE_SHAPE = shapeOf("bicycle"); // comes last, see sceneLoader.js
+// the car in the yard, the first thing one sees (scripts/pontiac)
+export const CAR_SHAPE = {
+  description: `/models/pontiac.json?v=${pontiac.version}`,
+  geometry: `/models/pontiac.bin?v=${pontiac.version}`,
+};
+export const CAR_GOLD_URL = `/textures/pontiac-gold.webp?v=${pontiac.version}`;
 export const PICTURES_PATH = "/textures/house/";
 export const DRACO_DECODER_PATH = "/draco/";
 // drei's "sunset" preset, packed from public/hdri/venice_sunset_1k.hdr by scripts/lighting
@@ -36,11 +43,13 @@ export const LIGHT_MAPS = {
 export const SCENE_PRELOADS = [
   HOUSE_SHAPE.description,
   HOUSE_SHAPE.geometry,
+  CAR_SHAPE.description,
+  CAR_SHAPE.geometry,
   `${DRACO_DECODER_PATH}draco_wasm_wrapper.js`,
   `${DRACO_DECODER_PATH}draco_decoder.wasm`,
 ].map((href) => ({ href, as: "fetch", crossOrigin: "anonymous" }));
 // three's image loaders read these through an <img crossorigin="anonymous">
-for (const href of [ENV_MAP_URL, ...Object.values(ROOM_VIEW_URLS)]) {
+for (const href of [ENV_MAP_URL, CAR_GOLD_URL, ...Object.values(ROOM_VIEW_URLS)]) {
   SCENE_PRELOADS.push({ href, as: "image", crossOrigin: "anonymous" });
 }
 

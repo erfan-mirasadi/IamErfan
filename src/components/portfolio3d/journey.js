@@ -4,10 +4,10 @@
 const PARTS = [
   // [screens scrolled, place on the path]
   [0, 0],
-  [1.1, 0.42], // the drawing opens and the whole house is real
-  [9.2, 9.58], // through the rooms
-  [11.5, 9.87], // in front of the projects
-  [12.3, 10], // the last page
+  [1.9, 0.566], // past the car and through the window (opening.js)
+  [9.9, 9.58], // through the rooms
+  [12.2, 9.87], // in front of the projects
+  [13, 10], // the last page
 ];
 const LAST = PARTS.length - 1;
 const LENGTH = PARTS[LAST][0];

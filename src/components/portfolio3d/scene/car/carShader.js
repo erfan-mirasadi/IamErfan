@@ -1,0 +1,320 @@
+import { ShaderMaterial } from "three";
+import { facadeHead, facadeUniforms } from "../../daylight/facade";
+import { DECK, WALL_LEFT } from "../outdoor/yard";
+import { carUniforms } from "./carUniforms";
+import { LAMPS } from "./place";
+
+// Black paint has no color of its own, it is a mirror. So all the work goes into what it mirrors:
+// every reflected ray is followed to the wall of the house (its pierced metal, the round window),
+// to the boards of the yard or into the real sky, with the horizon where it belongs. The other
+// materials of the car take the same light. All of it is one draw call.
+
+const vertexShader = /* glsl */ `
+  attribute vec4 color;
+  varying vec3 vPlace;
+  varying vec3 vMeters;
+  varying vec3 vLook;
+  varying vec3 vShade;
+  uniform vec3 uHouseOrigin;
+  void main() {
+    vec4 world = modelMatrix * vec4( position, 1.0 );
+    vPlace = world.xyz - uHouseOrigin;
+    vMeters = position;
+    vLook = mat3( modelMatrix ) * normal;
+    // the light that reaches this point from above and from the floor (scripts/pontiac/pack.mjs)
+    vShade = vec3( color.r * color.r, color.g * color.g, floor( color.b * 12.75 + 0.5 ) );
+    // the gold lines lie on the paint: a hair nearer to the eye, or the two flicker
+    if ( abs( vShade.z - 6.0 ) < 0.5 ) world.xyz += normalize( cameraPosition - world.xyz ) * 0.012;
+    gl_Position = projectionMatrix * viewMatrix * world;
+  }
+`;
+
+const fragmentHead = /* glsl */ `
+  #include <common>
+  uniform sampler2D uDetailMap;
+  ${facadeHead}
+  uniform sampler2D uSky; // the sunset, with mipmaps
+  uniform sampler2D uGold; // distance to the edge of the gold, seen from above
+  uniform vec3 uEye;
+  uniform vec3 uSunLight;
+  uniform vec3 uSkyLight; // what the sky gives to a surface that looks up
+  uniform float uSkyDay;
+  varying vec3 vPlace;
+  varying vec3 vMeters;
+  varying vec3 vLook;
+  varying vec3 vShade;
+
+  const vec4 YARD = vec4( ${[DECK.left, DECK.back, DECK.right, DECK.front].map((n) => n.toFixed(2)).join(", ")} );
+
+  // soft: half the angle that is seen as one spot
+  vec3 skyAt( vec3 d, float soft ) {
+    vec3 color = vec3( 0.0 );
+    if ( uFacadeNight < 0.999 ) {
+      vec2 at = vec2( atan( d.z, d.x ) * RECIPROCAL_PI2 + 0.5, asin( clamp( d.y, - 1.0, 1.0 ) ) * RECIPROCAL_PI + 0.5 );
+      color = textureLod( uSky, at, log2( max( soft * 325.0, 1.0 ) ) ).rgb * uSkyDay * ( 1.0 - uFacadeNight );
+    }
+    if ( uFacadeNight > 0.001 ) {
+      float h = abs( d.y );
+      vec3 night = mix( vec3( 0.019, 0.023, 0.085 ), vec3( 0.004, 0.007, 0.029 ), smoothstep( 0.0, 0.2, h ) );
+      night += vec3( 0.012, 0.03, 0.045 ) * exp( - h * 30.0 ) + vec3( 0.055, 0.07, 0.12 ) * exp( - pow2( ( h - 0.05 ) * 11.0 ) );
+      // the moon behind the visitor and the bright mist around it: they draw the edges of a black car
+      float moon = max( dot( d, vec3( 0.30, 0.42, 0.856 ) ), 0.0 );
+      float mist = exp( - pow2( ( d.y - 0.36 ) * 5.0 ) ) * smoothstep( - 0.25, 0.95, d.z );
+      mist += 1.5 * exp( - pow2( ( d.y - 0.16 ) * 5.5 ) ) * smoothstep( 0.02, 0.6, d.x ); // and over the sea next to the yard
+      night = night * 2.2 + vec3( 0.30, 0.36, 0.55 ) * ( 0.8 * mist + 1.5 * pow( moon, 70.0 ) + 0.16 * pow( moon, 7.0 ) );
+      // and what the house throws into the damp air above it
+      night += vec3( 0.17, 0.11, 0.06 ) * exp( - h * 5.0 ) * smoothstep( 0.2, - 0.9, d.z );
+      color += night * uFacadeNight * ( d.y < 0.0 ? 0.3 : 1.0 );
+    }
+    return color;
+  }
+
+  // the string lights along the edge of the yard
+  float strings( vec3 p, vec3 d, float soft ) {
+    if ( uFacadeNight < 0.01 || d.x < 0.02 ) return 0.0;
+    float t = ( YARD.z - 0.14 - p.x ) / d.x;
+    vec3 hit = p + d * t;
+    if ( hit.z < 15.6 || hit.z > YARD.w ) return 0.0;
+    float span = fract( ( hit.z - 15.576 ) / 1.45 );
+    float y = YARD_FLOOR + 1.85 - 0.8 * span * ( 1.0 - span );
+    float wide = 0.05 + soft * t;
+    float beads = mix( exp( - pow2( ( fract( hit.z / 0.32 ) - 0.5 ) * 0.32 / wide ) ), min( 1.0, wide * 5.5 ), smoothstep( 0.05, 0.14, wide ) );
+    return beads * exp( - pow2( ( hit.y - y ) / wide ) ) * 0.05 / wide * uFacadeNight;
+  }
+
+  vec3 wallAt( vec2 hit, float soft ) {
+    float r = length( hit - PORTAL );
+    vec3 wall = uWallColor * ( uSkyLight * 0.55 + uSunLight * 0.2 * ( 1.0 - 0.94 * textureLod( uLeafShade, hit * 0.165 + vec2( 0.13, 0.30 ), 2.0 ).r ) );
+    wall += uWallColor * HALO * 0.42 / ( 0.05 + soft + pow2( max( r - RIM, 0.0 ) ) );
+    Sheet s = sheetAt( hit );
+    wall += lightBehind( r, s.number ) * 0.5 * s.ray * s.ray;
+    vec3 room = mix( vec3( 0.75, 0.55, 0.38 ), vec3( 1.1, 0.62, 0.3 ), uFacadeNight );
+    vec3 portal = mix( room, uBronzeColor * 0.35, smoothstep( 1.25 - soft, 1.25 + soft, r ) );
+    wall = mix( portal, wall, smoothstep( RIM - soft, RIM + soft, r ) );
+    return wall + HALO * 14.0 * 0.02 / ( 0.02 + soft ) * exp( - pow2( ( r - RIM ) / ( 0.02 + soft ) ) );
+  }
+
+  vec3 floorAt( vec3 hit, vec3 d, float soft ) {
+    vec4 board = boards( hit.zx, vec2( soft, 0.0 ), vec2( 0.0, soft ) );
+    vec3 color = uFloorColor * ( 1.0 + board.z * 0.55 ) * ( 1.0 - board.w * 0.8 ) * 0.8;
+    float open = carSky( hit );
+    color *= uSkyLight * open + uSunLight * OUTSIDE_SUN.y * RECIPROCAL_PI * carSun( hit, OUTSIDE_SUN ) * 0.55 + vec3( 1.0, 0.86, 0.66 ) * carBeams( hit, vec3( 0.0, 1.0, 0.0 ) );
+    // the ring of light around the window falls on the boards
+    vec3 ring = vec3( PORTAL.x - hit.x, PORTAL.y - RIM - YARD_FLOOR, WALL_Z + 0.09 - hit.z );
+    float far = length( ring );
+    color += uFloorColor * 0.8 * HALO * 1.2 * ring.y / far / ( 0.02 + far * far * 0.5 + far * 0.12 );
+    // wet: they mirror the sky and the glowing wall themselves
+    float shine = 0.04 + 0.62 * pow3( 1.0 - abs( d.y ) );
+    vec3 up = vec3( d.x, abs( d.y ), d.z );
+    vec3 seen = skyAt( up, soft + 0.16 ) * open;
+    if ( d.z < - 0.05 ) {
+      float t = ( WALL_Z - hit.z ) / d.z;
+      vec2 at = ( hit + up * t ).xy;
+      float s = min( ( soft + 0.05 ) * t, 1.0 );
+      seen = mix( seen, wallAt( at, s ), 1.0 - smoothstep( 5.35 - s, 5.35 + s, at.y ) );
+    }
+    return color + seen * shine;
+  }
+
+  // what one sees from p in the direction d
+  vec3 around( vec3 p, vec3 d, float soft ) {
+    vec3 color = skyAt( d, soft );
+    float blend = soft + 0.0015;
+    if ( d.z < - 0.001 ) {
+      float t = ( WALL_Z - p.z ) / d.z;
+      vec3 hit = p + d * t;
+      float s = blend * t;
+      float on = smoothstep( ${WALL_LEFT.toFixed(1)} - s, ${WALL_LEFT.toFixed(1)} + s, hit.x ) * ( 1.0 - smoothstep( 9.0 - s, 9.0 + s, hit.x ) ) * ( 1.0 - smoothstep( 5.35 - s, 5.35 + s, hit.y ) );
+      if ( on > 0.0 ) color = mix( color, wallAt( hit.xy, s ), on );
+    }
+    if ( d.y < - 0.0005 ) {
+      float t = ( YARD_FLOOR - p.y ) / d.y;
+      vec3 hit = p + d * t;
+      float s = blend * t;
+      float on = smoothstep( YARD.x - s, YARD.x + s, hit.x ) * ( 1.0 - smoothstep( YARD.z - s, YARD.z + s, hit.x ) ) * smoothstep( YARD.y - s, YARD.y + s, hit.z ) * ( 1.0 - smoothstep( YARD.w - s, YARD.w + s, hit.z ) );
+      if ( on > 0.0 ) color = mix( color, floorAt( hit, d, s ), on );
+    }
+    return color + vec3( 1.0, 0.56, 0.2 ) * 5.0 * strings( p, d, soft );
+  }
+
+  float ggx( float nh, float a ) {
+    float d = nh * nh * ( a * a - 1.0 ) + 1.0;
+    return a * a / ( PI * d * d );
+  }
+`;
+
+const lampAt = (i) => `vec2( ${LAMPS[i][2].toFixed(3)}, ${LAMPS[i][1].toFixed(3)} )`;
+
+// one square headlight: ribbed glass, and behind it a mirror shaped like a bowl
+const lens = /* glsl */ `
+  vec4 headlight( vec3 n, vec3 v ) {
+    vec2 at = vMeters.zy;
+    vec2 middle = abs( at.x ) < 0.56 ? ${lampAt(2)} : ${lampAt(3)};
+    middle.x *= sign( at.x );
+    vec2 q = ( at - middle ) / vec2( 0.079, 0.050 ); // - 1 .. 1
+    // the ribs: fine ones everywhere, a round field with broad ones in the middle
+    float field = 1.0 - smoothstep( 0.44, 0.47, length( q * vec2( 1.0, 0.86 ) ) );
+    float every = mix( 0.0052, 0.0088, field );
+    float rib = fract( at.x / every ) * 2.0 - 1.0;
+    float step1 = fract( q.y * mix( 2.5, 3.5, field ) + 0.5 ) * 2.0 - 1.0; // glass prisms, one row above the other
+    float line = abs( fract( q.y * mix( 2.5, 3.5, field ) ) - 0.5 );
+    vec2 bend = vec2( rib * mix( 0.17, 0.30, field ), step1 * mix( 0.05, 0.16, field ) );
+    float melt = smoothstep( 0.35, 1.2, fwidth( at.x ) / every );
+
+    vec3 color = vec3( 0.0 );
+    float glow = 0.0;
+    // axes of the lamp: to the right as one looks at it, up, out
+    vec3 inward = vec3( dot( - v, vec3( - 1.0, 0.0, 0.0 ) ), - v.y, - v.z ); // car: z right, y up, x forward
+    for ( int i = 0; i < 3; i ++ ) {
+      vec2 b = bend * mix( 1.0, 0.0, melt * 0.5 ) + ( float( i ) - 1.0 ) * vec2( 0.13, 0.05 );
+      vec3 d = normalize( vec3( inward.xy * 0.72 + b, inward.z ) ); // bent by the glass
+      // follow it to the bowl
+      vec2 on = q + d.xy / max( - d.z, 0.2 ) * vec2( 0.62, 0.95 );
+      vec2 wall = clamp( on, vec2( - 1.0 ), vec2( 1.0 ) );
+      vec3 bowl = normalize( vec3( - wall * vec2( 0.62, 0.42 ), 1.0 ) );
+      vec3 out1 = reflect( d, bowl );
+      out1.xy += b * 0.5;
+      vec3 house = normalize( vec3( - out1.x, out1.y, abs( out1.z ) + 0.05 ) );
+      vec3 seen = around( vPlace, house, 0.05 );
+      float edge = max( abs( on.x ), abs( on.y ) );
+      seen *= mix( 1.0, 0.16, smoothstep( 0.92, 1.12, edge ) ); // the flat sides of the bowl
+      // the bulb in its middle and the cap in front of it
+      float bulb = length( on * vec2( 1.0, 0.62 ) );
+      seen *= mix( 0.22, 1.0, smoothstep( 0.10, 0.2, bulb ) );
+      color += seen / 3.0;
+      glow += exp( - bulb * bulb * 5.0 ) / 3.0;
+    }
+    color = mix( vec3( luminance( color ) ), color, 0.6 ) * vec3( 0.68, 0.70, 0.68 ) * ( 1.0 - 0.45 * smoothstep( 0.44, 0.5, line ) * ( 1.0 - melt ) );
+    color *= 1.0 - 0.5 * smoothstep( 0.9, 1.02, max( abs( q.x ), abs( q.y ) ) );
+    // switched on: the whole bowl is full of light, blinding for whoever stands in the beam
+    float into = smoothstep( 0.55, 1.0, v.z );
+    float hot = ( 0.16 + 5.0 * glow * glow + 0.28 * field ) * ( 0.75 + 0.25 * rib * ( 1.0 - melt ) ) * ( 1.0 - 0.5 * smoothstep( 0.80, 1.0, max( abs( q.x ), abs( q.y ) ) ) );
+    color += uCarLights * mix( vec3( 1.0, 0.70, 0.40 ), vec3( 1.0, 0.90, 0.74 ), saturate( glow * 1.6 ) ) * hot * mix( 0.6, 5.5, into );
+    // the outside of the glass
+    float facing = saturate( dot( n, v ) );
+    float shine = 0.04 + 0.96 * pow( 1.0 - facing, 5.0 );
+    return vec4( color * ( 1.0 - shine ) + around( vPlace, reflect( - v, n ), 0.004 ) * shine, 1.0 );
+  }
+`;
+
+const fragmentShader = /* glsl */ `
+  ${fragmentHead}
+  ${lens}
+  // satin, black, gold of the grille, chrome, rim, lines, rubber, red, amber, cabin: color, roughness
+  const vec4 LOOKS[ 13 ] = vec4[ 13 ](
+    vec4( 0.0030, 0.0030, 0.0034, 0.02 ), vec4( 0.012, 0.012, 0.013, 0.42 ), vec4( 0.004, 0.004, 0.004, 0.8 ),
+    vec4( 0.44, 0.25, 0.075, 0.33 ), vec4( 0.78, 0.79, 0.80, 0.05 ), vec4( 0.62, 0.47, 0.24, 0.24 ),
+    vec4( 0.62, 0.40, 0.13, 0.34 ), vec4( 0.013, 0.013, 0.014, 0.74 ), vec4( 0.42, 0.012, 0.012, 0.08 ),
+    vec4( 0.62, 0.19, 0.012, 0.12 ), vec4( 0.016, 0.015, 0.016, 0.7 ), vec4( 0.0, 0.0, 0.0, 0.01 ), vec4( 0.0 )
+  );
+  const float METAL[ 13 ] = float[ 13 ]( 0.0, 0.0, 0.0, 0.9, 1.0, 0.85, 0.6, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 );
+
+  void main() {
+    int kind = int( vShade.z + 0.5 );
+    vec3 v = normalize( uEye - vPlace );
+    vec3 n = normalize( vLook );
+    if ( dot( n, v ) < 0.0 ) n = normalize( n - v * ( dot( n, v ) - 0.02 ) ); // the last sliver of an edge
+    #ifdef LENS
+      gl_FragColor = headlight( n, v );
+    #else
+    vec4 look = LOOKS[ kind ];
+    vec3 color = look.rgb;
+    float rough = look.a;
+    float metal = METAL[ kind ];
+    float coat = kind == 0 || kind == 8 ? 1.0 : 0.0; // clear lacquer over everything painted
+
+    if ( kind == 0 ) {
+      // the bird and the lines
+      vec2 at = vec2( ( vMeters.z + 0.72 ) / 1.44, ( vMeters.x + 0.85 ) / 1.8 );
+      vec3 up = normalize( cross( dFdx( vMeters ), dFdy( vMeters ) ) );
+      if ( abs( up.y ) > 0.5 && at.x > 0.0 && at.x < 1.0 && at.y > 0.0 && at.y < 1.0 ) {
+        float edge = ( texture2D( uGold, at ).r - 0.50196 ) * 16.0; // millimeters
+        float pixel = max( length( vec2( dFdx( edge ), dFdy( edge ) ) ), 0.05 );
+        float gold = smoothstep( - 0.6 * pixel, 0.6 * pixel, edge );
+        color = mix( color, vec3( 0.50, 0.30, 0.085 ), gold );
+        metal = 0.55 * gold;
+        rough = mix( rough, 0.32, gold );
+      }
+      // lacquer is never quite flat
+      vec3 peel = textureLod( uDetailMap, vMeters.xz * 9.0 + vMeters.y * 7.0, 1.0 + log2( max( length( fwidth( vMeters ) ) * 4600.0, 1.0 ) ) ).xyz * 2.0 - 1.0;
+      n = normalize( n + vec3( peel.x, peel.y, - peel.x ) * 0.0045 );
+    }
+
+    // light from everywhere
+    float sky = vShade.x;
+    float ground = vShade.y;
+    float faces = dot( n, OUTSIDE_SUN );
+    float sun = 0.0;
+    if ( faces > 0.0 && uFacadeNight < 0.98 ) sun = smoothstep( 0.0, 0.1, faces ) * mix( leafLight( vPlace ), 1.0, 0.35 ) * smoothstep( 0.12, 0.5, sky + ground );
+    vec3 under = floorAt( vec3( vPlace.x, YARD_FLOOR, vPlace.z ) + vec3( n.x, 0.0, n.z ) * 1.6, vec3( 0.0, - 1.0, 0.0 ), 0.5 );
+    vec3 light = uSkyLight * sky * ( 0.75 + 0.35 * n.z ) + under * ground;
+    light += uSunLight * sun * max( faces, 0.0 ) * RECIPROCAL_PI;
+    // the glow of the wall on whatever looks at it
+    light += HALO * max( - n.z, 0.0 ) * 0.10;
+    // and what the headlights spill on everything right next to them
+    if ( uCarLights > 0.0 && vMeters.x > 0.55 ) {
+      vec3 lamp = vec3( abs( vMeters.x - 0.9 ), vMeters.y - 0.585, max( abs( abs( vMeters.z ) - 0.56 ) - 0.14, 0.0 ) );
+      light += vec3( 1.0, 0.78, 0.5 ) * uCarLights * 1.5 * exp( - dot( lamp, lamp ) * 60.0 );
+    }
+    vec3 result = color * ( 1.0 - metal ) * light;
+
+    // what it mirrors
+    float facing = saturate( dot( n, v ) );
+    vec3 mirror = reflect( - v, n );
+    float spread = max( length( dFdx( mirror ) ), length( dFdy( mirror ) ) );
+    float soft = 0.5 * spread + rough * rough * 0.9;
+    // a dent only sees what is in front of it
+    float open = sky + ground;
+    float seen = saturate( pow( open + facing * 0.15, 1.0 + 1.5 * ( 1.0 - rough ) * ( 1.0 - open ) ) * 1.08 );
+    if ( kind == 0 ) seen = mix( 1.0, seen, smoothstep( 0.75, 0.3, open ) );
+    vec3 half1 = normalize( v + OUTSIDE_SUN );
+    float nh = saturate( dot( n, half1 ) );
+    float fresnel = pow( 1.0 - facing, 5.0 );
+    vec3 f0 = mix( vec3( 0.04 ), color, metal );
+    vec3 shine = f0 + ( 1.0 - f0 ) * fresnel * ( 1.0 - rough );
+    vec3 around1 = around( vPlace + n * 0.01, mirror, soft );
+    // a camera sees black paint black: the blue of the sky is weaker in it. Gold stays gold
+    around1 = mix( vec3( luminance( around1 ) ), around1, metal > 0.0 ? 0.3 : 0.5 );
+    float a = max( rough * rough, 0.0006 );
+    vec3 glint = uSunLight * sun * ggx( nh, sqrt( a * a + 0.00002 ) ) * 0.25 * max( faces, 0.0 );
+    if ( coat > 0.0 ) {
+      float lacquer = 0.045 + 0.955 * fresnel;
+      if ( metal > 0.0 ) {
+        // gold film under the lacquer
+        result += color * metal * ( luminance( around( vPlace, mirror, 0.35 ) ) * 1.1 + uSunLight * sun * ggx( nh, 0.16 ) * 0.25 );
+      }
+      // at night the photographer opens the lens for the paint: without it the sides sink into the dark
+      result = result * ( 1.0 - lacquer ) + ( around1 * seen * ( 1.0 + 1.3 * uFacadeNight ) + min( glint, 60.0 ) ) * lacquer;
+    } else result += ( around1 * seen + min( glint, 40.0 ) ) * shine;
+
+    if ( kind == 9 && uCarLights > 0.0 ) {
+      // the marker lights: a small bulb behind ribbed amber glass, on the side or in the front
+      bool side = abs( vMeters.z ) > 0.7;
+      vec2 at = side ? vec2( vMeters.x - 0.616, vMeters.y - 0.515 ) : vec2( abs( vMeters.z ) - 0.413, 0.0 );
+      float rib = 0.5 + 0.5 * cos( at.x * 1400.0 ) * ( 1.0 - smoothstep( 0.002, 0.006, fwidth( at.x ) ) );
+      float bulb = exp( - dot( at, at ) * ( side ? 420.0 : 700.0 ) );
+      result += mix( vec3( 0.62, 0.15, 0.008 ), vec3( 1.0, 0.42, 0.07 ), bulb ) * uCarLights * ( 0.22 + 1.7 * bulb * bulb ) * ( 0.7 + 0.5 * rib );
+    }
+    #ifdef GLASS
+      float glassy = 0.05 + 0.95 * fresnel;
+      float alpha = 1.0 - 0.42 * ( 1.0 - glassy );
+      gl_FragColor = vec4( around1 * glassy / alpha, alpha );
+    #else
+      gl_FragColor = vec4( result, 1.0 );
+    #endif
+    #endif
+  }
+`;
+
+const materialOf = (name, defines, more) => {
+  const material = new ShaderMaterial({ name, vertexShader, fragmentShader, defines, ...more });
+  // shared with the wall and the floor of the house, so not a copy
+  material.uniforms = { ...facadeUniforms, ...carUniforms };
+  return material;
+};
+
+export const createCarMaterials = () => ({
+  body: materialOf("CarBody", {}),
+  glass: materialOf("CarGlass", { GLASS: "" }, { transparent: true, depthWrite: false }),
+  lens: materialOf("CarLens", { LENS: "" }),
+});

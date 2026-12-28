@@ -13,7 +13,7 @@
 
 ## The idea
 
-The house starts as an architect's drawing: thin lines on matte black. Only the round window is real. With the first bit of scrolling the window opens, the whole house gets its colours, and the camera walks in.
+The house starts as an architect's drawing: thin lines on matte black. Once it is drawn, a wave of light gives everything its colours: a black Trans Am stands in front of the house, and the camera walks past it and climbs in through the round window.
 
 Everything that tells a story keeps a small hole in reality, where the drawing shows through. Press one and the house turns back into lines, while the thing you pressed stays real.
 
@@ -63,11 +63,13 @@ Then open `http://localhost:3000`. `yarn build` writes the static site.
 | `src/components/portfolio3d/journey.js` | how far to scroll for every part of the walk |
 | `src/components/sound` | the music, the strings and everything that moves with them |
 | `scripts/bicycle`, `scripts/tar` | build the bicycle and the tar out of their outlines |
+| `scripts/pontiac` | builds the car: a 1977 nose, hood and wheels on a body from 1970 |
 | `scripts/strings` | cuts the single notes of the setar and the tar out of the recordings |
 | `scripts/lighting` | calculates the light again after the model changes |
 
 ## Credits
 
+- Car: doors, fenders, roof and windows come from ["1970 Pontiac Firebird Trans Am"](https://sketchfab.com/3d-models/1970-pontiac-firebird-trans-am-192ee303d279425b974ccfe4eb3edfff) by everhard, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), changed. Everything else on it is built in code.
 - Setar: ["Setar, Alireza Farrokhzadi"](https://freesound.org/s/256120/) by sonsbcnintercultural, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), cut into single notes and cleaned.
 - Tar: ["03-Tar-D4.wav"](https://freesound.org/s/200317/), CC0.
 

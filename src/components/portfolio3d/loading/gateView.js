@@ -7,7 +7,7 @@ import { Matrix4, Sphere, Vector3 } from "three";
 // Inside the house everything is drawn as always.
 
 // house coordinates. The camera path outside: seen-from-gate.mjs looked from everywhere in here
-const STAND = { min: new Vector3(-4.66, 1.75, 12.95), max: new Vector3(-3.5, 2.12, 14.55) };
+const STAND = { min: new Vector3(-7.95, 0.4, 12.95), max: new Vector3(-3.3, 2.3, 31.7) };
 const WINDOW = new Sphere(new Vector3(-3.77, 1.91, 11.9), 1.5);
 const WALL_Z = 12; // whatever reaches further than this is not only seen through the window
 

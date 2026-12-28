@@ -17,6 +17,7 @@ import Sound from "../sound/Sound";
 import Interface from "../blueprint/Interface";
 import { PLACES } from "../blueprint/things";
 import { PAGES, placeAt } from "./journey";
+import { opening, OPENING_END } from "./opening";
 import SmoothKeyboardNavigation from "./SmoothKeyboardNavigation";
 import CameraDragOrbit from "./CameraDragOrbit";
 import SceneWarmup from "./loading/SceneWarmup";
@@ -74,7 +75,9 @@ function AnimatedScene({ onActiveStepUpdate }) {
     // the scroll stands still most of the time: nothing to recompute then
     if (position === lastPositionRef.current) return;
     lastPositionRef.current = position;
-    sheet.sequence.position = position;
+    // until the camera is in the window it follows the opening shot, see opening.js
+    opening.place = position;
+    sheet.sequence.position = Math.max(position, OPENING_END);
 
     // Find active step
     let newActiveStep = "intro";

@@ -26,8 +26,6 @@ import { paintProgress } from "../portfolio3d/loading/pictures";
 import { facadeUniforms } from "../portfolio3d/daylight/facade";
 
 const WAVE_REACH = 58; // meters: further than anything in the house
-// the round window by the gate, in world meters
-const WINDOW = { x: -2.59, y: -0.13, z: 12.3, radius: 1.3 };
 const IDLE = 2600; // ms without moving, then the lens closes and leaves the picture alone
 const DRAWING = 1.1; // seconds: the house never draws itself faster, even if everything is there
 const damp = (from, to, smoothing, dt) => from + (to - from) * (1 - Math.exp(-dt / smoothing));
@@ -213,7 +211,7 @@ export default function Blueprint({ effect }) {
           sendWave(ahead(2.5), arrives ? 1 : 0, 1.4);
         }
       } else if (ui.phase === "real" && before.phase !== "real") {
-        sendWave(ahead(1.6), 0, 2.2); // the drawing pours back into the window: the house is real
+        sendWave(ahead(4.6), 0, 2.4); // the drawing pours back into the car at the gate: all of it is real
       }
       look.calm.aim = ui.open || ui.map || (ui.step === "contact" && look.scroll.goal === null) ? 1 : 0;
     });
@@ -407,15 +405,7 @@ export default function Blueprint({ effect }) {
     }
     u("uDrawn").value = look.drawn < 1 ? 0.8 * 90 ** look.drawn : 1e4;
 
-    // The opening: the first bit of scrolling already opens the window, and it keeps growing until
-    // nothing of the drawing is left. The terrace and the sea are real before the camera has
-    // stepped back to look at them.
-    const gone = MathUtils.clamp(place / 0.15, 0, 1);
-    const port = gone < 1 && !ui.open && !ui.map && ui.phase !== "loading";
-    u("uPort").value.set(WINDOW.x, WINDOW.y, WINDOW.z, port ? WINDOW.radius * (1 + 2 * gone) : 0);
-    u("uOpen").value = 2.2 * gone;
-    u("uHush").value = port ? 0.72 * (1 - gone) : 0;
-    facadeUniforms.uFacadeSketch.value = port ? 1 - gone : 0; // the pen finds the holes in the wall by their light
+    facadeUniforms.uFacadeSketch.value = ui.phase === "real" ? 0 : 1; // the pen finds the holes in the wall by their light
     for (const [node, setReal] of alphas) setReal(keep.t > 0 && keep.nodes.includes(node));
     // for the small map
     camera.getWorldDirection(_point);

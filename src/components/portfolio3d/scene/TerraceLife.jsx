@@ -2,7 +2,7 @@
 
 import { use, useEffect, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
-import { loadHouseModel } from "../loading/sceneLoader";
+import { loadCar, loadEnvironmentMap, loadHouseModel } from "../loading/sceneLoader";
 import { daylight } from "../daylight/daylight";
 import { createTerrace } from "./outdoor/createTerrace";
 import { createSeagulls } from "./outdoor/createSeagulls";
@@ -13,7 +13,9 @@ import { createSeagulls } from "./outdoor/createSeagulls";
 // Mounted next to <Center> (world space) so it never changes the house's centering.
 export default function TerraceLife() {
   const { scene: house } = use(loadHouseModel());
-  const terrace = useMemo(() => createTerrace(house), [house]);
+  const car = use(loadCar());
+  const sky = use(loadEnvironmentMap());
+  const terrace = useMemo(() => createTerrace(house, car, sky), [house, car, sky]);
   const gulls = useMemo(() => createSeagulls(), []);
 
   useEffect(

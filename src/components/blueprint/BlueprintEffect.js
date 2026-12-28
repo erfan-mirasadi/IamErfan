@@ -1,5 +1,5 @@
 import { BlendFunction, Effect, EffectAttribute } from "postprocessing";
-import { Color, Matrix4, Uniform, Vector2, Vector3, Vector4 } from "three";
+import { Color, Matrix4, Uniform, Vector2, Vector3 } from "three";
 import { MAX_LENSES } from "./state";
 import { CREST, LINE, PAPER, SHADE } from "./colors";
 
@@ -22,15 +22,12 @@ const fragmentShader = /* glsl */ `
   uniform float uCalm;
   uniform float uTall;
   uniform float uQuiet;
-  uniform float uHush; // fainter lines, for the opening
   uniform float uKeep;
   uniform float uDrawn; // meters: how far the pen has come
   uniform vec3 uPaper;
   uniform vec3 uShade;
   uniform vec3 uInk;
   uniform vec3 uCrest;
-  uniform vec4 uPort; // the round window: center, radius. Only what is behind it is real
-  uniform float uOpen; // and, while it opens, everything within this angle around it
 
   vec3 viewAt( const in vec2 uv, const in float depth ) {
     vec4 p = uUnproject * vec4( vec3( uv, depth ) * 2.0 - 1.0, 1.0 );
@@ -74,25 +71,7 @@ const fragmentShader = /* glsl */ `
     float front = uWave - fromStart;
     float waveMask = smoothstep( 0.0, max( 0.02, 0.012 * uWave ), front );
 
-    // the opening: a black house with one real window
-    float glow = 0.0;
-    float opening = 0.0;
     vec3 eye = uCameraWorld[ 3 ].xyz;
-    bool outside = uPort.w > 0.0 && eye.z > uPort.z; // inside everything is real
-    if ( outside ) {
-      vec3 ray = place - eye;
-      float k = ( uPort.z - eye.z ) / ray.z;
-      float off = k > 0.0 ? length( eye.xy + ray.xy * k - uPort.xy ) - uPort.w : 1e3;
-      if ( uOpen > 0.0 ) {
-        vec3 aim = uPort.xyz - eye;
-        float open = ( acos( clamp( dot( normalize( ray ), normalize( aim ) ), - 1.0, 1.0 ) ) - uOpen ) * length( aim );
-        float melt = max( 0.6 - abs( off - open ), 0.0 );
-        off = min( off, open ) - melt * melt / 2.4;
-      }
-      opening = smoothstep( - 0.004, 0.004, off );
-      glow = exp( - max( off, 0.0 ) * ( 2.4 + 6.0 * uOpen ) ) * opening;
-    }
-    waveMask = max( waveMask, opening );
     float crest = uWave > 0.001 && uWave < 60.0 ? exp( - abs( front ) / ( 0.03 + 0.02 * uWave ) ) : 0.0;
 
     // 3. the one thing that stays real wrote its place into the alpha of the picture (keepReal)
@@ -119,8 +98,8 @@ const fragmentShader = /* glsl */ `
       vec3 across = cross( dx, dy );
       vec3 normal = far > ${ REACH } ? vec3( 0.0, 1.0, 0.0 ) : mat3( uCameraWorld ) * across / max( length( across ), 1e-9 );
       float mask = waveMask * ( 1.0 - kept );
-      // the lens shows the other one: the drawing under the house, or the house under the drawing
-      mask = mix( mask, outside ? 1.0 - mask : 1.0, lensMask );
+      // the lens shows the drawing under the house
+      mask = mix( mask, 1.0, lensMask );
 
       // what is only painted on (screens, posters, pages): drawn thinner
       float paint = abs( brightness( uv - px ) - brightness( uv + px ) ) + abs( brightness( uv - py ) - brightness( uv + py ) );
@@ -139,8 +118,7 @@ const fragmentShader = /* glsl */ `
       // faint lines behind the text: left on a wide screen, below on a tall one
       float beside = uTall > 0.5 ? smoothstep( 0.42, 0.56, uv.y ) : smoothstep( 0.4, 0.6, uv.x );
       float strength = mix( 1.0, mix( 0.1, 0.5, beside * ( 1.0 - uQuiet ) ), uCalm * ( 1.0 - lensMask ) );
-      vec3 drawing = mix( paper, uInk, ink * strength * ( 1.0 - uHush * ( 1.0 - glow ) ) );
-      drawing += vec3( 1.0, 0.66, 0.36 ) * glow * ( 0.08 + 0.36 * uHush ); // the lit room warms the wall around the window
+      vec3 drawing = mix( paper, uInk, ink * strength );
       color = mix( color, drawing, mask );
     }
     color = mix( color, uInk, rim * step( 1e-3, field ) );
@@ -169,9 +147,6 @@ export class BlueprintEffect extends Effect {
           uCalm: 0,
           uTall: 0,
           uQuiet: 0,
-          uHush: 0,
-          uPort: new Vector4(),
-          uOpen: 0,
           uKeep: 0,
           uDrawn: 1e4,
           uPaper: new Color(PAPER),
@@ -191,7 +166,7 @@ export class BlueprintEffect extends Effect {
     u("uCameraWorld").value.copy(camera.matrixWorld);
     u("uLinear").value = (camera.far - camera.near) / (camera.far * camera.near);
     u("uPixel").value.set(1 / inputBuffer.width, 1 / inputBuffer.height);
-    u("uPixelTan").value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / inputBuffer.height;
+    u("uPixelTan").value = ((2 * Math.tan((camera.fov * Math.PI) / 360)) / inputBuffer.height) * (0.65 / camera.zoom); // 0.65: the zoom of the whole path
   }
 
   // Asked for here and not in the options: effects that announce DEPTH are moved to the front

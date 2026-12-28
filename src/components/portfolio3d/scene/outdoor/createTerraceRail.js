@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { DECK } from "./yard";
 
 // A low concrete curb along the terrace's sea edges, so the floor no longer ends in a
 // paper-thin cut, with a slim metal railing on top. Static merged geometry that reuses
@@ -14,8 +15,6 @@ const FLOOR_Y = -1.021;
 const EDGE_X = 8.733; // right edge of the terrace (sea side)
 const EDGE_Z = 15.716; // front edge
 const START_Z = 10.84; // the house's front wall, where the right edge begins
-const END_X = -10.887; // left end of the front edge
-const RAIL_END_X = -2.5; // the railing stops before it passes next to the intro camera
 
 // curb cross-section: o = outward from the floor edge, y = up from the floor
 // (a slightly wider cap on a body, like a small cornice)
@@ -85,30 +84,37 @@ function findMaterial(house, name) {
 }
 
 export function createTerraceRail(house) {
-  // right edge runs from just behind the house corner to the front curb's inner face,
-  // the front edge covers the whole width of the terrace
+  // right edge runs from just behind the house corner to the front curb's inner face, the front
+  // edge to the yard, and from there it follows the yard out to the sea
   const rightCurb = curb(EDGE_Z + CURB_INNER - (START_Z - 0.6));
   rightCurb.translate(EDGE_X, FLOOR_Y, START_Z - 0.6);
-  const frontCurb = curb(EDGE_X + CURB_OUTER - END_X);
+  const frontCurb = curb(EDGE_X + CURB_OUTER - DECK.right - CURB_INNER);
   frontCurb.rotateY(-Math.PI / 2); // profile faces the sea (+Z), runs toward -X
   frontCurb.translate(EDGE_X + CURB_OUTER, FLOOR_Y, EDGE_Z);
-  const curbGeometry = mergeGeometries([rightCurb, frontCurb]);
-  rightCurb.dispose();
-  frontCurb.dispose();
+  const yardCurb = curb(DECK.front - EDGE_Z);
+  yardCurb.translate(DECK.right, FLOOR_Y, EDGE_Z);
+  const leftCurb = curb(DECK.front - DECK.back);
+  leftCurb.rotateY(Math.PI);
+  leftCurb.translate(DECK.left, FLOOR_Y, DECK.front);
+  const curbs = [rightCurb, frontCurb, yardCurb, leftCurb];
+  const curbGeometry = mergeGeometries(curbs);
+  curbs.forEach((part) => part.dispose());
 
   // railing: posts on the curb, a hand rail and two thin rails between them
   const x = EDGE_X - RAIL_INSET;
   const z = EDGE_Z - RAIL_INSET;
   const houseEnd = new THREE.Vector3(x, 0, START_Z + 0.06);
   const corner = new THREE.Vector3(x, 0, z);
-  const frontEnd = new THREE.Vector3(RAIL_END_X, 0, z);
+  const turn = new THREE.Vector3(DECK.right - RAIL_INSET, 0, z);
+  const yardEnd = new THREE.Vector3(DECK.right - RAIL_INSET, 0, DECK.front - RAIL_INSET);
   const at = (point, height) => point.clone().setY(FLOOR_Y + height);
 
-  const posts = [...postsAlong(houseEnd, corner), ...postsAlong(corner, frontEnd).slice(1)];
+  const posts = [...postsAlong(houseEnd, corner), ...postsAlong(corner, turn).slice(1), ...postsAlong(turn, yardEnd).slice(1)];
   const parts = posts.map((p) => bar(at(p, CURB_TOP), at(p, RAIL_HEIGHT + 0.02), 0.03, 8));
   for (const [from, to] of [
     [houseEnd, corner],
-    [corner, frontEnd],
+    [corner, turn],
+    [turn, yardEnd],
   ]) {
     parts.push(bar(at(from, RAIL_HEIGHT), at(to, RAIL_HEIGHT), 0.04, 10));
     for (const height of MID_RAILS) parts.push(bar(at(from, height), at(to, height), 0.016, 6));
