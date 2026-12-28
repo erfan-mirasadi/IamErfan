@@ -92,7 +92,6 @@ function leafGeometry() {
 const VERTEX_HEAD = /* glsl */ `
   attribute vec4 aLeaf; // height of the roof edge, phase of the strand, sunlight, skylight
   uniform float uFacadeTime;
-  uniform sampler2D uLeafShade;
   varying vec2 vBlade;
   varying vec3 vHousePlace;
   varying vec2 vOpen; // how much sun, how much sky
@@ -108,9 +107,7 @@ const VERTEX_PLACE = /* glsl */ `
   mvPosition.xyz += normalize( instanceMatrix[ 2 ].xyz ) * shiver * 0.05 * max( position.y, 0.0 ) * length( instanceMatrix[ 1 ].xyz );
   vBlade = position.xy;
   vHousePlace = mvPosition.xyz;
-  // the palms of the terrace stand between the sun and the ivy too (facade.js)
-  vec2 at = mvPosition.xy + vec2( ${(OUTSIDE_SUN.x / OUTSIDE_SUN.z).toFixed(4)}, ${(OUTSIDE_SUN.y / OUTSIDE_SUN.z).toFixed(4)} ) * ( ${WALL_Z.toFixed(2)} - mvPosition.z );
-  vOpen = vec2( aLeaf.z * ( 1.0 - 0.9 * textureLod( uLeafShade, at * 0.165 + vec2( 0.13, 0.30 ), 1.5 ).r ), aLeaf.w );
+  vOpen = vec2( aLeaf.z * 0.8, aLeaf.w );
   mvPosition = modelViewMatrix * mvPosition;
   gl_Position = projectionMatrix * mvPosition;
 `;
@@ -164,8 +161,8 @@ function leafMaterial() {
     envMapIntensity: 0.4,
   });
   material.onBeforeCompile = (shader) => {
-    const { uFacadeTime, uFacadeNight, uHaloColor, uLeafShade } = facadeUniforms;
-    Object.assign(shader.uniforms, { uFacadeTime, uFacadeNight, uHaloColor, uLeafShade });
+    const { uFacadeTime, uFacadeNight, uHaloColor } = facadeUniforms;
+    Object.assign(shader.uniforms, { uFacadeTime, uFacadeNight, uHaloColor });
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>\n${VERTEX_HEAD}`)
       .replace("#include <project_vertex>", VERTEX_PLACE);

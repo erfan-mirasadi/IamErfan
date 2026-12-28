@@ -1,11 +1,11 @@
 // time = where the place starts on the path, stop = the best view of it, at = its spot on the plan
 export const PLACES = [
-  { id: "intro", name: "Gate", time: 0, stop: 0, at: [75, 286], side: "right" },
-  { id: "Key", name: "Key", time: 0.6, stop: 1.15, at: [94, 22], side: "left" },
+  { id: "intro", name: "Outside", time: 0, stop: 0, at: [75, 286], side: "right" },
+  { id: "Key", name: "Door", time: 0.6, stop: 1.15, at: [94, 22], side: "left" },
   { id: "Garden", name: "Garden", time: 1.3, stop: 2.3, at: [106, 46], side: "right" },
   { id: "Art", name: "Art", time: 3, stop: 3.4, at: [83, 207], side: "left" },
   { id: "GYM", name: "Gym", time: 4, stop: 4.5, at: [39, 180], side: "above" },
-  { id: "laboratory", name: "Skills", time: 5.5, stop: 6.4, at: [157, 200], side: "above" },
+  { id: "laboratory", name: "Lab", time: 5.5, stop: 6.4, at: [157, 200], side: "above" },
   { id: "Workshop", name: "Workshop", time: 9, stop: 9.7, at: [110, 228], side: "right" },
   { id: "contact", name: "Contact", time: 9.9, stop: 9.99, at: [42, 219], side: "below" },
 ];
@@ -23,7 +23,7 @@ const VFX = {
 const WEB = {
   title: "Next.js",
   text: [
-    "Next.js and JavaScript carry all of my work on the web, from the first sketch to the live site.",
+    "If Three.js is the house, this is the plumbing. Nobody looks at it, and nothing works without it.",
     "Menu 3D, Sably, Voleryn Labs and the house you are standing in are all built with it.",
   ],
 };
@@ -33,9 +33,12 @@ export const THINGS = {
   Key: [
     {
       node: "doorLock",
-      label: "Knock",
-      title: "Hey traveler",
-      text: ["It’s Erfan. Welcome to my life story.", "Access granted."],
+      label: "Door",
+      title: "Nobody uses the door",
+      text: [
+        "This lock has never let anyone in. Everybody comes through the window, just like you.",
+        "I’m Erfan. You’re in now, so make yourself at home.",
+      ],
     },
   ],
   Garden: [
@@ -45,8 +48,8 @@ export const THINGS = {
       zoom: 0.95,
       title: "Plants",
       text: [
-        "That’s my plants. I keep it alive… somehow.",
-        "Trees, mountains, fresh air: it’s my reset button. I believe life makes more sense when you’re close to the nature.",
+        "These are my plants. They are still alive, and nobody is more surprised than me.",
+        "Trees, mountains, fresh air: that’s my reset button. Life makes more sense close to nature.",
       ],
     },
   ],
@@ -58,8 +61,8 @@ export const THINGS = {
       zoom: 0.92,
       title: "Tar & Setar",
       text: [
-        "A tar and a setar, two traditional Persian instruments. I don’t only write codes, I also express with my soul.",
-        "That’s how I find peace in music. Code has logic, music has soul. Go ahead, run over the strings.",
+        "A tar and a setar, two Persian instruments. Setar, the slim one, means three strings, and it has four. Off by one, long before programming.",
+        "Code has logic, music has soul. I need both. Go ahead, run over the strings.",
       ],
     },
     {
@@ -68,8 +71,8 @@ export const THINGS = {
       side: "left",
       title: "Book",
       text: [
-        "Books are the cornerstone of how I perceive life.",
-        "Every book I open feels like adding a new library to my brain.",
+        "The open one is Walden: a man moves into a small house in the woods to find out what he really needs.",
+        "I built mine in a browser.",
       ],
     },
   ],
@@ -79,7 +82,7 @@ export const THINGS = {
       pin: [1130, -120, 0], // millimeters from the rear axle: between the front spokes, also in sight on a phone
       label: "Bike",
       title: "Bike",
-      text: ["Who needs therapy when you have a bike?", "Two wheels, endless possibilities. My best ideas happen at 30km/h."],
+      text: ["Who needs therapy when you have a bike?", "My best ideas come at 30 km/h, where I can’t write them down."],
     },
     {
       node: "BodyBulding",
@@ -87,7 +90,7 @@ export const THINGS = {
       title: "Weights",
       text: [
         "This is where I debug my body. You break it down, then build it up.",
-        "Pushing limits in training teaches me how to push limits in life.",
+        "There is no undo in here. You lift it or you don’t.",
       ],
     },
   ],
@@ -140,7 +143,7 @@ export const THINGS = {
       label: "Sably",
       title: "Sably",
       text: [
-        "A modern platform to buy and manage digital subscriptions, with a full custom admin panel.",
+        "One place to buy and manage digital subscriptions. The shop is the half you see, the admin panel behind it is the other half.",
         "Built with Next.js, Supabase, TanStack Query and Tailwind CSS.",
       ],
       link: { name: "Visit sably.ir", url: "https://www.sably.ir/" },
@@ -152,7 +155,7 @@ export const THINGS = {
       zoom: 1.35,
       title: "Voleryn Labs",
       text: [
-        "Fire, smoke and explosions for VFX artists and compositors, simulated in real 3D right in the browser. Orbit it, direct it, place it in your own footage.",
+        "Fire, smoke and explosions for VFX artists, simulated in real 3D right in the browser. Nothing gets hurt except the graphics card.",
         "Then take it to Nuke: multilayer EXR with fire, smoke, depth and motion vectors. Also video with alpha and flipbooks for games. Built on WebGPU.",
       ],
       link: { name: "Visit Voleryn Labs", url: "https://voleryn-labs.vercel.app/" },
@@ -177,7 +180,7 @@ export const THINGS = {
       side: "left",
       zoom: 1.35,
       title: "Next one",
-      text: ["Project under construction. Actually it’s building in laboratory."],
+      text: ["Still being built. The code on this screen is typing itself while you read. Come back soon, you know where the window is."],
     },
   ],
 };

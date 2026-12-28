@@ -15,6 +15,7 @@ import {
 import { ToneMappingMode } from "postprocessing";
 
 import HouseModel from "./model/HouseModel";
+import { MotionBlurEffect } from "./MotionBlurEffect";
 import { loadHouseModel } from "../loading/sceneLoader";
 import { daylight } from "../daylight/daylight";
 import { ADAPT, NIGHT, SUN, adapted, blendInto, captureDay, mix } from "../daylight/lighting";
@@ -70,6 +71,7 @@ export default function HouseScene({ blueprint }) {
   const bloomRef = useRef(null);
   const vignetteRef = useRef(null);
   const dayRef = useRef(null);
+  const motionBlur = useMemo(() => new MotionBlurEffect(), []);
   const appliedRef = useRef({ night: -1, adaptation: 1 });
   // callback refs: the effect wrappers JSON.stringify their props (a ref object would
   // end up holding the effect itself, which can't be stringified)
@@ -87,6 +89,7 @@ export default function HouseScene({ blueprint }) {
   const effects = useMemo(
     () => (
       <EffectComposer ref={composerRef} multisampling={4} disableNormalPass>
+        <primitive object={motionBlur} />
         <Bloom ref={setBloom} intensity={0.25} />
         {/* film-like: bright things roll off softly instead of clipping to flat white */}
         <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
@@ -97,10 +100,11 @@ export default function HouseScene({ blueprint }) {
         <primitive object={blueprint} />
       </EffectComposer>
     ),
-    [blueprint, setBloom, setVignette],
+    [blueprint, motionBlur, setBloom, setVignette],
   );
 
-  useFrame(() => {
+  useFrame(({ camera }) => {
+    motionBlur.camera = camera;
     const { night, houseZ } = daylight;
     const adaptation = adapted(houseZ, ADAPT.sun);
     if (night === appliedRef.current.night && adaptation === appliedRef.current.adaptation) return;

@@ -181,15 +181,20 @@ export const facadeHead = /* glsl */ `
   vec2 alongSun( vec3 p, float z ) { return p.xy + OUTSIDE_SUN.xy / OUTSIDE_SUN.z * ( z - p.z ); }
 
   float facadeSun = 0.0; // how much sun gets here past the leaves and the portal
-  // palm leaves between the sun and the house, moving in the wind
+  // the low sun glances over the wall, a little weaker towards the sea
+  float wallSun( vec2 at ) { return 0.56 + 0.2 * smoothstep( 4.0, - 16.0, at.x ); }
+  // palm leaves between the sun and the terrace, moving in the wind. The wall stays clear of them
   float leafLight( vec3 p ) {
     vec2 at = alongSun( p, WALL_Z );
-    vec2 sway = vec2( sin( uFacadeTime * 0.7 + at.y * 0.6 ) + 0.4 * sin( uFacadeTime * 1.9 + at.x * 1.3 ), 0.5 * sin( uFacadeTime * 0.9 + at.x * 0.8 ) ) * 0.012;
-    vec2 uv = at * 0.165 + vec2( 0.13, 0.30 );
-    float near = textureLod( uLeafShade, uv + sway, 0.7 ).r;
-    float far = textureLod( uLeafShade, uv * 0.62 + vec2( 0.37, 0.11 ) - sway * 0.6, 2.7 ).r;
-    float light = ( 1.0 - near * 0.94 ) * ( 1.0 - far * 0.75 );
-    if ( light < 0.05 ) return light;
+    float light = wallSun( at );
+    if ( p.z > 12.7 || p.y < - 0.98 ) {
+      vec2 sway = vec2( sin( uFacadeTime * 0.7 + at.y * 0.6 ) + 0.4 * sin( uFacadeTime * 1.9 + at.x * 1.3 ), 0.5 * sin( uFacadeTime * 0.9 + at.x * 0.8 ) ) * 0.012;
+      vec2 uv = at * 0.165 + vec2( 0.13, 0.30 );
+      float near = textureLod( uLeafShade, uv + sway, 0.7 ).r;
+      float far = textureLod( uLeafShade, uv * 0.62 + vec2( 0.37, 0.11 ) - sway * 0.6, 2.7 ).r;
+      light = ( 1.0 - near * 0.94 ) * ( 1.0 - far * 0.75 );
+      if ( light < 0.05 ) return light;
+    }
     vec2 ivy = ( at - vec2( ${VINE_SHADE.x.toFixed(2)}, ${VINE_SHADE.y.toFixed(2)} ) ) / vec2( ${VINE_SHADE.width.toFixed(2)}, ${VINE_SHADE.height.toFixed(2)} );
     if ( ivy.x > 0.0 && ivy.y > 0.0 && ivy.x < 1.0 && ivy.y < 1.0 ) {
       ivy.x += sin( uFacadeTime * 1.25 + at.x * 2.0 + at.y ) * 0.0016 * ( 1.0 - ivy.y );
@@ -349,7 +354,7 @@ export const facadeMirror = /* glsl */ `
       float soft = 0.02 + t * material.roughness * 0.55;
       float inWall = smoothstep( ${WALL_LEFT.toFixed(1)} - soft, ${WALL_LEFT.toFixed(1)} + soft, hit.x ) * ( 1.0 - smoothstep( 5.05 - soft, 5.05 + soft, hit.y ) ) * ( 1.0 - smoothstep( 8.6 - soft, 8.6 + soft, hit.x ) );
       float r = length( hit.xy - PORTAL );
-      vec3 wall = uWallColor * ( bakedLight + sunOutside * 0.62 * ( 1.0 - 0.94 * textureLod( uLeafShade, hit.xy * 0.165 + vec2( 0.13, 0.30 ), 2.0 ).r ) / PI );
+      vec3 wall = uWallColor * ( bakedLight + sunOutside * 0.62 * wallSun( hit.xy ) / PI );
       wall += uWallColor * HALO * 0.42 / ( 0.05 + soft + pow2( max( r - RIM, 0.0 ) ) );
       Sheet s = sheetAt( hit.xy );
       wall += lightBehind( r, s.number ) * 0.5 * s.ray * s.ray;

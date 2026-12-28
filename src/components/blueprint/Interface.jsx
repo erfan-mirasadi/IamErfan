@@ -186,11 +186,14 @@ export default function Interface({ activeStep, ready, failed, sizes }) {
       )}
       {phase === "real" && !open && !map && <Things step={step} last={last} />}
       {phase === "lines" && <Painting />}
-      {phase === "real" && step === "intro" && !map && <p className="bp-scroll">Scroll to walk in</p>}
+      {phase === "real" && step === "intro" && !map && <p className="bp-scroll">Scroll to climb in</p>}
       {phase === "real" && step === LAST_ROOM.id && arrived && !open && !map && <Onward />}
       {contact && (
         <section className="bp-contact" aria-label="Contact">
-          <p>Erfan Mirasadi</p>
+          <p>
+            Erfan Mirasadi
+            <span>Next time, use the door. These four are open.</span>
+          </p>
           {CONTACT.map(({ name, url }) => (
             <a key={name} data-ui href={url} target="_blank" rel="noopener noreferrer">
               {name}

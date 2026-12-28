@@ -84,7 +84,7 @@ const fragmentHead = /* glsl */ `
 
   vec3 wallAt( vec2 hit, float soft ) {
     float r = length( hit - PORTAL );
-    vec3 wall = uWallColor * ( uSkyLight * 0.55 + uSunLight * 0.2 * ( 1.0 - 0.94 * textureLod( uLeafShade, hit * 0.165 + vec2( 0.13, 0.30 ), 2.0 ).r ) );
+    vec3 wall = uWallColor * ( uSkyLight * 0.55 + uSunLight * 0.2 * wallSun( hit ) );
     wall += uWallColor * HALO * 0.42 / ( 0.05 + soft + pow2( max( r - RIM, 0.0 ) ) );
     Sheet s = sheetAt( hit );
     wall += lightBehind( r, s.number ) * 0.5 * s.ray * s.ray;

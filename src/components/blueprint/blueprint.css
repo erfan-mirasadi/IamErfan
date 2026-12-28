@@ -279,9 +279,9 @@
   inset: 0;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-end; /* the music button sits above it */
   align-items: flex-start;
-  padding: 0 calc(var(--edge) * 1.6);
+  padding: 0 calc(var(--edge) * 1.6) calc(var(--edge) * 1.2);
 }
 .bp-contact p {
   margin: 0 0 0.7em;
@@ -290,10 +290,17 @@
   line-height: 1;
   animation: bp-in 0.9s var(--ease) both;
 }
+.bp-contact p span {
+  display: block;
+  margin-top: 0.7em;
+  font-size: 0.62em;
+  font-weight: 500;
+  line-height: 1.3;
+}
 .bp-contact a {
   --wide: 84%;
   font-family: "Anybody", "Arial Black", sans-serif;
-  font-size: min(12.6vw, 19.5vh);
+  font-size: min(12.6vw, 17.6vh);
   font-weight: 900;
   font-stretch: var(--wide);
   line-height: 0.94;
@@ -424,6 +431,7 @@
 @keyframes bp-stretch { from { font-stretch: 70%; } }
 
 @media (max-aspect-ratio: 1) {
+  .bp-contact { justify-content: center; }
   .bp-contact a { font-size: 21vw; line-height: 1.06; }
   .bp-story { padding: var(--edge) var(--edge) calc(var(--edge) * 1.5); }
   .bp-story > div { width: 100%; }
@@ -431,6 +439,7 @@
 }
 /* a phone on its side */
 @media (max-height: 500px) and (min-aspect-ratio: 1) {
+  .bp-contact a { font-size: 15.5vh; }
   .bp-story { padding: var(--edge); }
   .bp-story > div { width: 50vw; }
   .bp-story h2 { font-size: min(21vh, calc(41vw / (var(--letters) * var(--em)))); }
