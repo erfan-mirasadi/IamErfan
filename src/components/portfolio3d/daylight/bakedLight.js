@@ -359,12 +359,22 @@ export function createRoomReflections(gl, { dayView, lampView }) {
 const luminance = (v) => 0.2126 * v.x + 0.7152 * v.y + 0.0722 * v.z;
 
 /** dayLight / lampLight: linear [r, g, b] strength of each layer. */
+const lamps = new THREE.Vector3();
+let swell = 1;
+
+/** The lamps breathe with the music (sound/Sound.jsx), 1 = as they are. */
+export function swellLamps(amount) {
+  swell = amount;
+  uniforms.uLampLight.value.copy(lamps).multiplyScalar(swell);
+}
+
 export function setBakedLight(dayLight, lampLight) {
   uniforms.uDayLight.value.fromArray(dayLight);
-  uniforms.uLampLight.value.fromArray(lampLight);
+  lamps.fromArray(lampLight);
+  uniforms.uLampLight.value.copy(lamps).multiplyScalar(swell);
   uniforms.uRoomLight.value =
     data.average.day * luminance(uniforms.uDayLight.value) +
-    data.average.lamp * luminance(uniforms.uLampLight.value);
+    data.average.lamp * luminance(lamps);
 }
 
 export function placeBakedLight(house) {

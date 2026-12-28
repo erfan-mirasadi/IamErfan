@@ -16,6 +16,7 @@ const fragmentShader = /* glsl */ `
   uniform float uLinear;
   uniform float uTime;
   uniform vec3 uLens[ ${MAX_LENSES} ];
+  uniform vec3 uSound; // bass, middle, treble: the rims of the circles are strings
   uniform vec3 uWaveFrom;
   uniform float uWave;
   uniform float uCalm;
@@ -55,6 +56,7 @@ const fragmentShader = /* glsl */ `
       vec2 off = at - lens.xy;
       float turn = atan( off.y, off.x );
       float r = lens.z * ( 1.0 + 0.022 * sin( turn * 3.0 + uTime * 1.7 + float( i ) ) + 0.02 * sin( turn * 5.0 - uTime * 2.3 ) );
+      r += min( lens.z / 90.0, 1.0 ) * ( uSound.x * sin( turn * 3.0 + uTime * 2.6 ) * sin( turn * 2.0 - uTime * 1.9 ) + uSound.y * sin( turn * 5.0 - uTime * 4.3 ) * sin( turn * 4.0 + uTime * 3.1 ) + uSound.z * sin( turn * 11.0 + uTime * 7.0 ) * sin( turn * 3.0 - uTime * 2.2 ) );
       float d = length( off ) - r;
       field += exp( - d / 16.0 );
     }
@@ -161,6 +163,7 @@ export class BlueprintEffect extends Effect {
           uLinear: 1,
           uTime: 0,
           uLens: Array.from({ length: MAX_LENSES }, () => new Vector3()),
+          uSound: new Vector3(),
           uWaveFrom: new Vector3(),
           uWave: 100,
           uCalm: 0,

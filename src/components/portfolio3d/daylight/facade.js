@@ -26,6 +26,8 @@ export const facadeUniforms = {
   uFacadeTime: { value: 0 },
   uFacadeNight: { value: 0 },
   uFacadeSketch: { value: 0 }, // 1 while the house is still a drawing, see Blueprint.jsx
+  uMusic: { value: 0 }, // 1 while music plays: the light behind the wall follows it, see sound/Sound.jsx
+  uBands: { value: new Float32Array(11) }, // how loud, from the bass to the cymbals
   uWallColor: { value: new THREE.Color("#3c3d41") },
   uFloorColor: { value: new THREE.Color("#6a5a4c") },
   uBronzeColor: { value: new THREE.Color("#4f4a46") },
@@ -41,6 +43,8 @@ export const facadeHead = /* glsl */ `
   uniform float uFacadeTime;
   uniform float uFacadeNight;
   uniform float uFacadeSketch;
+  uniform float uMusic;
+  uniform float uBands[ 11 ];
   uniform vec3 uWallColor;
   uniform vec3 uFloorColor;
   uniform vec3 uBronzeColor;
@@ -151,7 +155,19 @@ export const facadeHead = /* glsl */ `
     float far = r - RIM;
     float breath = 0.86 + 0.14 * sin( r * 2.1 - uFacadeTime * 0.55 + sheet * 1.7 ); // slow waves run outward
     vec3 color = mix( uHaloColor, vec3( 1.0, 0.24, 0.05 ), smoothstep( 0.2, 3.0, far ) );
-    return color * breath * mix( 0.045, 1.45, max( uFacadeNight, uFacadeSketch * 0.7 ) ) * ( 0.24 + 1.5 * exp( - far * 0.8 ) );
+    float dark = max( uFacadeNight, uFacadeSketch * 0.7 );
+    float light = 0.24 + 1.5 * exp( - far * 0.8 );
+    if ( uMusic > 0.0 ) {
+      // music: every ray is one voice, the bass at the bottom, the cymbals on top, the same on
+      // both sides. The louder it is, the further its light runs out from the portal
+      float from = mod( sheet + 5.0, 20.0 ); // 0 = straight down
+      float loud = uBands[ int( min( from, ( sheet < 20.0 ? 19.0 : 20.0 ) - from ) ) ];
+      float reach = 0.12 + 3.3 * loud;
+      float lit = 0.10 + ( 0.5 + 1.1 * loud ) * smoothstep( reach + 0.5, reach - 0.35, far );
+      light = mix( light, light * lit * 1.5, uMusic );
+      dark = max( dark, 0.4 * uMusic ); // strong enough to be seen in the sun
+    }
+    return color * breath * mix( 0.045, 1.45, dark ) * light;
   }
 
   // where the sun's ray through this point meets the plane of the wall

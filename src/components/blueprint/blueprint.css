@@ -79,6 +79,9 @@
   transition: background 0.8s;
 }
 .bp-light[data-dark="true"]::before { background: #161518; }
+/* the music: the same instrument on the other side */
+.bp-music { right: auto; left: calc(var(--edge) + 10px); z-index: 1; }
+
 .bp-case { stroke: var(--paper) !important; opacity: 1 !important; }
 
 .bp-scroll {
@@ -221,6 +224,7 @@
   align-items: flex-end;
   padding: calc(var(--edge) * 1.6);
 }
+.bp-story[data-node="setar"] { touch-action: none; } /* a finger on the strings plays, it does not scroll */
 .bp-story > div {
   width: 44vw;
   animation: bp-in 0.8s 0.35s var(--ease) both;

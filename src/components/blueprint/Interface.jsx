@@ -6,6 +6,7 @@ import { getUi, look, setUi, subscribeUi } from "./state";
 import { scrollFor } from "../portfolio3d/journey";
 import { paintProgress } from "../portfolio3d/loading/pictures";
 import DayNight from "./DayNight";
+import MusicSwitch from "../sound/MusicSwitch";
 import Plan from "./Plan";
 import { INK, PAPER } from "./colors";
 import "./blueprint.css";
@@ -110,7 +111,7 @@ function Story({ thing }) {
   }, []);
   const longest = Math.max(...thing.title.split(" ").map((word) => word.length));
   return (
-    <section className="bp-story" data-ui role="dialog" aria-modal="true" aria-label={thing.title} onClick={close} onWheel={close}>
+    <section className="bp-story" data-ui data-node={thing.node} role="dialog" aria-modal="true" aria-label={thing.title} onClick={close} onWheel={close}>
       <div onClick={(e) => e.stopPropagation()}>
         <h2 style={{ "--letters": Math.max(longest, 4), "--wide": longest > 6 ? "112%" : "150%", "--em": longest > 6 ? 0.74 : 1.04 }}>
           {thing.title}
@@ -171,6 +172,11 @@ export default function Interface({ activeStep, ready, failed, sizes }) {
       {!loading && (
         <div className="bp-head" data-away={Boolean(open || map)}>
           <DayNight outside={activeStep === "intro"} />
+        </div>
+      )}
+      {!loading && (
+        <div className="bp-head bp-music">
+          <MusicSwitch dark={!open && !map} />
         </div>
       )}
       {(ui.stuck || failed) && (
