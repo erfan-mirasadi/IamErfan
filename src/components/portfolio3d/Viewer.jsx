@@ -6,6 +6,7 @@ import { ScrollControls, useScroll } from "@react-three/drei";
 import * as THREE from "three";
 import { setConsoleFunction } from "three";
 import HouseScene from "./scene/HouseScene";
+import { sharpness } from "./scene/useSharpness";
 import TerraceLife from "./scene/TerraceLife";
 import DayNightController from "./daylight/DayNightController";
 import Blueprint, { useBlueprintEffect } from "../blueprint/Blueprint";
@@ -108,7 +109,6 @@ export default function PortfolioViewer({ assetBytes }) {
   const canvasProps = useMemo(
     () => ({
       shadows: { enabled: true, type: THREE.PCFShadowMap },
-      dpr: [1, 1],
       camera: createPathCamera(OPENING_END),
       gl: {
         antialias: false,
@@ -135,11 +135,11 @@ export default function PortfolioViewer({ assetBytes }) {
         <SceneErrorBoundary onError={setLoadError}>
           <Canvas
             {...canvasProps}
+            dpr={sharpness.now} // see useSharpness in HouseScene
             // nothing is drawn while loading, rendering starts after the warm-up
             frameloop={sceneWarm ? "always" : "never"}
             onCreated={trustShaders}
           >
-            {/* lower resolution on slow devices: see PerformanceMonitor in HouseScene */}
             <ScrollControls
               pages={PAGES}
               damping={SCROLL_DAMPING}

@@ -47,8 +47,9 @@ const domeFragment = /* glsl */ `
     vec3 back = normalize(a - b);
     vec3 e = d - head;
     float s = clamp(dot(e, back), 0.0, tail);
-    float off = length(e - back * s) / wide;
-    return exp(-off * off) * (1.0 - s / tail);
+    float left = 1.0 - s / tail;
+    float off = length(e - back * s) / (wide * (0.45 + 0.55 * left));
+    return exp(-off * off) * left * left;
   }
 
   // Over the roof, where the visitor looks in the opening: every few seconds one falls
@@ -60,11 +61,11 @@ const domeFragment = /* glsl */ `
     if (age < 0.0 || age > life || hash1(cycle * 7.13) < 0.22) return vec3(0.0);
     float way = hash1(cycle * 5.77) < 0.5 ? -1.0 : 1.0;
     float azimuth = mix(-0.62, 0.12, hash1(cycle * 1.37));
-    float elevation = mix(0.31, 0.44, hash1(cycle * 2.71 + 4.0));
+    float elevation = mix(0.265, 0.35, hash1(cycle * 2.71 + 4.0)); // a wide screen shows only this much sky
     vec3 a = dirFrom(azimuth * way, elevation);
-    vec3 b = dirFrom((azimuth + mix(0.3, 0.46, hash1(cycle * 0.53 + 9.0))) * way, elevation - mix(0.07, 0.13, hash1(cycle * 4.19)));
+    vec3 b = dirFrom((azimuth + mix(0.3, 0.46, hash1(cycle * 0.53 + 9.0))) * way, elevation - mix(0.015, 0.06, hash1(cycle * 4.19)));
     float k = age / life;
-    float glow = streak(d, a, b, k, 0.15 * k + 0.02, 0.0013);
+    float glow = streak(d, a, b, k, 0.17 * k + 0.02, 0.0009);
     return mix(vec3(0.75, 0.86, 1.0), vec3(1.0, 0.86, 0.68), hash1(cycle * 6.07) * 0.8) * glow * sin(k * 3.14159) * 4.5;
   }
 

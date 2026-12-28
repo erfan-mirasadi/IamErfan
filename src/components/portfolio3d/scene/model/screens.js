@@ -187,16 +187,28 @@ export function loadStills() {
   }
 }
 
+let turn = 0;
+/** At most one new picture per frame of the house, in turns: four at once are felt while scrolling. */
+export function showNextPicture() {
+  const all = [...clips.values()];
+  for (let i = 0; i < all.length; i++) {
+    const clip = all[(turn + i) % all.length];
+    if (!clip.fresh) continue;
+    clip.fresh = false;
+    clip.texture.image = clip.video;
+    clip.texture.needsUpdate = true;
+    turn = (turn + i + 1) % all.length;
+    return;
+  }
+}
+
 export function openVideo(clip) {
   if (clip.video || !clip.file) return clip.video;
   const video = document.createElement("video");
   [video.width, video.height] = clip.size;
   Object.assign(video, { muted: true, loop: true, playsInline: true, preload: "auto", src: `/videos/${clip.file}.mp4` });
   // every new picture of the clip goes to the graphics card once, not once per frame of the house
-  const show = () => {
-    clip.texture.image = video;
-    clip.texture.needsUpdate = true;
-  };
+  const show = () => void (clip.fresh = true);
   if (video.requestVideoFrameCallback) {
     const next = () => {
       show();

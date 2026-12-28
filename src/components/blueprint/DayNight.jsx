@@ -37,7 +37,7 @@ export default function DayNight({ outside }) {
     const draw = (now) => {
       frame = requestAnimationFrame(draw);
       const moving = Math.abs(goal.current - at) > 0.0005 || Math.abs(speed) > 0.0005;
-      if (last && now - last < (moving ? 0 : calm.matches ? 1000 : 40)) return;
+      if (last && now - last < (moving ? 0 : calm.matches ? 1000 : 100)) return;
       const delta = Math.min((now - last) / 1000, 0.05);
       last = now;
       if (calm.matches || !moving) [at, speed] = [goal.current, 0];

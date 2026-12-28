@@ -104,6 +104,7 @@ export default function MusicSwitch({ dark }) {
     let shown = "";
     const draw = (now) => {
       frame = requestAnimationFrame(draw);
+      if (now - last < 30) return; // every second frame is enough for a ring this small
       const delta = Math.min((now - last) / 1000, 0.05);
       last = now;
       on += Math.max(-delta * 3.5, Math.min(delta * 3.5, goal.current - on));

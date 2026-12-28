@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { clips, loadStills, openVideo } from "../portfolio3d/scene/model/screens";
+import { clips, loadStills, openVideo, showNextPicture } from "../portfolio3d/scene/model/screens";
 import { loadRooms } from "../portfolio3d/loading/sceneLoader";
 import { getUi, look, subscribeUi } from "./state";
 
@@ -63,6 +63,7 @@ export default function Clips() {
       if (on) clip.shown.value = still.current ? 1 : Math.min(1, clip.shown.value + delta / SECONDS);
       else if (!here) clip.shown.value = 0;
     }
+    showNextPicture();
   });
   return null;
 }

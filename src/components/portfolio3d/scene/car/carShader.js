@@ -46,6 +46,31 @@ const fragmentHead = /* glsl */ `
 
   const vec4 YARD = vec4( ${[DECK.left, DECK.back, DECK.right, DECK.front].map((n) => n.toFixed(2)).join(", ")} );
 
+  float speck( vec2 p ) {
+    vec2 i = floor( p );
+    vec2 f = p - i;
+    f *= f * ( 3.0 - 2.0 * f );
+    vec4 at = vec4( i, i + 1.0 );
+    vec4 h = fract( sin( at.xzxz * 127.1 + at.yyww * 311.7 ) * 43758.5453 );
+    return mix( mix( h.x, h.y, f.x ), mix( h.z, h.w, f.x ), f.y );
+  }
+
+  // The garden behind the visitor: tall trees with the sky between their leaves. Nobody ever looks
+  // at them, but black paint without anything sharp in it looks like plastic. 0: sky, 1: leaves
+  float garden( vec3 d, float soft ) {
+    if ( d.z < - 0.2 || d.y > 0.62 ) return 0.0;
+    vec2 at = vec2( atan( d.x, d.z ), d.y );
+    float crown = 0.17 + 0.17 * speck( vec2( at.x * 2.6 + 7.3, 0.5 ) ) + 0.10 * speck( vec2( at.x * 7.0, 3.5 ) );
+    // branches, twigs, leaves: what is smaller than the spot one sees falls together
+    vec3 fine = 1.0 - smoothstep( vec3( 0.02, 0.007, 0.0028 ), vec3( 0.09, 0.03, 0.012 ), vec3( soft ) );
+    float deep = ( crown - at.y ) * 6.0; // how far inside the crown
+    if ( fine.x > 0.0 ) deep += 0.55 * fine.x * ( speck( at * vec2( 14.0, 17.0 ) ) - 0.5 );
+    if ( fine.y > 0.0 ) deep += 0.5 * fine.y * ( speck( at * vec2( 44.0, 50.0 ) + 5.0 ) - 0.5 );
+    if ( fine.z > 0.0 ) deep += 0.4 * fine.z * ( speck( at * vec2( 120.0, 135.0 ) ) - 0.5 );
+    float edge = 0.05 + soft * 5.0;
+    return smoothstep( - edge, edge, deep ) * smoothstep( - 0.2, 0.15, d.z );
+  }
+
   // soft: half the angle that is seen as one spot
   vec3 skyAt( vec3 d, float soft ) {
     vec3 color = vec3( 0.0 );
@@ -66,6 +91,8 @@ const fragmentHead = /* glsl */ `
       night += vec3( 0.17, 0.11, 0.06 ) * exp( - h * 5.0 ) * smoothstep( 0.2, - 0.9, d.z );
       color += night * uFacadeNight * ( d.y < 0.0 ? 0.3 : 1.0 );
     }
+    float leaves = garden( d, soft );
+    if ( leaves > 0.0 ) color *= mix( vec3( 1.0 ), mix( vec3( 0.055, 0.06, 0.04 ), vec3( 0.2 ), uFacadeNight ), leaves );
     return color;
   }
 
@@ -132,7 +159,7 @@ const fragmentHead = /* glsl */ `
       vec3 hit = p + d * t;
       float s = blend * t;
       float on = smoothstep( YARD.x - s, YARD.x + s, hit.x ) * ( 1.0 - smoothstep( YARD.z - s, YARD.z + s, hit.x ) ) * smoothstep( YARD.y - s, YARD.y + s, hit.z ) * ( 1.0 - smoothstep( YARD.w - s, YARD.w + s, hit.z ) );
-      if ( on > 0.0 ) color = mix( color, floorAt( hit, d, s ), on );
+      if ( on > 0.0 ) color = mix( color, floorAt( hit, d, s ) * 1.7, on ); // the lens of a photographer sees more in the dark half than ours
     }
     return color + vec3( 1.0, 0.56, 0.2 ) * 5.0 * strings( p, d, soft );
   }
@@ -166,7 +193,7 @@ const lens = /* glsl */ `
     glass *= glass; // back to light, near enough
     float grey = luminance( glass );
     vec3 light = uSkyLight + uSunLight * 0.055;
-    vec3 color = mix( vec3( grey ), glass, 0.8 ) * light * 1.35 * ( 1.0 - 0.6 * smoothstep( 0.93, 1.0, edge ) );
+    vec3 color = mix( vec3( luminance( light ) ), light, 0.45 ) * mix( vec3( grey ), glass, 0.35 ) * ( 0.45 + 2.6 * grey ) * 1.5 * ( 1.0 - 0.6 * smoothstep( 0.93, 1.0, edge ) );
     // switched on: the whole bowl is full of light, blinding for whoever stands in the beam
     if ( uCarLights > 0.0 ) {
       float bulb = length( ( q - slide * 0.5 ) * vec2( 1.0, 0.62 ) );
@@ -187,7 +214,7 @@ const fragmentShader = /* glsl */ `
   const vec4 LOOKS[ 13 ] = vec4[ 13 ](
     vec4( 0.0030, 0.0030, 0.0034, 0.02 ), vec4( 0.012, 0.012, 0.013, 0.42 ), vec4( 0.004, 0.004, 0.004, 0.8 ),
     vec4( 0.44, 0.25, 0.075, 0.33 ), vec4( 0.78, 0.79, 0.80, 0.05 ), vec4( 0.62, 0.47, 0.24, 0.24 ),
-    vec4( 0.62, 0.40, 0.13, 0.34 ), vec4( 0.013, 0.013, 0.014, 0.74 ), vec4( 0.42, 0.012, 0.012, 0.08 ),
+    vec4( 0.50, 0.32, 0.12, 0.26 ), vec4( 0.013, 0.013, 0.014, 0.74 ), vec4( 0.24, 0.006, 0.008, 0.06 ),
     vec4( 0.62, 0.19, 0.012, 0.12 ), vec4( 0.016, 0.015, 0.016, 0.7 ), vec4( 0.0, 0.0, 0.0, 0.01 ), vec4( 0.0 )
   );
   const float METAL[ 13 ] = float[ 13 ]( 0.0, 0.0, 0.0, 0.9, 1.0, 0.85, 0.6, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 );
@@ -239,7 +266,13 @@ const fragmentShader = /* glsl */ `
       vec3 lamp = vec3( abs( vMeters.x - 0.9 ), vMeters.y - 0.585, max( abs( abs( vMeters.z ) - 0.56 ) - 0.14, 0.0 ) );
       light += vec3( 1.0, 0.78, 0.5 ) * uCarLights * 1.5 * exp( - dot( lamp, lamp ) * 60.0 );
     }
+    // small things deep in the nose: the golden shelf, the letters, the glass of the parking lights
+    bool letters = kind == 4 && vMeters.z < - 0.255 && vMeters.z > - 0.36 && abs( vMeters.y - 0.585 ) < 0.04 && vMeters.x < 0.95 && vMeters.x > 0.8;
+    if ( kind == 9 && vMeters.x > 0.7 ) light += uSkyLight * ( 0.25 + 0.5 * max( n.y, 0.0 ) );
     vec3 result = color * ( 1.0 - metal ) * light;
+    if ( kind == 8 ) result += vec3( 0.10, 0.004, 0.004 ) * uCarLights; // the badge between the lamps
+    if ( letters ) result += vec3( 0.34, 0.345, 0.36 ) * uSkyLight;
+    if ( kind == 3 ) result += color * uSkyLight * 0.8 * max( n.y, 0.0 ) * smoothstep( 0.05, 0.4, sky );
 
     // what it mirrors
     float facing = saturate( dot( n, v ) );
@@ -258,6 +291,11 @@ const fragmentShader = /* glsl */ `
     vec3 around1 = around( vPlace + n * 0.01, mirror, soft );
     // a camera sees black paint black: the blue of the sky is weaker in it. Gold stays gold
     around1 = mix( vec3( luminance( around1 ) ), around1, metal > 0.0 ? 0.3 : 0.5 );
+    if ( kind == 4 ) {
+      float bright = luminance( around1 );
+      around1 = mix( vec3( bright ), around1, 0.4 ) * smoothstep( 0.02, mix( 0.5, 0.12, uFacadeNight ), bright ) * 1.15;
+      around1 /= 1.0 + 0.9 * luminance( around1 );
+    }
     float a = max( rough * rough, 0.0006 );
     vec3 glint = uSunLight * sun * ggx( nh, sqrt( a * a + 0.00002 ) ) * 0.25 * max( faces, 0.0 );
     if ( coat > 0.0 ) {

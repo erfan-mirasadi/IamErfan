@@ -2,20 +2,15 @@
 
 import { Suspense, use, useMemo, useRef } from "react";
 import { Object3D } from "three";
-import { useFrame, useThree } from "@react-three/fiber";
-import { PerformanceMonitor } from "@react-three/drei";
+import { useFrame } from "@react-three/fiber";
 import HouseModel from "./model/HouseModel";
 import { useFilm } from "./film";
+import { useSharpness } from "./useSharpness";
 import { loadHouseModel } from "../loading/sceneLoader";
 import { HOUSE_AT } from "../place";
 import { daylight } from "../daylight/daylight";
 import { ADAPT, NIGHT, SUN, adapted, blendInto, captureDay, mix } from "../daylight/lighting";
 import { createSunBeam } from "../daylight/createSunBeam";
-
-// When a device can't keep up it renders a little fewer pixels instead. Turning lights
-// or post-processing off (as before) changed the look and made every material compile
-// its shaders again right when the device was already struggling (a long freeze).
-const REDUCED_DPR = 0.75;
 
 const BEAM = { color: "#ffc98a", strength: 0.16 };
 const SUN_LENGTH = Math.hypot(...SUN.from);
@@ -23,8 +18,7 @@ const SUN_POSITION = SUN.aim.map((v, i) => v + (SUN.from[i] / SUN_LENGTH) * SUN.
 
 export default function HouseScene({ blueprint }) {
   use(loadHouseModel());
-  const setDpr = useThree((state) => state.setDpr);
-
+  useSharpness();
   const { motionBlur, bloom, vignette } = useFilm(blueprint);
 
   // day <-> night for the house lights and post effects: colors and intensities only
@@ -72,13 +66,6 @@ export default function HouseScene({ blueprint }) {
 
   return (
     <group position={HOUSE_AT}>
-      <PerformanceMonitor
-        flipflops={3}
-        onDecline={() => setDpr(REDUCED_DPR)}
-        onIncline={() => setDpr(1)}
-        onFallback={() => setDpr(REDUCED_DPR)}
-      />
-
       {/* The only light computed live: the sun. Everything else (sky, bounces, lamps,
           screens) is baked, see daylight/bakedLight.js */}
       <primitive object={sunTarget} position={SUN.aim} />

@@ -66,10 +66,12 @@ export function createYard(house) {
   plank(DECK.left, TERRACE.left + 0.02, DECK.back, TERRACE.front);
   const upright = (like, y0, y1, z, x0 = WALL_LEFT, x1 = WALL.right) =>
     add(like, [0, 0, 1], [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]]);
-  upright(wall, FLOOR_Y - 0.03, WALL.under + 0.02, WALL.front);
+  upright(wall, FLOOR_Y - 0.03, WALL.under + 0.15, WALL.front); // behind the ledge: from below one looks up there
   upright(ledge, WALL.under, WALL.top, WALL.ledge);
-  // a joint in the wall kept a line of light from the room behind it: covered with the same wall
+  // a joint in the wall kept a line of light from the room behind it, and the end of the house shows
+  // the bright side of a panel: both covered with the same wall
   upright(wall, FLOOR_Y - 0.03, WALL.under + 0.02, WALL.front + 0.004, JOINT - 0.06, JOINT + 0.06);
+  upright(wall, FLOOR_Y - 0.03, WALL.under + 0.02, WALL.front + 0.02, WALL.right - 0.06, WALL.right + 0.06);
 
   const object = new THREE.Group();
   for (const [material, piece] of pieces) {
