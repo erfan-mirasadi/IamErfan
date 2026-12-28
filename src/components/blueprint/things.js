@@ -74,6 +74,7 @@ export const THINGS = {
   GYM: [
     {
       node: "Bike",
+      pin: [1130, -120, 0], // millimeters from the rear axle: between the front spokes, also in sight on a phone
       label: "Bike",
       title: "Bike",
       text: ["Who needs therapy when you have a bike?", "Two wheels, endless possibilities. My best ideas happen at 30km/h."],

@@ -66,7 +66,10 @@ const opens = (index, bytes) => palm.has(index) || firstPicture[index] * WORTH[c
 // a picture is known by what is in it: the order survives a new export of the model
 const { gate, later } = JSON.parse(readFileSync(new URL("picture-order.json", import.meta.url)));
 const order = [...gate, ...later];
-const pictures = model.images.map((image, index) => {
+const DROP = 1024; // bytes: a smaller one is not worth a request of its own, it travels with the shape
+const travels = model.images.map(({ mimeType, bufferView }) => mimeType === "image/png" && bytesOf(bufferView).length < DROP);
+const pictures = model.images.flatMap((image, index) => {
+  if (travels[index]) return [];
   const bytes = Buffer.from(bytesOf(image.bufferView));
   const id = hash(bytes);
   let place = order.indexOf(id);
@@ -75,7 +78,7 @@ const pictures = model.images.map((image, index) => {
   const name = `${id}.${image.mimeType === "image/jpeg" ? "jpg" : "webp"}`;
   return { index, image, bytes, name, place: place < 0 ? order.length : place };
 });
-const nameOf = pictures.map(({ name }) => name);
+const nameOf = new Map(pictures.map(({ index, name }) => [index, name]));
 pictures.sort((a, b) => a.place - b.place || a.index - b.index);
 
 const folder = join(repo, "public/textures/house");
@@ -90,7 +93,8 @@ for (const { image, bytes, name } of pictures) {
   writeFileSync(join(folder, name), bytes);
 }
 for (const texture of model.textures) {
-  texture.name = nameOf[texture.extensions?.EXT_texture_webp?.source ?? texture.source];
+  const name = nameOf.get(texture.extensions?.EXT_texture_webp?.source ?? texture.source);
+  if (name) texture.name = name;
 }
 
 // ---------- shapes ----------

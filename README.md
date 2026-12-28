@@ -38,6 +38,7 @@ Everything that tells a story keeps a small hole in reality, where the drawing s
 | **Drawing** | One post-processing pass finds the edges of the scene from its depth and colours, and decides for every pixel whether it is drawn or real. |
 | **Camera** | A Theatre.js path. Every part of it has its own scroll distance, so there is time where there is something to see. |
 | **Screens** | Short films as video textures. They load late and only play while someone is looking. |
+| **Sound** | The music plays from the screens in the workshop: dull through the wall on the terrace, open once you climb in, and thin like a radio while the house is a drawing. The light behind the front wall and the rims of the small holes move with it. The strings of the setar can be plucked. |
 | **Loading** | The drawing of the house needs only its shape, so that comes first and the house draws itself while the pictures on its walls arrive. How far the pen has come is the loading bar. |
 | **Weight** | About 540 meshes become one mesh per material while loading. Geometry is compressed with Draco, pictures with WebP. |
 
@@ -60,6 +61,8 @@ Then open `http://localhost:3000`. `yarn build` writes the static site.
 | `src/components/blueprint` | the drawing and everything written on top of it |
 | `src/components/blueprint/things.js` | the texts, the places and the projects |
 | `src/components/portfolio3d/journey.js` | how far to scroll for every part of the walk |
+| `src/components/sound` | the music, the strings and everything that moves with them |
+| `scripts/bicycle` | builds the bicycle out of its outlines |
 | `scripts/lighting` | calculates the light again after the model changes |
 
 ## Contact

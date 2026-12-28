@@ -55,10 +55,14 @@ function boundsOf(node) {
   return (node.userData.bounds = { center, radius: center.distanceTo(corner) });
 }
 
-/** The spot where the hole of a thing sits: its middle, or a `pin` on its picture (0..1 across and down). */
+/**
+ * The spot where the hole of a thing sits: its middle, a `pin` on its picture (0..1 across and
+ * down) or a place in the space of the thing itself (three numbers).
+ */
 function spotOf(node, pin) {
   if (!pin) return boundsOf(node).center;
   if (node.userData.spot) return node.userData.spot;
+  if (pin.length === 3) return (node.userData.spot = new Vector3(...pin).applyMatrix4(node.matrixWorld));
   const { uv, position } = node.geometry.attributes;
   const u = Array.from({ length: uv.count }, (_, i) => uv.getX(i));
   const v = Array.from({ length: uv.count }, (_, i) => uv.getY(i));

@@ -8,15 +8,16 @@
  *     "vertex" small detailed things with many triangles (bike, cables, plants): their
  *              light is stored on the vertices, no texture needed
  * - Materials that are exact copies of each other (Blender's ".001", ".018"...) become one.
+ * - The bicycle of the model makes room for the one of scripts/bicycle, if the work dir holds it.
  *
  * Usage: node 1-prepare.mjs <house.glb> <work dir>
  * Writes stage.glb (the house, uncompressed, for step 3) and the bake input for step 2.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { NodeIO, PropertyType } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
-import { dedup, prune } from "@gltf-transform/functions";
+import { dedup, mergeDocuments, prune, unpartition } from "@gltf-transform/functions";
 import draco3d from "draco3dgltf";
 import { MeshoptSimplifier } from "meshoptimizer";
 import * as watlas from "watlas";
@@ -43,6 +44,27 @@ const io = new NodeIO()
   .registerDependencies({ "draco3d.decoder": await draco3d.createDecoderModule() });
 const doc = await io.read(input);
 const root = doc.getRoot();
+
+// ---------- bicycle ----------
+// it comes in millimeters, lying around its rear axle: x to the front, y up, z to the right
+if (existsSync(join(workDir, "bicycle.glb"))) {
+  const { axle, front, scale } = JSON.parse(readFileSync(new URL("scene.json", import.meta.url))).bicycle;
+  const [scene] = root.listScenes();
+  const holds = (node, name) => node.getName() === name || node.listChildren().some((child) => holds(child, name));
+  const remove = (node) => {
+    node.listChildren().forEach(remove);
+    node.dispose();
+  };
+  scene.listChildren().filter((node) => holds(node, "Bike")).forEach(remove);
+  const other = await io.read(join(workDir, "bicycle.glb"));
+  const map = mergeDocuments(doc, other);
+  map.get(other.getRoot().listScenes()[0]).dispose();
+  const bicycle = map.get(other.getRoot().listNodes()[0]);
+  const turn = Math.atan2(-front[2], front[0]) / 2;
+  bicycle.setTranslation(axle).setRotation([0, Math.sin(turn), 0, Math.cos(turn)]).setScale([scale, scale, scale]);
+  scene.addChild(bicycle);
+  await doc.transform(prune({ keepAttributes: true, keepLeaves: true }), unpartition());
+}
 
 const materialsBefore = root.listMaterials().length;
 await doc.transform(
