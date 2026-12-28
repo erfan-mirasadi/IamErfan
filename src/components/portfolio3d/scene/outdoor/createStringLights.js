@@ -17,6 +17,15 @@ function hang(a, b, s, out) {
   return out.lerpVectors(a, b, s).setY(out.y - SAG * 4 * s * (1 - s));
 }
 
+export const bulbMaterial = () =>
+  new THREE.MeshStandardMaterial({
+    color: "#f4efe6",
+    roughness: 0.25,
+    metalness: 0,
+    emissive: "#ffb257",
+    emissiveIntensity: 0,
+  });
+
 export function createStringLights(anchors) {
   const spans = [];
   for (let i = 1; i < anchors.length; i++) {
@@ -33,13 +42,7 @@ export function createStringLights(anchors) {
     for (let j = 0; j < count; j++) bulbs.push({ span: index, s: (j + 0.5) / count });
   });
 
-  const material = new THREE.MeshStandardMaterial({
-    color: "#f4efe6",
-    roughness: 0.25,
-    metalness: 0,
-    emissive: "#ffb257",
-    emissiveIntensity: 0,
-  });
+  const material = bulbMaterial();
   const mesh = new THREE.InstancedMesh(
     new THREE.SphereGeometry(BULB_RADIUS, 10, 8),
     material,

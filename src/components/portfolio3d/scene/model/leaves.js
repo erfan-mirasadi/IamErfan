@@ -4,15 +4,18 @@ import { Matrix4, Vector3 } from "three";
 // copies on the terrace.
 
 export const LEAVES = "LIVISTONA_CHINENSIS_Mat";
-export const CURTAIN = "KB3D_CPI_TarpTranslTrim.002";
+const CURTAIN = "KB3D_CPI_TarpTranslTrim.002";
 
 /**
  * The model says that leaves are see-through, but there is no hole in their picture: they are cut
  * out in the shape itself. Blended, each was drawn twice, all of them on top of each other in no
  * order at all, and before or after a curtain as a whole. Solid, every pixel knows what is in front.
+ * And the curtain is cloth, not metal.
  */
-export function makeSolid(leaves) {
-  return Object.assign(leaves, { transparent: false, depthWrite: true });
+export function repairPlant(material) {
+  if (material?.name === LEAVES) Object.assign(material, { transparent: false, depthWrite: true });
+  if (material?.name === CURTAIN) material.metalness = 0;
+  return material;
 }
 
 // The curtain hangs around the front of the shelf like a U, open to the wall. Seen from above, in

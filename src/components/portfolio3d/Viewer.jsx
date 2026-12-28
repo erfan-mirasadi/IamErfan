@@ -1,11 +1,13 @@
 "use client";
 
-import { Suspense, use, useCallback, useLayoutEffect, useState, useMemo, useRef } from "react";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Suspense, useCallback, useState, useMemo, useRef } from "react";
+import { Canvas, useFrame } from "@react-three/fiber";
 import { ScrollControls, useScroll } from "@react-three/drei";
 import * as THREE from "three";
 import { setConsoleFunction } from "three";
 import HouseScene from "./scene/HouseScene";
+import HouseModel from "./scene/model/HouseModel";
+import { HOUSE_AT } from "./place";
 import { sharpness } from "./scene/useSharpness";
 import TerraceLife from "./scene/TerraceLife";
 import DayNightController from "./daylight/DayNightController";
@@ -21,10 +23,7 @@ import SmoothKeyboardNavigation from "./SmoothKeyboardNavigation";
 import CameraDragOrbit from "./CameraDragOrbit";
 import SceneWarmup from "./loading/SceneWarmup";
 import SceneErrorBoundary from "./loading/SceneErrorBoundary";
-import {
-  loadEnvironmentMap,
-  preloadSceneAssets,
-} from "./loading/sceneLoader";
+import { preloadSceneAssets } from "./loading/sceneLoader";
 
 // Uses the official Three.js setConsoleFunction API.
 const suppressedWarnings = [
@@ -62,13 +61,6 @@ function AnimatedScene({ onActiveStepUpdate }) {
   const scroll = useScroll();
   const currentActiveStepRef = useRef("intro");
   const lastPositionRef = useRef(-1);
-  // self-hosted "sunset" HDR (null if it failed, the scene still works without it)
-  const envMap = use(loadEnvironmentMap());
-  const scene = useThree((state) => state.scene);
-  useLayoutEffect(() => {
-    scene.background = scene.environment = envMap;
-  }, [scene, envMap]);
-
   useFrame(({ camera }, delta) => {
     walkOn(scroll.offset, Math.min(delta, 0.1));
     const position = placeNow(scroll.offset);
@@ -145,8 +137,11 @@ export default function PortfolioViewer({ assetBytes }) {
               damping={SCROLL_DAMPING}
               maxSpeed={SCROLL_MAX_SPEED}
             >
+              <HouseScene blueprint={blueprint} />
               <Suspense fallback={null}>
-                <HouseScene blueprint={blueprint} />
+                <group position={HOUSE_AT}>
+                  <HouseModel />
+                </group>
                 {/* before SceneWarmup, so their shaders are compiled behind the loader */}
                 <DayNightController />
                 <TerraceLife />

@@ -71,6 +71,14 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
+export const gullMaterial = () =>
+  new THREE.ShaderMaterial({
+    vertexShader,
+    fragmentShader,
+    side: THREE.DoubleSide,
+    uniforms: { uTime: { value: 0 }, uScare: { value: 0 }, uColor: { value: new THREE.Color("#241f1f") } },
+  });
+
 export function createSeagulls() {
   const birds = [];
   let seed = 7;
@@ -110,12 +118,7 @@ export function createSeagulls() {
     new THREE.InstancedBufferAttribute(new Float32Array(birds.map((bird) => (bird.center ? 7 : 9) + random() * 3)), 1),
   );
 
-  const material = new THREE.ShaderMaterial({
-    vertexShader,
-    fragmentShader,
-    side: THREE.DoubleSide,
-    uniforms: { uTime: { value: 0 }, uScare: { value: 0 }, uColor: { value: new THREE.Color("#241f1f") } },
-  });
+  const material = gullMaterial();
 
   const mesh = new THREE.InstancedMesh(geometry, material, birds.length);
   mesh.name = "Seagulls";

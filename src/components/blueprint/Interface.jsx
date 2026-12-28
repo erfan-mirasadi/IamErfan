@@ -165,9 +165,7 @@ export default function Interface({ activeStep, ready, failed, sizes }) {
 
   // loading (solid colour) -> lines (the house draws itself) -> real, see Blueprint.jsx
   useEffect(() => {
-    if (!ready) return;
-    const timer = setTimeout(() => setUi({ phase: "lines" }), 250);
-    return () => clearTimeout(timer);
+    if (ready) setUi({ phase: "lines" });
   }, [ready]);
 
   // a place picked on the plan: contact and the small plan wait until the camera is there

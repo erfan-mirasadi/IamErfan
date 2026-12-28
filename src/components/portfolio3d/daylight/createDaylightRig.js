@@ -2,6 +2,7 @@ import { daylight, getMode } from "./daylight";
 import { ADAPT, BAKED, NIGHT, adapted, mix, mixAll } from "./lighting";
 import { createRoomReflections, placeBakedLight, setBakedLight } from "./bakedLight";
 import { createNightSky } from "./createNightSky";
+import { takeReflections } from "../loading/earlyStart";
 
 const SMOOTHING = 0.35; // seconds: the switch starts at once and settles in about a second
 const PEEK = 0.45; // how far the light leans over while the pointer is on the switch
@@ -12,7 +13,7 @@ const PEEK = 0.45; // how far the light leans over while the pointer is on the s
 // (The house lights and post effects are blended in HouseScene, where they live.)
 export function createDaylightRig(gl, house) {
   const sky = createNightSky();
-  let reflections = createRoomReflections(gl, house.bakedLight);
+  let reflections = takeReflections() ?? createRoomReflections(gl, house.bakedLight);
 
   // open the page straight in the right mode, no fade on load
   daylight.night = getMode() === "night" ? 1 : 0;

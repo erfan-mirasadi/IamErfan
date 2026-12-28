@@ -187,8 +187,8 @@ function starField() {
   return geometry;
 }
 
-export function createNightSky() {
-  const domeMaterial = new THREE.ShaderMaterial({
+export const skyMaterial = () =>
+  new THREE.ShaderMaterial({
     vertexShader: domeVertex,
     fragmentShader: domeFragment,
     uniforms: {
@@ -200,13 +200,9 @@ export function createNightSky() {
     transparent: true,
     depthWrite: false,
   });
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(DOME_RADIUS, 48, 24), domeMaterial);
-  dome.name = "NightSkyDome";
-  // first of the transparent things (palm leaves, glass...), behind everything else
-  dome.renderOrder = -10;
-  dome.frustumCulled = false;
 
-  const starMaterial = new THREE.ShaderMaterial({
+export const starsMaterial = () =>
+  new THREE.ShaderMaterial({
     vertexShader: starVertex,
     fragmentShader: starFragment,
     uniforms: { uTime: { value: 0 }, uOpacity: { value: 0 }, uPixelRatio: { value: 1 } },
@@ -214,6 +210,16 @@ export function createNightSky() {
     depthWrite: false,
     blending: THREE.AdditiveBlending,
   });
+
+export function createNightSky() {
+  const domeMaterial = skyMaterial();
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(DOME_RADIUS, 48, 24), domeMaterial);
+  dome.name = "NightSkyDome";
+  // first of the transparent things (palm leaves, glass...), behind everything else
+  dome.renderOrder = -10;
+  dome.frustumCulled = false;
+
+  const starMaterial = starsMaterial();
   const stars = new THREE.Points(starField(), starMaterial);
   stars.name = "NightSkyStars";
   stars.renderOrder = -9;

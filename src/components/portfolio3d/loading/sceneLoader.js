@@ -7,7 +7,7 @@ import { mergeStaticMeshes, staticMeshes } from "./mergeStaticMeshes";
 import { createDepthFirst } from "./createDepthFirst";
 import { KEEP_SEPARATE, PLANT_CORNER } from "../scene/model/houseNodes";
 import { printBook } from "../scene/model/bookPages";
-import { CURTAIN, LEAVES, bendLeaves, makeSolid } from "../scene/model/leaves";
+import { LEAVES, bendLeaves, repairPlant } from "../scene/model/leaves";
 import { hangClips, hangTelevision, lightDoorLock, nameSkillScreens } from "../scene/model/screens";
 import { applyBakedLight, plainOf } from "../daylight/bakedLight";
 import { unpackSky } from "./skyTexture";
@@ -62,8 +62,16 @@ let modelPromise = null;
 let envPromise = null;
 let carPromise = null;
 
+const once = (load) => {
+  let promise = null;
+  return () => (promise ??= load());
+};
+
+/** What the house is made of. It is here long before its shape. */
+export const loadDescription = once(() => new FileLoader().setResponseType("json").loadAsync(HOUSE_SHAPE.description));
+
 // the two panoramas of the living room: raw data (not colors), small enough to wait for
-async function loadRoomViews() {
+export const loadRoomViews = once(async () => {
   const loader = new TextureLoader();
   const entries = await Promise.all(
     Object.entries(ROOM_VIEW_URLS).map(async ([key, url]) => {
@@ -74,19 +82,19 @@ async function loadRoomViews() {
     }),
   );
   return Object.fromEntries(entries);
-}
+});
 
 // A shape: a small description that servers compress well, and the geometry.
 const downloadShape = (urls, onProgress) =>
   Promise.all([
-    new FileLoader().setResponseType("json").loadAsync(urls.description),
+    urls === HOUSE_SHAPE ? loadDescription() : new FileLoader().setResponseType("json").loadAsync(urls.description),
     new FileLoader().setResponseType("arraybuffer").loadAsync(urls.geometry, onProgress),
   ]);
 
 async function unpackShape(loader, [description, geometry]) {
-  description.buffers[0].uri = URL.createObjectURL(new Blob([geometry]));
-  const gltf = await loader.parseAsync(description, "");
-  URL.revokeObjectURL(description.buffers[0].uri);
+  const uri = URL.createObjectURL(new Blob([geometry]));
+  const gltf = await loader.parseAsync({ ...description, buffers: [{ ...description.buffers[0], uri }] }, "");
+  URL.revokeObjectURL(uri);
   return gltf;
 }
 
@@ -109,13 +117,6 @@ function gatherPlants(house) {
   plants.traverse((mesh) => mesh.material?.name === LEAVES && bendLeaves(mesh));
 }
 
-// before the light is on them: every copy of the material is made after this one
-function repairPlants(house) {
-  house.traverse(({ material }) => {
-    if (material?.name === LEAVES) makeSolid(material);
-    if (material?.name === CURTAIN) material.metalness = 0; // cloth, the model said metal
-  });
-}
 
 // The first download has no walls for what is behind the camera and nothing for the rooms one does
 // not see: only the shadow they throw, as bare triangles. Until the rooms are there.
@@ -243,7 +244,8 @@ export function loadHouseModel() {
         lightMaps = createLightMaps();
         gltf.bakedLight = { ...lightMaps, ...views };
         hangShade(gltf.scene);
-        repairPlants(gltf.scene);
+        // before the light is on them: every copy of the material is made after this one
+        gltf.scene.traverse(({ material }) => repairPlant(material));
         applyBakedLight(gltf.scene, lightMaps);
         gatherPlants(gltf.scene);
         // one mesh per material (draw calls are the main cost per frame)
@@ -311,6 +313,7 @@ export function loadEnvironmentMap() {
 // already started them with the HTML, these fetches just pick them up).
 export function preloadSceneAssets() {
   if (typeof window === "undefined") return;
+  downloadYard();
   loadHouseModel();
   loadCar();
   loadEnvironmentMap();

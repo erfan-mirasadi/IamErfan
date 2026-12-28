@@ -17,7 +17,7 @@ const YARD_BYTES = yard.reduce((sum, [, bytes]) => sum + bytes, 0);
 // One frame hands about this many pixels to the graphics card. Behind the loader nobody sees a
 // frame that stops, so there it is about being ready sooner. Later it is a strip of a large
 // picture or a few small ones: a whole large one held up a frame for 60 ms, right beside the car.
-const PIXELS_PER_FRAME = { hidden: 4e6, seen: 512 * 1024 };
+const PIXELS_PER_FRAME = { loading: 8e6, lines: 2e6, real: 512 * 1024 };
 
 const missing = new Set(yard.map(([url]) => url)); // what the first view still waits for
 const waiting = []; // downloaded and unpacked, on the way to the graphics card
@@ -25,8 +25,10 @@ const surfaces = new Map(); // url -> the textures that show it
 const unpacked = new Map(); // url -> its picture, for surfaces that come later than it
 let bytesHere = 0;
 
-let hung;
-const house = new Promise((resolve) => (hung = resolve));
+/** Unpacks pictures the way GLTFLoader does it: off the main thread where the browser can. */
+export let unpackPicturesWith;
+const unpacker = new Promise((resolve) => (unpackPicturesWith = resolve));
+let isHung = false; // the house is here, and it is known which surface wants which picture
 
 /** 0..1, and 1 only when everything the first view needs is really on the house. */
 export const paintProgress = () => (missing.size ? Math.min(0.99, bytesHere / YARD_BYTES) : 1);
@@ -48,14 +50,13 @@ async function bring([url, bytes], priority) {
   try {
     const blob = await fetchPicture(url, priority);
     if (missing.has(url)) bytesHere += bytes;
-    const loader = await house;
-    // unpacked the way GLTFLoader does it: off the main thread where the browser can
+    const loader = await unpacker;
     const address = URL.createObjectURL(blob);
     const picture = await loader.loadAsync(address);
     URL.revokeObjectURL(address);
     unpacked.set(url, picture.isTexture ? picture.image : picture);
     if (surfaces.has(url)) waiting.push({ url, textures: [...surfaces.get(url)] });
-    else missing.delete(url); // nothing that is there yet shows it
+    else if (isHung) missing.delete(url); // nothing that is there yet shows it
   } catch (error) {
     console.warn("[Loader] a surface keeps its blur", error);
     missing.delete(url);
@@ -63,7 +64,8 @@ async function bring([url, bytes], priority) {
 }
 
 /** What the first view needs. Resolves, like the others, when all of it is there and unpacked. */
-export const downloadYard = () => Promise.all(yard.map((picture) => bring(picture, "high")));
+export const downloadYard = () => (yardIsHere ??= Promise.all(yard.map((picture) => bring(picture, "high"))));
+let yardIsHere = null;
 /** What the round window shows, sharp. */
 export const downloadWindow = () => Promise.all(early.map((picture) => bring(picture, "low")));
 /** The light of all the rooms, nobody may go in without it. */
@@ -108,7 +110,9 @@ export function hangPictures(scene, maps, loader) {
       }
     }
   });
-  hung(loader);
+  unpackPicturesWith(loader); // if nobody did it earlier
+  isHung = true;
+  for (const url of missing) if (unpacked.has(url) && !surfaces.has(url)) missing.delete(url);
 }
 
 const AS_IT_IS = { premultiplyAlpha: "none", colorSpaceConversion: "none" };
@@ -129,14 +133,14 @@ function hangWhole(gl, { url, textures }) {
 // there the surface keeps its blur, then all that show the picture share it.
 let filling = null;
 
-function startFilling(gl, job) {
+function startFilling(gl, job, atOnce) {
   const image = unpacked.get(job.url);
   const fresh = job.textures[0].clone();
   fresh.source = new Source(image);
   fresh.source.dataReady = false; // only the memory for now
   fresh.needsUpdate = true;
   gl.initTexture(fresh);
-  filling = { ...job, image, fresh, row: 0, rows: Math.max(1, Math.floor(PIXELS_PER_FRAME.seen / image.width)), strip: null };
+  filling = { ...job, image, fresh, row: 0, rows: Math.max(1, Math.floor(atOnce / image.width)), strip: null };
   cutNextStrip(filling);
 }
 
@@ -188,16 +192,16 @@ function fillNextStrip(gl, job) {
 }
 
 /** Every frame: gives the next pictures to the graphics card, never so many that the frame stops. */
-export function showNextPictures(gl, seen) {
-  let left = seen ? PIXELS_PER_FRAME.seen : PIXELS_PER_FRAME.hidden;
+export function showNextPictures(gl, phase) {
+  const atOnce = PIXELS_PER_FRAME[phase];
+  let left = atOnce;
   if (filling) left -= fillNextStrip(gl, filling);
   while (waiting.length && !filling && left > 0) {
-    const { width, height } = unpacked.get(waiting[0].url);
-    const pixels = width * height;
-    const large = seen && pixels > PIXELS_PER_FRAME.seen;
-    // it only makes sense to cut what is unpacked already
-    if (large && unpacked.get(waiting[0].url) instanceof ImageBitmap) return startFilling(gl, waiting.shift());
-    if (pixels > left && left < PIXELS_PER_FRAME[seen ? "seen" : "hidden"]) return; // the next frame starts with it
+    const image = unpacked.get(waiting[0].url);
+    const pixels = image.width * image.height;
+    // only what is unpacked already can be cut
+    if (pixels > atOnce && image instanceof ImageBitmap) return startFilling(gl, waiting.shift(), atOnce);
+    if (pixels > left && left < atOnce) return; // the next frame starts with it
     hangWhole(gl, waiting.shift());
     left -= pixels;
   }

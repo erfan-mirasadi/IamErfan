@@ -1,12 +1,11 @@
 "use client";
 
-import { Suspense, use, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Object3D } from "three";
-import { useFrame } from "@react-three/fiber";
-import HouseModel from "./model/HouseModel";
+import { useFrame, useThree } from "@react-three/fiber";
 import { useFilm } from "./film";
 import { useSharpness } from "./useSharpness";
-import { loadHouseModel } from "../loading/sceneLoader";
+import { startEarly } from "../loading/earlyStart";
 import { HOUSE_AT } from "../place";
 import { daylight } from "../daylight/daylight";
 import { ADAPT, NIGHT, SUN, adapted, blendInto, captureDay, mix } from "../daylight/lighting";
@@ -16,10 +15,11 @@ const BEAM = { color: "#ffc98a", strength: 0.16 };
 const SUN_LENGTH = Math.hypot(...SUN.from);
 const SUN_POSITION = SUN.aim.map((v, i) => v + (SUN.from[i] / SUN_LENGTH) * SUN.distance);
 
+/** The light on the house and the film it is seen on. They are here before the house is. */
 export default function HouseScene({ blueprint }) {
-  use(loadHouseModel());
   useSharpness();
-  const { motionBlur, bloom, vignette } = useFilm(blueprint);
+  const film = useFilm(blueprint);
+  const { motionBlur, bloom, vignette } = film;
 
   // day <-> night for the house lights and post effects: colors and intensities only
   // (uniforms), never adding or hiding a light, so nothing has to recompile
@@ -64,6 +64,13 @@ export default function HouseScene({ blueprint }) {
     vignette.darkness = mix(day.vignette, NIGHT.vignette, night);
   });
 
+  // with the lights in place the shaders can be made
+  const get = useThree((state) => state.get);
+  useEffect(() => {
+    const { gl, scene, camera } = get();
+    startEarly(gl, scene, camera, film);
+  }, [get, film]);
+
   return (
     <group position={HOUSE_AT}>
       {/* The only light computed live: the sun. Everything else (sky, bounces, lamps,
@@ -91,11 +98,6 @@ export default function HouseScene({ blueprint }) {
       <primitive object={beam} />
       {/* only for what has no baked light: terrace plants, railing, vines */}
       <ambientLight ref={fillRef} color={"#e8b880"} intensity={0.8} />
-
-      {/* main scene content */}
-      <Suspense fallback={null}>
-        <HouseModel />
-      </Suspense>
     </group>
   );
 }

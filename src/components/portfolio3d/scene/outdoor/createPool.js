@@ -110,9 +110,14 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
-export function createPool() {
+export function poolMaterial() {
   const material = new ShaderMaterial({ name: "Pool", vertexShader, fragmentShader });
   material.uniforms = { ...facadeUniforms, ...carUniforms, uSplash: splash }; // shared with the wall and the car, so not a copy
+  return material;
+}
+
+export function createPool() {
+  const material = poolMaterial();
   const geometry = new PlaneGeometry(POOL.right - POOL.left, POOL.front - POOL.back).rotateX(-Math.PI / 2);
   const mesh = new Mesh(geometry, material);
   mesh.name = "Pool";

@@ -50,18 +50,24 @@ export const HOUSE_MAPS = {
 // HTML instead of waiting for the JS bundle to boot. three's FileLoader uses fetch()
 // (cors + same-origin credentials), so they must be `as="fetch"` + crossOrigin="anonymous"
 // or the browser would download everything twice.
+// They come in this order and after the code: that arrived last, although nothing can start
+// without it, because browsers put a file for fetch() before a script.
 export const SCENE_PRELOADS = [
   HOUSE_SHAPE.description,
+  `${DRACO_DECODER_PATH}draco_wasm_wrapper.js`,
+  `${DRACO_DECODER_PATH}draco_decoder.wasm`,
   HOUSE_SHAPE.geometry,
   CAR_SHAPE.description,
   CAR_SHAPE.geometry,
-  `${DRACO_DECODER_PATH}draco_wasm_wrapper.js`,
-  `${DRACO_DECODER_PATH}draco_decoder.wasm`,
 ].map((href) => ({ href, as: "fetch", crossOrigin: "anonymous" }));
 // three's image loaders read these through an <img crossorigin="anonymous">
 for (const href of [ENV_MAP_URL, CAR_GOLD_URL, CAR_LAMPS_URL, ...Object.values(ROOM_VIEW_URLS)]) {
   SCENE_PRELOADS.push({ href, as: "image", crossOrigin: "anonymous" });
 }
+
+// the pictures of the first view (loading/pictures.js), so the line is never idle in between
+for (const [href] of Object.values(YARD_MAPS)) SCENE_PRELOADS.push({ href, as: "fetch", crossOrigin: "anonymous" });
+for (const file of SCENE_PRELOADS) file.fetchPriority = "low";
 
 // Files whose download progress drives the real part of the loading bar
 export const TRACKED_ASSETS = {

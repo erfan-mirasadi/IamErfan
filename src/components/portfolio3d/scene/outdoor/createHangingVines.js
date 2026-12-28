@@ -153,7 +153,7 @@ const FRAGMENT_SKY = /* glsl */ `
   }
 `;
 
-function leafMaterial() {
+export function ivyMaterial() {
   const material = new THREE.MeshStandardMaterial({
     side: THREE.DoubleSide,
     roughness: 0.52, // ivy leaves are waxy: a soft glint, not a shine
@@ -336,7 +336,7 @@ export function createHangingVines() {
   const sky = openTo(v(0, 0.55, 0.83).normalize(), parts, 0.72);
 
   const geometry = leafGeometry();
-  const material = leafMaterial();
+  const material = ivyMaterial();
   const mesh = new THREE.InstancedMesh(geometry, material, parts.length);
   const leaves = new Float32Array(parts.length * 4);
   parts.forEach(({ matrix, color, edge, phase }, i) => {

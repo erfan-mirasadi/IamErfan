@@ -75,19 +75,8 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
-/** The headlights on the lens. One draw call, in the space of the car. */
-export function createFlare() {
-  const geometry = new InstancedBufferGeometry();
-  geometry.setAttribute("position", new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
-  geometry.setIndex([0, 1, 2, 0, 2, 3]);
-  // every lamp has its own veil, but the bounces of a pair are one
-  const all = PARTS.flatMap((part) => (part[0] === GHOST ? [between(0, 1), between(2, 3)] : LAMPS).map((lamp) => [lamp, part]));
-  const attribute = (size, value) => new InstancedBufferAttribute(new Float32Array(all.flatMap(value)), size);
-  geometry.setAttribute("lamp", attribute(3, ([lamp]) => lamp));
-  geometry.setAttribute("part", attribute(4, ([, part]) => part.slice(0, 4)));
-  geometry.setAttribute("tint", attribute(3, ([, part]) => part[4]));
-  geometry.instanceCount = all.length;
-  const material = new ShaderMaterial({
+export const flareMaterial = () =>
+  new ShaderMaterial({
     name: "CarFlare",
     vertexShader,
     fragmentShader,
@@ -103,6 +92,20 @@ export function createFlare() {
     blendSrcAlpha: ZeroFactor,
     blendDstAlpha: OneFactor,
   });
+
+/** The headlights on the lens. One draw call, in the space of the car. */
+export function createFlare() {
+  const geometry = new InstancedBufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
+  geometry.setIndex([0, 1, 2, 0, 2, 3]);
+  // every lamp has its own veil, but the bounces of a pair are one
+  const all = PARTS.flatMap((part) => (part[0] === GHOST ? [between(0, 1), between(2, 3)] : LAMPS).map((lamp) => [lamp, part]));
+  const attribute = (size, value) => new InstancedBufferAttribute(new Float32Array(all.flatMap(value)), size);
+  geometry.setAttribute("lamp", attribute(3, ([lamp]) => lamp));
+  geometry.setAttribute("part", attribute(4, ([, part]) => part.slice(0, 4)));
+  geometry.setAttribute("tint", attribute(3, ([, part]) => part[4]));
+  geometry.instanceCount = all.length;
+  const material = flareMaterial();
   const mesh = new Mesh(geometry, material);
   mesh.name = "Headlight flare";
   mesh.frustumCulled = false;

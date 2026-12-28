@@ -32,7 +32,7 @@ import { answer, touch, wouldAnswer } from "../portfolio3d/touch";
 
 const WAVE_REACH = 58; // meters: further than anything in the house
 const IDLE = 2600; // ms without moving, then the lens closes and leaves the picture alone
-const DRAWING = 1.1; // seconds: the house never draws itself faster, even if everything is there
+const DRAWING = 0.85; // seconds: the house never draws itself faster, even if everything is there
 const damp = (from, to, smoothing, dt) => from + (to - from) * (1 - Math.exp(-dt / smoothing));
 
 const _box = new Box3();

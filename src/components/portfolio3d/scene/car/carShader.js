@@ -246,8 +246,8 @@ const lens = /* glsl */ `
     vec2 box = abs( q ) * HALF - HALF + 0.0125;
     float rim = length( max( box, 0.0 ) ) + min( max( box.x, box.y ), 0.0 ) - 0.0125;
     float pixel = fwidth( rim );
-    float frame = smoothstep( - 0.0072 - pixel * 0.5, - 0.0072 + pixel * 0.5, rim );
-    float dark = 0.92 * smoothstep( - 0.0088 - pixel, - 0.0083, rim ) * ( 1.0 - frame ) + 0.35 * smoothstep( - 0.0135, - 0.0083, rim );
+    float frame = smoothstep( - 0.0056 - pixel * 0.5, - 0.0056 + pixel * 0.5, rim );
+    float dark = 0.85 * smoothstep( - 0.0072 - pixel, - 0.0066, rim ) * ( 1.0 - frame ) + 0.40 * smoothstep( - 0.0150, - 0.0066, rim );
 
     // upright ribs, pressed deeper above and below than in the middle. Too far away to be seen one
     // by one they only blur
@@ -264,15 +264,30 @@ const lens = /* glsl */ `
     glass *= glass; // back to light, near enough
     float grey = luminance( glass );
     vec3 light = uSkyLight + uSunLight * 0.055;
-    float bright = luminance( light );
-    vec3 color = mix( vec3( bright ), light, 0.3 ) * mix( vec3( grey ), glass, 0.8 ) * ( 0.75 + 1.5 * grey ) * 1.9;
-    // where two ribs meet there is a fine line, dark on one side and full of sky on the other
-    float line = smoothstep( 0.55, 1.0, abs( across ) ) * fine * deep;
-    color = color * ( 1.0 - 0.45 * line * step( 0.0, across ) ) + light * 0.16 * line * step( across, 0.0 );
+    // That is how it left the factory. Forty-five years later the silver has gone dull: what it
+    // mirrors has soft edges, nothing is black or white any more, and every flute of the glass
+    // breaks it up a little differently
+    float flute = q.x * 23.0 + ( outer ? 0.8 * q.y * smoothstep( 0.3, 0.9, q.x ) : 0.0 );
+    float over = fract( flute ) * 2.0 - 1.0;
+    float near = 1.0 - smoothstep( 0.25, 0.6, fwidth( q.x ) * 23.0 );
+    float own = fract( sin( floor( flute ) * 12.9898 + ( outer ? 4.1 : 0.0 ) ) * 43758.5 ) - 0.5;
+    vec2 worn = p + vec2( over * 0.045, own * 0.09 * deep ) * near;
+    worn = ( clamp( worn * 0.5 + 0.5, smallest * 4.0, 1.0 - smallest * 4.0 ) + tile ) * 0.5;
+    vec3 silver = mix( textureLod( uLamps, worn, 1.6 ).rgb, textureLod( uLamps, worn, 3.4 ).rgb, 0.45 );
+    silver = mix( vec3( luminance( silver ) ), silver, 0.62 ) * ( 1.0 + 0.16 * own * near );
+    silver = 0.13 + 0.62 * silver;
+    vec3 color = mix( vec3( luminance( light ) ), light, 0.15 ) * silver * silver * 1.85;
+    // where two flutes meet there is a fine line
+    float line = smoothstep( 0.45, 1.0, abs( over ) ) * near * deep;
+    color *= 1.0 + line * ( over > 0.0 ? - 0.30 : 0.16 );
+    // the road on the glass: a thin film, and more of it where the rain leaves it behind
+    vec3 grit = texture2D( uDetailMap, at * 3.1 ).xyz;
+    float dust = 0.05 + 0.14 * smoothstep( 0.35, 0.75, grit.z ) + 0.30 * smoothstep( 0.55, 1.0, edge ) * smoothstep( 0.5, - 1.0, q.y );
+    color = mix( color, light * vec3( 0.215, 0.205, 0.185 ), dust );
     // the three small feet the lamp is adjusted with
     vec2 foot = ( vec2( abs( q.x ), q.y ) - vec2( 0.85, - 0.77 ) ) * HALF;
     float ring = length( foot ) - 0.0024;
-    color = mix( color, light * ( 0.10 + 0.28 * smoothstep( - 0.002, 0.002, foot.y - foot.x ) ), 0.75 * ( 1.0 - smoothstep( 0.0004, 0.0004 + pixel, abs( ring ) - 0.0003 ) ) );
+    color = mix( color, light * ( 0.10 + 0.20 * smoothstep( - 0.002, 0.002, foot.y - foot.x ) ), 0.55 * ( 1.0 - smoothstep( 0.0004, 0.0004 + pixel, abs( ring ) - 0.0003 ) ) );
     color *= 1.0 - min( dark, 1.0 );
     // switched on: the whole bowl is full of light, blinding for whoever stands in the beam
     if ( uCarLights > 0.0 ) {
@@ -295,8 +310,9 @@ const lens = /* glsl */ `
       float round1 = clamp( 1.0 + rim / 0.0036, - 1.0, 1.0 ); // 1 on the outside, - 1 at the glass
       vec3 r = reflect( - v, normalize( n + vec3( way * round1 * 0.75, 0.0 ) ) );
       vec3 steel = mix( vec3( luminance( vUnder ) ), vUnder, 0.5 ) * 1.5;
-      steel = 0.62 * mix( steel, skyAt( r, 0.16 ), smoothstep( - 0.2, 0.1, r.y ) );
-      steel += bright * vec3( 0.36, 0.355, 0.34 ) * ( 0.7 + 0.5 * r.y );
+      steel = 0.40 * mix( steel, skyAt( r, 0.16 ), smoothstep( - 0.2, 0.1, r.y ) );
+      steel += luminance( light ) * vec3( 0.20, 0.198, 0.19 ) * ( 0.7 + 0.5 * r.y );
+      steel *= 0.82 + 0.36 * grit.z;
       steel += vec3( 1.0, 0.80, 0.55 ) * uCarLights * 0.5 * saturate( - round1 ); // lit by its own lamp
       color = mix( color, steel * ( 1.0 - smoothstep( - 0.0009, 0.0, rim ) ), frame );
     }

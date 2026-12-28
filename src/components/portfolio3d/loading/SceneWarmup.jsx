@@ -2,8 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { HalfFloatType, WebGLRenderTarget } from "three";
 import { getUi } from "../../blueprint/state";
+import { earlyShaders, makeShaders } from "./earlyStart";
 import { loadingProgress } from "./sceneLoader";
 import { showNextPictures } from "./pictures";
 
@@ -32,25 +32,10 @@ function collectTextures(scene) {
   return [...textures];
 }
 
-/**
- * Compiles the shaders of `object` without stopping the page. EffectComposer draws the scene
- * into a render target, so one is bound here to get exactly the same shader variants (linear
- * output, no tone mapping). `scene`: where its lights are, if it isn't in there yet.
- */
-export async function compileQuietly(gl, object, camera, scene = null) {
-  const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
-  const previousTarget = gl.getRenderTarget();
-  let compiling = Promise.resolve();
-  try {
-    gl.setRenderTarget(target);
-    compiling = gl.compileAsync(object, camera, scene);
-  } catch (error) {
-    console.warn("[Loader] shader warm-up skipped", error);
-  } finally {
-    gl.setRenderTarget(previousTarget);
-  }
-  await Promise.race([compiling.catch(() => {}), delay(WARMUP_TIMEOUT)]);
-  target.dispose();
+/** Makes the shaders of `object`. Whatever happens, it goes on after a while. */
+export function compileQuietly(gl, object, camera, scene = null) {
+  const making = makeShaders(gl, object, camera, scene).catch((error) => console.warn("[Loader] shader warm-up skipped", error));
+  return Promise.race([making, delay(WARMUP_TIMEOUT)]);
 }
 
 /**
@@ -72,8 +57,9 @@ export default function SceneWarmup({ onWarm, onReady }) {
     (async () => {
       const { gl, scene, camera } = get();
 
-      // 1) all shaders
+      // 1) all shaders, most of them are asked for already (earlyStart.js)
       await compileQuietly(gl, scene, camera);
+      await Promise.race([earlyShaders(), delay(WARMUP_TIMEOUT)]);
       if (cancelled) return;
       loadingProgress.warmup = 0.1;
 
@@ -119,11 +105,12 @@ export default function SceneWarmup({ onWarm, onReady }) {
 
   useFrame(({ gl }) => {
     if (framesRef.current < 0) return;
-    showNextPictures(gl, getUi().phase === "real");
+    showNextPictures(gl, getUi().phase);
     if (framesRef.current >= FRAMES_BEFORE_REVEAL) return;
     framesRef.current += 1;
     if (framesRef.current === FRAMES_BEFORE_REVEAL) {
       loadingProgress.ready = true;
+      earlyShaders().then((stage) => stage?.traverse(({ material }) => material?.dispose())); // the real things hold them now
       onReady?.();
     }
   });

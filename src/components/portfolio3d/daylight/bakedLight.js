@@ -257,7 +257,8 @@ function plainCopy(source) {
   return material;
 }
 
-function bakedVariant(source, { light, zone }) {
+/** The version of a material that reads the light baked for one place in the house. */
+export function bakedVariant(source, { light, zone }) {
   const inMap = light === "map";
   const inRoom = zone !== "outside";
   const key = `${source.uuid}|${inMap}|${inRoom}`;
@@ -337,7 +338,7 @@ const quadVertex = /* glsl */ `
   }
 `;
 
-export function createRoomReflections(gl, { dayView, lampView }) {
+export function createRoomReflections(gl, { dayView, lampView }, generator = null) {
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
   quad.frustumCulled = false;
@@ -363,7 +364,7 @@ export function createRoomReflections(gl, { dayView, lampView }) {
       toneMapped: false,
     });
 
-  const pmrem = new THREE.PMREMGenerator(gl);
+  const pmrem = generator ?? new THREE.PMREMGenerator(gl);
   const prefilter = (view) => {
     const { width, height } = view.image;
     const panorama = new THREE.WebGLRenderTarget(width, height, {
@@ -391,7 +392,7 @@ export function createRoomReflections(gl, { dayView, lampView }) {
   const lamp = prefilter(lampView);
   // the same one for good: the things in the lenses wear copies of these materials
   const mixed = (roomView ??= day.clone());
-  pmrem.dispose();
+  if (!generator) pmrem.dispose();
 
   const blend = pass(
     /* glsl */ `

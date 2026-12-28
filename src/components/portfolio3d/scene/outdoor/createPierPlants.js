@@ -14,7 +14,7 @@ const FLOOR_Y = -1.021;
 const WIND = new THREE.Vector2(0.07, 0.035); // house units at the top of a palm
 const PALM_HEIGHT = 3.4;
 
-function windyLeaves(material) {
+export function windyLeaves(material) {
   const leaves = material.clone(); // same textures, only the vertex shader differs
   const time = { value: 0 };
   leaves.onBeforeCompile = (shader) => {
@@ -51,7 +51,7 @@ function windyLeaves(material) {
 
 // Planters of dark cast stone. The kitchen one is glossy white with a yellow print on it, out
 // here in the sun it looked like a plastic bowl.
-function stonePlanter() {
+export function stonePlanter() {
   const material = new THREE.MeshStandardMaterial({ color: "#3b3835", roughness: 0.78, metalness: 0, envMapIntensity: 0.6 });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uDetailMap = facadeUniforms.uDetailMap;
