@@ -6,10 +6,13 @@ import { SCALE, pluckString, tuneStrings } from "./strings";
 // from the left or the right when they look around. While the house is a drawing the music is one
 // too: thin, like out of a small radio. Everybody else only reads `heard`.
 
-const TRACK = [
-  { src: "/music/raven.webm", type: "audio/webm; codecs=opus" },
-  { src: "/music/raven.m4a", type: "audio/mp4" },
+// ?song=2 in the address plays the second one, to compare them on the real site
+const SONGS = ["roscoe", "hollow-crown"];
+const trackOf = (song) => [
+  { src: `/music/${song}.webm`, type: "audio/webm; codecs=opus" },
+  { src: `/music/${song}.m4a`, type: "audio/mp4" },
 ];
+const chosen = () => SONGS[new URLSearchParams(window.location.search).get("song") - 1] ?? SONGS[0];
 const REMEMBER = "music";
 const LOUD = 0.85;
 const PLAYER = new Vector3(-8.1, -0.4, 8.9); // where it comes from, in the world
@@ -120,7 +123,7 @@ function build() {
 const setTracks = () => {
   if (audio.src) URL.revokeObjectURL(audio.src);
   audio.removeAttribute("src");
-  for (const track of TRACK) audio.append(Object.assign(document.createElement("source"), track));
+  for (const track of trackOf(chosen())) audio.append(Object.assign(document.createElement("source"), track));
   audio.load();
 };
 
@@ -296,7 +299,7 @@ export const tune = () => {
   if (graph && wanted) tuneStrings(graph.context);
 };
 
-/** One stroke on a string, in the key of the music. step counts up the scale, 0 is the deepest. */
+/** One stroke on a string. step counts up the scale, 0 is the deepest. */
 export function pluck({ kind, string, step, loudness = 1, later = 0 }) {
   if (!graph || !wanted || graph.context.state !== "running") return false;
   const frequency = SCALE[MathUtils.clamp(Math.round(step), 0, SCALE.length - 1)];

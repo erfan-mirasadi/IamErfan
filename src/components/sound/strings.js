@@ -2,7 +2,7 @@
 // credits in README.md). Every other pitch is that note, played a little faster or slower. It only
 // loads once the visitor stands in front of the instruments.
 
-// A minor, like the music, from a low A up
+// A minor, from a low A up
 const STEPS = [0, 2, 3, 5, 7, 8, 10];
 export const SCALE = Array.from({ length: 22 }, (_, i) => 110 * 2 ** ((12 * Math.floor(i / 7) + STEPS[i % 7]) / 12));
 
