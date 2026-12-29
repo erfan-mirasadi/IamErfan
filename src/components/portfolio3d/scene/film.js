@@ -5,7 +5,12 @@ import {
   BloomEffect,
   EffectComposer,
   EffectPass,
+  HueSaturationEffect,
+  NoiseEffect,
   RenderPass,
+  ToneMappingEffect,
+  ToneMappingMode,
+  VignetteEffect,
 } from "postprocessing";
 import { HalfFloatType, NoToneMapping } from "three";
 import { HazeEffect } from "./HazeEffect";
@@ -25,6 +30,16 @@ function keepBloomSane(material) {
   material.needsUpdate = true;
 }
 
+// The picture of ?look=0, without a look
+function plainPicture() {
+  // bright things roll off softly instead of clipping to flat white
+  const toneMapping = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
+  const color = new HueSaturationEffect({ saturation: 0.14 });
+  const noise = new NoiseEffect({ blendFunction: BlendFunction.COLOR_DODGE });
+  noise.blendMode.opacity.value = 0.04;
+  return [toneMapping, color, noise, new VignetteEffect({ offset: 0.1, darkness: 0.9 })];
+}
+
 // What happens to the picture between the scene and the screen, all of it in one pass.
 // Put together by hand: the React wrapper of this library brings every effect there is, with
 // their pictures, and that was a quarter of the code a visitor had to download.
@@ -42,15 +57,17 @@ export function useFilm(blueprint) {
     const motionBlur = new MotionBlurEffect();
     const bloom = new BloomEffect({ blendFunction: BlendFunction.ADD, intensity: 0.25 });
     keepBloomSane(bloom.luminancePass.fullscreenMaterial);
-    const look = new LookEffect(theLook());
-    const haze = theLook().air ? new HazeEffect(theLook()) : null;
+    const { gain, air } = theLook();
+    const haze = air ? new HazeEffect(air) : null;
+    const look = gain ? new LookEffect(theLook()) : null;
+    const developed = look ? [look] : plainPicture();
 
     // multisampling: smooth edges, paid for by the lights and the refraction pass that are gone
     const composer = new EffectComposer(gl, { multisampling: 4, frameBufferType: HalfFloatType });
     composer.addPass(new RenderPass(scene, camera));
     // the blueprint comes last, so the drawing keeps its exact colour
-    composer.addPass(new EffectPass(camera, ...[motionBlur, haze, bloom, look, blueprint].filter(Boolean)));
-    return { composer, motionBlur, haze, bloom, look };
+    composer.addPass(new EffectPass(camera, ...[motionBlur, haze, bloom, ...developed, blueprint].filter(Boolean)));
+    return { composer, motionBlur, haze, bloom, look, vignette: look ? null : developed.at(-1) };
   }, [gl, scene, camera, blueprint]);
 
   // the composer only resizes its buffers when it is told to: without `dpr` here a lower

@@ -13,12 +13,11 @@ const fragmentShader = /* glsl */ `
   uniform float uContrast;
   uniform float uSaturation;
   uniform float uGold; // how far bright orange goes to yellow, 0 = not at all
-  uniform float uBlack; // how grey the deepest black is
+  uniform vec3 uBlack; // what is left where there is no light
   uniform float uFalloff; // how much less light a lens lets through to its corners
   uniform float uGrain;
-  uniform float uSingle; // how much of it has only one colour
-  uniform vec3 uHue;
-  uniform float uKeep; // how much of the warm lights is left out of that
+  uniform float uMute; // how much is left of the weak colours, the strong ones stay
+  uniform float uTeal; // how far blue goes to green
 
   const mat3 IN = mat3(
     vec3( 0.856627153315983, 0.137318972929847, 0.11189821299995 ),
@@ -53,12 +52,13 @@ const fragmentShader = /* glsl */ `
     // film turns orange light into yellow, not into pink; red things (as much green as blue) stay red
     float warm = max( color.r - color.b, 1e-4 );
     color.g += uGold * smoothstep( 0.1, 0.5, bright ) * max( color.r - color.g, 0.0 ) * clamp( ( color.g - color.b ) / warm, 0.0, 1.0 );
-    color *= mix( uShadows, uLights, smoothstep( 0.05, 0.75, bright ) );
-    #ifdef SINGLE
-      vec3 one = pow( vec3( clamp( dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ), 0.0, 1.0 ) ), uHue );
-      float lamp = smoothstep( 0.06, 0.35, color.r - color.b ); // a lamp in the fog
-      color = mix( color, one, uSingle * ( 1.0 - uKeep * lamp ) );
+    #ifdef GRADED
+      float top = max( max( color.r, color.g ), max( color.b, 1e-4 ) );
+      float strong = 1.0 - min( min( color.r, color.g ), color.b ) / top;
+      color = mix( vec3( bright ), color, mix( uMute, 1.0, smoothstep( 0.3, 0.75, strong ) ) );
+      color += vec3( - 0.1, 0.2, - 0.3 ) * max( color.b - color.r, 0.0 ) * uTeal;
     #endif
+    color *= mix( uShadows, uLights, smoothstep( 0.05, 0.75, bright ) );
     color = uBlack + color * ( 1.0 - uBlack );
     // grain sits in the middle tones, black and white stay clean
     float noise = fract( 52.9829189 * fract( dot( gl_FragCoord.xy + 61.0 * fract( time * 7.31 ), vec2( 0.06711056, 0.00583715 ) ) ) )
@@ -72,46 +72,29 @@ const fragmentShader = /* glsl */ `
 
 export class LookEffect extends Effect {
   constructor(look) {
-    const vector = (value) => new Uniform(new Vector3(...value));
     super("LookEffect", fragmentShader, {
       blendFunction: BlendFunction.SRC,
-      defines: new Map(look.single ? [["SINGLE", "1"]] : []),
+      defines: new Map(look.mute ? [["GRADED", "1"]] : []),
       uniforms: new Map([
-        ["uGain", vector(look.gain[0])],
-        ["uShadows", vector(look.shadows[0])],
-        ["uLights", vector(look.lights[0])],
-        ["uContrast", new Uniform(look.contrast[0])],
-        ["uSaturation", new Uniform(look.saturation)],
-        ["uBlack", new Uniform(look.black[0])],
-        ["uGold", new Uniform(look.gold)],
-        ["uFalloff", new Uniform(look.falloff)],
-        ["uGrain", new Uniform(look.grain)],
-        ["uSingle", new Uniform(0)],
-        ["uHue", vector([1, 1, 1])],
-        ["uKeep", new Uniform(0)],
+        ...["uGain", "uShadows", "uLights", "uBlack"].map((name) => [name, new Uniform(new Vector3(1, 1, 1))]),
+        ...["uContrast", "uSaturation", "uGold", "uFalloff", "uGrain", "uMute", "uTeal"].map((name) => [name, new Uniform(1)]),
       ]),
     });
     this.settings = look;
+    this.expose(0, 1);
   }
 
   /** night, yard: 0..1 */
   expose(night, yard) {
-    const { gain, outside, contrast, black, shadows, lights, single, hue, keep } = this.settings;
-    const set = (name, values) => {
-      const uniform = this.uniforms.get(name);
-      const now = at(values, night);
-      if (uniform.value.isVector3) uniform.value.fromArray(now);
-      else uniform.value = now;
-    };
-    set("uGain", gain);
+    const { outside } = this.settings;
+    for (const [name, uniform] of this.uniforms) {
+      const values = this.settings[name[1].toLowerCase() + name.slice(2)];
+      if (values === undefined) continue;
+      const now = at(values, night, yard);
+      if (!uniform.value.isVector3) uniform.value = now;
+      else if (Array.isArray(now)) uniform.value.fromArray(now);
+      else uniform.value.setScalar(now);
+    }
     this.uniforms.get("uGain").value.multiplyScalar(mix(1, at(outside, night), yard));
-    set("uContrast", contrast);
-    set("uBlack", black);
-    set("uShadows", shadows);
-    set("uLights", lights);
-    if (!single) return;
-    set("uSingle", single);
-    set("uHue", hue);
-    set("uKeep", keep);
   }
 }
