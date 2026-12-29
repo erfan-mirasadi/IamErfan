@@ -85,7 +85,7 @@ vec3 decodeLight( vec3 stored ) {
 
 256 steps over ten stops make every step 2.8% more light than the last. That is about the smallest difference one can see at all, and it is the same everywhere. The second term is there so that zero is really zero.
 
-And because it is an ordinary picture now, ordinary WebP can compress it. That gives 336 KB for the day and 141 KB for the lamps, which are softer and fit into 1024². The sky that everything mirrors is stored the same way. It used to be an `.hdr` file of 1.4 MB and it is 70 KB today.
+And because it is an ordinary picture now, ordinary WebP can compress it. That gives 336 KB for the day and 141 KB for the lamps, which are softer and fit into 1024². The sky that everything mirrors is stored the same way. It used to be an `.hdr` file of 1.4 MB and it is 10 KB today.
 
 One warning: treat such a file like data and not like a photo. No sRGB, no mipmaps so that the islands in the map never run into each other, and no format that thinks in blocks. I [measured what KTX2 does to it](/writing/ktx2-texture-compression-threejs/), and it is not pretty.
 
