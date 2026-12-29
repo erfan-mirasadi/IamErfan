@@ -84,4 +84,4 @@ Codrops Discover, https://tympanus.net/codrops/discover-guidelines/ , is a secon
 
 ## The pictures
 
-Taken from the house as it is on main on 2026-12-29 (commit 74f5447), at 14:00 and 22:00 on the clock of the visitor, always in full sharpness and without the interface. The older `docs/*.jpg` still show the old bicycle, no tar and the old colours, so they do not belong into a form.
+Taken from the house as it is on main on 2026-12-29 (commit 74f5447), at 14:00 and 22:00 on the clock of the visitor, always in full sharpness and without the interface.
