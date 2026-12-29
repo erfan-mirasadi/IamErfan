@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useState, useMemo, useRef } from "react";
+import { Suspense, useCallback, useEffect, useState, useMemo, useRef } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { ScrollControls, useScroll } from "@react-three/drei";
 import * as THREE from "three";
@@ -97,6 +97,14 @@ export default function PortfolioViewer({ assetBytes }) {
   const [sceneReady, setSceneReady] = useState(false);
   const [loadError, setLoadError] = useState(null);
   const blueprint = useBlueprintEffect();
+  const stage = useRef(null);
+
+  // No WebGL, or only a slow one: the Canvas fails inside a promise, so the error boundary never hears of it
+  useEffect(() => {
+    const { current } = stage;
+    current.addEventListener("webglcontextcreationerror", setLoadError, true);
+    return () => current.removeEventListener("webglcontextcreationerror", setLoadError, true);
+  }, []);
 
   const canvasProps = useMemo(
     () => ({
@@ -106,6 +114,9 @@ export default function PortfolioViewer({ assetBytes }) {
         antialias: false,
         preserveDrawingBuffer: false,
         powerPreference: "high-performance",
+        // Drawn by the processor the page freezes for many seconds, and Google's crawler has nothing
+        // else. Allowed while developing, for a machine without a graphics card.
+        failIfMajorPerformanceCaveat: process.env.NODE_ENV === "production",
       },
     }),
     [],
@@ -116,8 +127,9 @@ export default function PortfolioViewer({ assetBytes }) {
 
   return (
     <>
-      {/* The Canvas is mounted once and never unmounted while assets load */}
+      {/* The Canvas is mounted once and stays while assets load */}
       <div
+        ref={stage}
         style={{
           width: "100%",
           height: "100vh",
@@ -125,39 +137,42 @@ export default function PortfolioViewer({ assetBytes }) {
         }}
       >
         <SceneErrorBoundary onError={setLoadError}>
-          <Canvas
-            {...canvasProps}
-            dpr={sharpness.now} // see useSharpness in HouseScene
-            // nothing is drawn while loading, rendering starts after the warm-up
-            frameloop={sceneWarm ? "always" : "never"}
-            onCreated={trustShaders}
-          >
-            <ScrollControls
-              pages={PAGES}
-              damping={SCROLL_DAMPING}
-              maxSpeed={SCROLL_MAX_SPEED}
+          {/* gone after an error: a second try would get the slow context that the first one refused */}
+          {!loadError && (
+            <Canvas
+              {...canvasProps}
+              dpr={sharpness.now} // see useSharpness in HouseScene
+              // nothing is drawn while loading, rendering starts after the warm-up
+              frameloop={sceneWarm ? "always" : "never"}
+              onCreated={trustShaders}
             >
-              <HouseScene blueprint={blueprint} />
-              <Suspense fallback={null}>
-                <group position={HOUSE_AT}>
-                  <HouseModel />
-                </group>
-                {/* before SceneWarmup, so their shaders are compiled behind the loader */}
-                <DayNightController />
-                <TerraceLife />
-                <AnimatedScene onActiveStepUpdate={setActiveStep} />
-                <SmoothKeyboardNavigation />
-                <CameraDragOrbit />
-                <Blueprint effect={blueprint} />
-                <Clips />
-                <Sound effect={blueprint} />
-                <SceneWarmup
-                  onWarm={handleSceneWarm}
-                  onReady={handleSceneReady}
-                />
-              </Suspense>
-            </ScrollControls>
-          </Canvas>
+              <ScrollControls
+                pages={PAGES}
+                damping={SCROLL_DAMPING}
+                maxSpeed={SCROLL_MAX_SPEED}
+              >
+                <HouseScene blueprint={blueprint} />
+                <Suspense fallback={null}>
+                  <group position={HOUSE_AT}>
+                    <HouseModel />
+                  </group>
+                  {/* before SceneWarmup, so their shaders are compiled behind the loader */}
+                  <DayNightController />
+                  <TerraceLife />
+                  <AnimatedScene onActiveStepUpdate={setActiveStep} />
+                  <SmoothKeyboardNavigation />
+                  <CameraDragOrbit />
+                  <Blueprint effect={blueprint} />
+                  <Clips />
+                  <Sound effect={blueprint} />
+                  <SceneWarmup
+                    onWarm={handleSceneWarm}
+                    onReady={handleSceneReady}
+                  />
+                </Suspense>
+              </ScrollControls>
+            </Canvas>
+          )}
         </SceneErrorBoundary>
 
         <Interface activeStep={activeStep} ready={sceneReady} failed={Boolean(loadError)} sizes={assetBytes} />

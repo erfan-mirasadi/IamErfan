@@ -2,7 +2,7 @@
 
 import { Component } from "react";
 
-// Catches anything that kills the 3D scene (model download failed, no WebGL, ...)
+// Catches anything that kills the 3D scene (model download failed, ...)
 // so the Loader can show a retry message instead of leaving a black page.
 export default class SceneErrorBoundary extends Component {
   state = { failed: false };
