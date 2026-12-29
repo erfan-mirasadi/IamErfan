@@ -1,7 +1,7 @@
 import { DoubleSide, FileLoader, ImageLoader, LinearFilter, MeshBasicMaterial, NoColorSpace, TextureLoader } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
-import { HOUSE_SHAPE, ROOMS_SHAPE, ROOMS_BYTES, BICYCLE_SHAPE, CAR_SHAPE, CAR_GOLD_URL, CAR_LAMPS_URL, DRACO_DECODER_PATH, ENV_MAP_URL, ROOM_VIEW_URLS } from "./sceneAssets";
+import { HOUSE_SHAPE, ROOMS_SHAPE, ROOMS_BYTES, BICYCLE_SHAPE, CAR_SHAPE, CAR_GOLD_URL, CAR_LAMPS_URL, CAR_SHADE_URL, CAR_AROUND_URL, DRACO_DECODER_PATH, ENV_MAP_URL, ROOM_VIEW_URLS } from "./sceneAssets";
 import { createLightMaps, downloadLight, downloadRest, downloadWindow, downloadYard, hangPictures } from "./pictures";
 import { mergeStaticMeshes, staticMeshes } from "./mergeStaticMeshes";
 import { createDepthFirst } from "./createDepthFirst";
@@ -10,7 +10,7 @@ import { printBook } from "../scene/model/bookPages";
 import { LEAVES, bendLeaves, repairPlant } from "../scene/model/leaves";
 import { hangClips, hangTelevision, lightDoorLock, nameSkillScreens } from "../scene/model/screens";
 import { applyBakedLight, plainOf } from "../daylight/bakedLight";
-import { unpackSky } from "./skyTexture";
+import { unpackSky, unpackSurroundings } from "./skyTexture";
 
 // ---------------------------------------------------------------------------
 // Raw loading facts. A plain mutable object on purpose: the Loader reads it once
@@ -271,13 +271,16 @@ export function loadCar() {
         downloadShape(CAR_SHAPE, trackDownload("car"))
           .catch(() => downloadShape(CAR_SHAPE, trackDownload("car")))
           .then((files) => unpackShape(shapeLoader, files)),
-        ...[CAR_GOLD_URL, CAR_LAMPS_URL].map((url) => new TextureLoader().loadAsync(url)),
+        ...[CAR_GOLD_URL, CAR_LAMPS_URL, CAR_SHADE_URL].map((url) => new TextureLoader().loadAsync(url)),
+        new ImageLoader().loadAsync(CAR_AROUND_URL).then(unpackSurroundings),
       ]).then(
-        ([gltf, gold, lamps]) => {
+        ([gltf, gold, lamps, shade, around]) => {
           gold.colorSpace = NoColorSpace; // distances
+          shade.flipY = shade.generateMipmaps = false;
+          shade.minFilter = LinearFilter;
           forgetOriginals(gltf);
           markParsed("car");
-          return { scene: gltf.scene, gold, lamps };
+          return { scene: gltf.scene, gold, lamps, shade, around };
         },
         (error) => {
           console.warn("[Loader] the yard stays empty", error);

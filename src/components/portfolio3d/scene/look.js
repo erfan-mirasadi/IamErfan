@@ -46,7 +46,7 @@ export const LOOK = {
     low: { rooms: [[0.56, 0.7, 0.84], [0.03, 0.055, 0.11]], yard: [[0.80, 0.66, 0.56], [0.034, 0.052, 0.10]] }, // its colour at the horizon
     high: { rooms: [[0.17, 0.4, 0.7], [0.042, 0.085, 0.18]], yard: [[0.20, 0.36, 0.60], [0.016, 0.034, 0.085]] }, // and above
     band: [0.05, 0.27], // where the lower colour ends and the higher one begins
-    thick: { rooms: [0.001, 0.004], yard: [0.0025, 0.004] }, // how much of it in a metre
+    thick: { rooms: [0.001, 0.004], yard: [0.001, 0.004] }, // how much of it in a metre
     cover: { rooms: [0.8, 0.3], yard: [1, 0.35] }, // how much of the sky it hides high up
     fade: { rooms: [0.45, 0.2], yard: [0.95, 0.9] }, // and how high that is
     // the clear sky over the roof, from there up

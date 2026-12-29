@@ -21,6 +21,11 @@ export const CAR_SHAPE = {
 };
 export const CAR_GOLD_URL = `/textures/pontiac-gold.webp?v=${pontiac.version}`;
 export const CAR_LAMPS_URL = `/textures/pontiac-lamps.webp?v=${pontiac.version}`;
+// what it takes away from the floor: sun above sky (scripts/pontiac/shade.py)
+export const CAR_SHADE_URL = "/textures/pontiac-shade.webp";
+// what its paint mirrors, day above night (scripts/pontiac/around.mjs)
+export const CAR_AROUND_URL = "/textures/pontiac-around.webp";
+export const CAR_AROUND_WIDTH = 768;
 export const PICTURES_PATH = "/textures/house/";
 export const DRACO_DECODER_PATH = "/draco/";
 // drei's "sunset" preset, packed from public/hdri/venice_sunset_1k.hdr by scripts/lighting
@@ -60,7 +65,7 @@ export const SCENE_PRELOADS = [
   CAR_SHAPE.geometry,
 ].map((href) => ({ href, as: "fetch", crossOrigin: "anonymous" }));
 // three's image loaders read these through an <img crossorigin="anonymous">
-for (const href of [ENV_MAP_URL, CAR_GOLD_URL, CAR_LAMPS_URL, ...Object.values(ROOM_VIEW_URLS)]) {
+for (const href of [ENV_MAP_URL, CAR_GOLD_URL, CAR_LAMPS_URL, CAR_SHADE_URL, CAR_AROUND_URL, ...Object.values(ROOM_VIEW_URLS)]) {
   SCENE_PRELOADS.push({ href, as: "image", crossOrigin: "anonymous" });
 }
 

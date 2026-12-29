@@ -1,6 +1,5 @@
 import { DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, RepeatWrapping } from "three";
 import { createCarMaterials } from "./carShader";
-import { createCarShade } from "./carShade";
 import { carUniforms } from "./carUniforms";
 import { createFlare } from "./createFlare";
 import { LAMP_SIGHT, METER, fromCar } from "./place";
@@ -42,25 +41,26 @@ export function createCar(house, car, sky) {
   shape.renderOrder = -2;
   shape.frustumCulled = false;
   group.add(shape);
-  const shade = createCarShade();
   const flare = createFlare();
   group.add(flare);
   carUniforms.uGold.value = car.gold;
   carUniforms.uLamps.value = car.lamps;
+  carUniforms.uCarShade.value = car.shade;
   carUniforms.uLampSight.value.set(...fromCar(...LAMP_SIGHT));
-  carUniforms.uHouseOrigin.value.setFromMatrixPosition(house.matrixWorld);
   carUniforms.uSky.value = mirrorSky(sky);
+  [carUniforms.uAroundDay.value, carUniforms.uAroundNight.value] = car.around.map(mirrorSky);
 
   return {
     object: group,
-    update(eye, night, gl) {
-      const { uSunLight, uSkyLight, uCarLights } = carUniforms;
+    update(eye, night) {
+      const { uSunLight, uSkyLight, uCarLights, uHouseOrigin } = carUniforms;
+      // not before now: the house gets its place after the car is built
+      uHouseOrigin.value.setFromMatrixPosition(house.matrixWorld);
       uSunLight.value.setRGB(...at(LOOK.outdoors.sun, night));
       uSkyLight.value.setRGB(...at(LOOK.outdoors.sky, night));
       group.visible = eye.z > INSIDE;
       carUniforms.uCarHere.value = group.visible ? 1 : 0;
       if (!group.visible) return;
-      shade.draw(gl);
       carUniforms.uEye.value.copy(eye);
       // they come on when it gets dark, not all at once like the sky
       uCarLights.value = flashed(Math.min(Math.max((night - 0.35) / 0.4, 0), 1));
@@ -68,11 +68,10 @@ export function createCar(house, car, sky) {
     },
     dispose() {
       Object.values(materials).forEach((material) => material.dispose());
-      shade.dispose();
       flare.geometry.dispose();
       flare.material.dispose();
-      carUniforms.uSky.value?.dispose();
-      carUniforms.uSky.value = null;
+      for (const { value } of [carUniforms.uSky, carUniforms.uAroundDay, carUniforms.uAroundNight]) value?.dispose();
+      carUniforms.uSky.value = carUniforms.uAroundDay.value = carUniforms.uAroundNight.value = null;
       carUniforms.uCarHere.value = 0;
     },
   };

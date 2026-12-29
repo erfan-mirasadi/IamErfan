@@ -63,13 +63,14 @@ Then open `http://localhost:3000`. `yarn build` writes the static site.
 | `src/components/portfolio3d/journey.js` | how far to scroll for every part of the walk |
 | `src/components/sound` | the music, the strings and everything that moves with them |
 | `scripts/bicycle`, `scripts/tar`, `scripts/speaker` | build the bicycle, the tar and the loudspeaker out of their outlines |
-| `scripts/pontiac` | builds the car: a 1977 nose, hood and wheels on a body from 1970 |
+| `scripts/pontiac` | builds the car: a 1977 nose, hood and wheels on a body from 1970, its shadow on the floor and what its paint mirrors |
 | `scripts/strings` | cuts the single notes of the tar out of the recording |
 | `scripts/lighting` | calculates the light again after the model changes |
 
 ## Credits
 
 - Car: doors, fenders, roof and windows come from ["1970 Pontiac Firebird Trans Am"](https://sketchfab.com/3d-models/1970-pontiac-firebird-trans-am-192ee303d279425b974ccfe4eb3edfff) by everhard, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), changed. Everything else on it is built in code.
+- Light on the car: ["Forest Slope"](https://polyhaven.com/a/forest_slope) by day and ["Empty Warehouse 01"](https://polyhaven.com/a/empty_warehouse_01) at night, both from Poly Haven, CC0.
 - Tar: ["03-Tar-D4.wav"](https://freesound.org/s/200317/), CC0.
 
 ## Contact

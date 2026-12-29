@@ -38,6 +38,7 @@ export const facadeUniforms = {
   uHaloColor: { value: new THREE.Color("#ffb066") },
   uHaloDay: { value: 0.05 },
   uHaloNight: { value: 0.5 },
+  uLens: { value: new THREE.Vector2(1, 0) }, // where the camera is sharp and how fast that ends, see scene/FocusEffect.js
   uCarHere: carUniforms.uCarHere,
   uCarLights: carUniforms.uCarLights,
   uCarShade: carUniforms.uCarShade,
@@ -47,6 +48,7 @@ export const facadeUniforms = {
 export const facadeHead = /* glsl */ `
   uniform sampler2D uBoardMap;
   uniform sampler2D uVineShade;
+  uniform vec2 uLens;
   uniform float uFacadeTime;
   uniform float uFacadeNight;
   uniform float uFlare;
@@ -360,8 +362,10 @@ export const facadeSurface = /* glsl */ `
         float open = s.size > 0.0 ? smoothstep( soft, - soft, away - s.size ) : 0.0;
         float through = s.size > 0.0 ? smoothstep( soft, - soft, length( s.hole + vec2( dot( slide, around ), dot( slide, outward ) ) ) - s.size ) : 0.0;
         // far away a hole is smaller than a pixel: what is left is how open the metal is
-        float mean = 0.63 * s.ray * s.ray * step( 0.17, s.ray );
-        float melt = smoothstep( 0.25, 0.6, pixel / PITCH );
+        // and there is none next to a joint. The same goes for what the lens does not see sharp
+        float mean = 0.63 * s.ray * s.ray * step( 0.17, s.ray ) * smoothstep( 0.018, 0.045, s.joint );
+        float blurred = max( pixel, uLens.y * max( vViewPosition.z - uLens.x, 0.0 ) * 1.5 );
+        float melt = smoothstep( 0.25, 0.6, blurred / PITCH );
         open = mix( open, mean, melt );
         through = min( open, mix( through, mean * 0.8, melt ) );
 
@@ -392,6 +396,7 @@ export const facadeSurface = /* glsl */ `
     if ( r > RIM ) facadeHalo = HALO * lit * 1.1 / ( 0.02 + far * far * ( facadeFloor ? 0.5 : 1.0 ) + far * 0.12 ) * ( facadeFloor ? 1.1 : 0.42 );
     // what gets past the bronze runs along the wall and dies away slowly
     if ( ! facadeFloor && r > RIM ) facadeHalo += HALO * uFacadeNight * ( 0.40 + 1.6 * max( dot( bumpy, vec3( - outward, 0.0 ) ), 0.0 ) ) * 0.9 / ( 1.0 + 0.9 * far * far );
+    if ( facadeFloor ) facadeHalo *= 0.15 + 0.85 * carSky( p );
     facadeHalo += stringLight( p, bumpy );
   }
 `;

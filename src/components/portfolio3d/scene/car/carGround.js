@@ -2,8 +2,9 @@ import { CAR, LAMPS, METER, STEER, TIRE, YARD_FLOOR, fromCar } from "./place";
 
 const vec3 = (v) => `vec3( ${v.map((n) => n.toFixed(4)).join(", ")} )`;
 
-/** The part of the floor that carShade.js draws the shadow of, in meters of the car: x, z. */
-export const SHADE_AREA = ["vec2( - 7.5, - 4.5 )", "vec2( 2.5, 4.5 )"];
+// the part of the floor that scripts/pontiac/shade.py has baked, in meters of the car: x, z
+const SHADE_FROM = "vec2( - 7.5, - 4.5 )";
+const SHADE_SIZE = "vec2( 10.0, 9.0 )";
 
 const steer = `mat2( ${[Math.cos(STEER), -Math.sin(STEER), Math.sin(STEER), Math.cos(STEER)].map((n) => n.toFixed(4)).join(", ")} )`;
 // from a place on the floor (x, z) to the nearest tire: along it, across it. The front ones are steered
@@ -48,25 +49,16 @@ export const carGround = /* glsl */ `
   // house coordinates -> meters of the car: x forward, y up, z to its right
   vec3 toCar( vec3 p ) { return vec3( ( p.z - ${CAR.z.toFixed(2)} ), p.y - YARD_FLOOR, ${CAR.x.toFixed(2)} - p.x ) / ${METER.toFixed(1)}; }
   ${carShape}
-  // how much of the sky the floor still sees next to the car and under it
-  float carSky( vec3 p ) {
+  // what is left of the light on the floor around it and under it, baked. row: 0 = sun, 1 = sky
+  float carShade( vec3 p, float row ) {
     if ( uCarHere < 0.5 ) return 1.0;
-    vec3 q = toCar( p );
-    vec2 off = abs( q.xz - vec2( - 1.37, 0.0 ) ) - vec2( 2.35, 0.84 );
-    float d = length( max( off, 0.0 ) ) + min( max( off.x, off.y ), 0.0 );
-    float open = smoothstep( - 0.42, 0.75, d );
-    // the tires stand on it
-    float tire = length( max( abs( toTire( q.xz ) ) - vec2( 0.06, ${TIRE.half} - 0.01 ), 0.0 ) );
-    return ( 0.04 + 0.96 * open ) * smoothstep( - 0.03, 0.2, tire );
-  }
-
-  // and how much of the sun gets past it, see carShade.js
-  float carSun( vec3 p ) {
-    if ( uCarHere < 0.5 ) return 1.0;
-    vec2 at = ( toCar( p ).xz - ${SHADE_AREA[0]} ) / ( ${SHADE_AREA[1]} - ${SHADE_AREA[0]} );
+    vec2 at = ( toCar( p ).xz - ${SHADE_FROM} ) / ${SHADE_SIZE};
     vec2 off = abs( at - 0.5 );
-    return max( off.x, off.y ) > 0.5 ? 1.0 : textureLod( uCarShade, at, 0.0 ).r;
+    if ( max( off.x, off.y ) > 0.5 ) return 1.0;
+    return textureLod( uCarShade, vec2( at.x, ( clamp( at.y, 0.004, 0.996 ) + row ) * 0.5 ), 0.0 ).r;
   }
+  float carSun( vec3 p ) { return carShade( p, 0.0 ); }
+  float carSky( vec3 p ) { return carShade( p, 1.0 ); }
 
   // the headlights on a surface: two soft cones, and what they spread to the sides
   float carBeams( vec3 p, vec3 n ) {

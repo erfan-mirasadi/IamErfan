@@ -1,46 +1,9 @@
 """Thin sheets of metal: smooth surfaces from a net of points, cut along lines, with folded edges."""
 import mapbox_earcut
 import numpy as np
-from scipy.interpolate import Akima1DInterpolator, CubicSpline, RegularGridInterpolator
+from scipy.interpolate import RegularGridInterpolator
 from shapely.geometry import box
 from shapely.prepared import prep
-
-
-class Sheet:
-    """A smooth surface through a net of points, net[row][station] = x, y, z."""
-
-    def __init__(self, net, nu, nv, along=None, down=None):
-        net = np.asarray(net, float)
-        rows, stations = net.shape[:2]
-        u = np.r_[0, np.cumsum(np.linalg.norm(np.diff(net, axis=1), axis=2).mean(0))]
-        v = np.r_[0, np.cumsum(np.linalg.norm(np.diff(net, axis=0), axis=2).mean(1))]
-        self.u, self.v = u / u[-1], v / v[-1]
-        self.net = net
-        self.cross = CubicSpline(self.u, net, axis=1)
-        s = np.linspace(0, 1, nu) if along is None else along
-        t = np.linspace(0, 1, nv) if down is None else down
-        self.s, self.t = s, t
-        self.points = self.at(s, t)
-        self.move(0)
-
-    def move(self, way):
-        self.points = self.points + way
-        # the lines of the net are not evenly spaced: without their places every normal would lean a little
-        du = np.gradient(self.points, self.s, axis=1)
-        dv = np.gradient(self.points, self.t, axis=0)
-        n = np.cross(du, dv)
-        self.normals = n / np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-9)
-
-    def at(self, s, t):
-        rows = self.cross(s)  # rows, s, 3
-        return Akima1DInterpolator(self.v, rows, axis=0, method="makima")(t)
-
-    def mesh(self):
-        nv, nu = self.points.shape[:2]
-        i, j = np.meshgrid(np.arange(nv - 1), np.arange(nu - 1), indexing="ij")
-        a = (i * nu + j).ravel()
-        f = np.concatenate([np.stack([a, a + 1, a + nu + 1], 1), np.stack([a, a + nu + 1, a + nu], 1)])
-        return self.points.reshape(-1, 3).copy(), self.normals.reshape(-1, 3).copy(), f
 
 
 def clip(v, n, f, d):

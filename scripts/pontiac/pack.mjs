@@ -31,8 +31,8 @@ const raw = readFileSync(join(work, "pontiac.bin"));
 // the number every material has in the shader (scene/car/carShader.js), and how many millimeters
 // its shape may move. 0: built with as few triangles as it needs, all of them stay
 const KINDS = {
-  paint: [0, 0.24], nose: [0, 0], chrome: [4, 0], stripe: [6, 0], satin: [1, 0.5], black: [2, 1.2], bucket: [3, 0.5], mesh: [3, 0.15], steel: [4, 0.35], rim: [5, 0.4],
-  line: [6, 0.3], rubber: [7, 1], red: [8, 0], amber: [9, 0.4], cabin: [10, 5], glass: [11, 0.5], lens: [12, 0.3],
+  paint: [0, 0.24], nose: [0, 0], chrome: [4, 0], stripe: [6, 0], satin: [1, 0.6], black: [2, 1.2], bucket: [3, 0.5], mesh: [3, 0.15], steel: [4, 0.35], rim: [5, 0.4],
+  line: [6, 0.3], rubber: [7, 1.3], red: [8, 0], amber: [9, 0.4], cabin: [10, 8], glass: [11, 0.5], lens: [12, 0.3],
 };
 const GROUND = -44; // millimeters: the floor under the tires
 // where the camera stands and flies, in millimeters of the car: [from, to], every one with its freedom
@@ -118,7 +118,7 @@ const parts = Object.entries(plan).map(([name, { points, triangles, at, across }
     return { name, kind, position, normal, index, side };
   }
   let fewer = weld(position, normal, index);
-  for (const shift of [0, SLICE / 2, SLICE / 4]) fewer = simplify(position, normal, fewer, error, name === "paint" ? 0.012 : 0.004, shift);
+  for (const shift of [0, SLICE / 2, SLICE / 4]) fewer = simplify(position, normal, fewer, error, name === "paint" ? 0.03 : 0.004, shift);
   return { name, kind, position, normal, index: fewer };
 });
 
@@ -299,7 +299,7 @@ for (const [name, list] of Object.entries(groups)) {
     normal.set(part.normal, first * 3);
     color.set(part.light, first * 4);
     if (!part.finished) for (let i = 0; i < part.count; i++) color[(first + i) * 4 + 2] = part.kind * 20;
-    if (part.side) part.side.forEach((v, i) => (color[(first + i) * 4 + 3] = v * 255));
+    if (part.side) part.side.forEach((v, i) => (color[(first + i) * 4 + 3] = v * 204));
     for (const v of part.index) index.push(v + first);
     first += part.count;
   }

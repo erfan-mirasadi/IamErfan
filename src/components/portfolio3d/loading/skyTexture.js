@@ -4,7 +4,7 @@ import data from "../daylight/bakedLight.data.json";
 // The sunset sky used to be a 1.4MB .hdr file. The same picture is now a 70KB WebP that
 // stores 8 bit logarithms (scripts/lighting/4-pack.mjs), unpacked here into the half
 // floats three wants for lighting and background.
-export function unpackSky(image) {
+function unpackLight(image) {
   const { width, height } = image;
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -32,10 +32,23 @@ export function unpackSky(image) {
     }
   }
 
-  const texture = new DataTexture(pixels, width, height, RGBAFormat, HalfFloatType);
+  return { pixels, width, height };
+}
+
+const lightTexture = ({ pixels, width, height }) => new DataTexture(pixels, width, height, RGBAFormat, HalfFloatType);
+
+export function unpackSky(image) {
+  const texture = lightTexture(unpackLight(image));
   texture.mapping = EquirectangularReflectionMapping;
   texture.minFilter = LinearFilter;
   texture.magFilter = LinearFilter;
   texture.needsUpdate = true;
   return texture;
+}
+
+/** What the car mirrors: [day, night], stored one above the other in the same way. */
+export function unpackSurroundings(image) {
+  const { pixels, width, height } = unpackLight(image);
+  const half = pixels.length / 2; // the night is below, so it comes first here
+  return [pixels.subarray(half), pixels.subarray(0, half)].map((part) => lightTexture({ pixels: part, width, height: height / 2 }));
 }

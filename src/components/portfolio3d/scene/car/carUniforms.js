@@ -3,8 +3,10 @@ import { Color, Vector3 } from "three";
 export const carUniforms = {
   uCarHere: { value: 0 },
   uCarLights: { value: 0 }, // the headlights, 0..1
-  uSky: { value: null },
-  uCarShade: { value: null }, // its shadow on the floor, see carShade.js
+  uSky: { value: null }, // for the pool and the wet boards
+  uAroundDay: { value: null }, // what the paint mirrors
+  uAroundNight: { value: null },
+  uCarShade: { value: null }, // what it takes away from the floor, see carGround.js
   uGold: { value: null },
   uLamps: { value: null },
   uLampSight: { value: new Vector3() },

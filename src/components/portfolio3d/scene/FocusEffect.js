@@ -1,5 +1,6 @@
 import { BlendFunction, Effect, EffectAttribute, ShaderPass } from "postprocessing";
 import { HalfFloatType, MathUtils, ShaderMaterial, Uniform, Vector2, Vector3, WebGLRenderTarget } from "three";
+import { facadeUniforms } from "../daylight/facade";
 import { OPENING_END, opening } from "../opening";
 import { HOUSE_AT } from "../place";
 import { LAMPS, fromCar } from "./car/place";
@@ -8,10 +9,10 @@ import { LAMPS, fromCar } from "./car/place";
 // is a little soft. While the visitor walks past the car the lens lets go of it and closes: the round
 // window and the rooms behind it get sharp together, never one after the other. Once the car is left
 // behind nothing is soft any more, and it costs nothing.
-const OPEN = 0.0046; // of the height of the picture: how far a point very far away is spread
+const OPEN = 0.0027; // of the height of the picture: how far a point very far away is spread
 const NEAR = 0.7; // things in front of the focus never get softer than this part of it
 const LET_GO = [0.1, 0.4]; // of the flight
-const SAMPLES = 14; // every one of them reads four pixels
+const SAMPLES = 9; // every one of them reads four pixels
 
 const place = (point) => new Vector3(...point).add(new Vector3(...HOUSE_AT));
 const NOSE = place(fromCar(...LAMPS[0]));
@@ -95,12 +96,16 @@ const fragmentShader = /* glsl */ `
   uniform sampler2D uSoft;
   uniform float uTall;
   ${circle}
+  float softAt( float depth ) {
+    return smoothstep( 0.4, 1.6, ( depth > 0.99999 ? uFocus.y : circle( - getViewZ( depth ) ) ) * uTall );
+  }
   void mainImage( const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor ) {
     float sky = step( 0.99999, depth );
     outputColor = vec4( inputColor.rgb, sky );
     if ( uFocus.y <= 0.0 ) return;
-    float spread = sky > 0.5 ? uFocus.y : circle( - getViewZ( depth ) );
-    float much = smoothstep( 0.4, 1.6, spread * uTall );
+    // an edge between sharp and soft has no steps: both sides of the pixel count too
+    vec2 next = texelSize * vec2( 0.7, 0.45 );
+    float much = 0.4 * softAt( depth ) + 0.3 * ( softAt( readDepth( uv + next ) ) + softAt( readDepth( uv - next ) ) );
     if ( much <= 0.0 ) return;
     vec4 soft = texture2D( uSoft, uv );
     vec3 color = soft.a > 0.004 ? soft.rgb / soft.a : inputColor.rgb;
@@ -144,11 +149,13 @@ export class FocusEffect extends Effect {
     const t = opening.place / OPENING_END;
     const gone = MathUtils.smootherstep(t, ...LET_GO);
     focus.y = camera ? OPEN * (1 - gone) : 0;
-    if (focus.y < 0.0004) return void (focus.y = 0);
+    if (focus.y < 0.0004) return void (focus.y = facadeUniforms.uLens.value.y = 0);
     camera.getWorldDirection(_way);
     // the eye counts in parts of one: halfway between window and door both are equally soft
     const [nose, window, inside] = [NOSE, WINDOW, INSIDE].map((point) => 1 / Math.max(_to.copy(point).sub(camera.position).dot(_way), 1));
     focus.x = 1 / MathUtils.lerp(nose, (window + inside) / 2, gone);
+    // the same for the wall: how wide a point is spread there, for every unit it lies behind the focus
+    facadeUniforms.uLens.value.set(focus.x, focus.y * 2 * Math.tan(MathUtils.degToRad(camera.fov / 2)));
     this.material.uniforms.uFocus.value.copy(focus);
     this.material.uniforms.uNearFar.value.set(camera.near, camera.far);
     this.pass.render(renderer, inputBuffer, this.target);

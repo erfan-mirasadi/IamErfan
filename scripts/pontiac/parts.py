@@ -7,10 +7,10 @@ from shapely.ops import unary_union
 
 import solid
 from decals import word
+from nose import SEAM
 from rim import rim
 from skin import clip, polygon_distance, soft_outline
 
-SEAM = 704  # where the nose meets the fender
 AXLE, TIRE = 306, 350  # height of the axles, radius of the tires: tall and wide, like on every muscle car
 STEER = np.radians(26)  # it was parked with the wheel turned to the right: so its left rim looks at the camera
 REAR = -2748  # where the back wheels are
@@ -110,7 +110,8 @@ def few(line, error, longest=60.0):
 
 def stripe(points, normals):
     """A gold line: points[across][along]. The fourth number of a point runs from 0
-    on one side of it to 1 on the other: the fine lines in it are drawn by carShader.js."""
+    on one side of it to 1 on the other: carShader.js draws the fine lines in it, and leaves a twentieth free on both sides
+    for a soft edge."""
     r, k = points.shape[:2]
     v = np.c_[(points + normals * 0.7).reshape(-1, 3), np.repeat(np.linspace(0, 1, r), k)]
     f = strip(r, k)
@@ -274,18 +275,20 @@ def front(add, nose, skin, LIGHTS, WAY):
     middle, way = (np.c_[np.interp(at, far, q[:, 0]), np.interp(at, far, q[:, 1])] for q in (middle, WAY[k]))
     way /= np.linalg.norm(way, axis=1, keepdims=True)
     thin = np.clip(np.minimum(at / 36, (far[-1] - at) / 44), 0, 1)
-    half = (last - first) / 2 * (1 - (1 - thin) ** 1.9)
+    half = (last - first) / 1.8 * (1 - (1 - thin) ** 1.9)
     p, m = zip(*(skin(middle + way * (half * s)[:, None]) for s in (-1, 0, 1)))
     add("stripe", *stripe(np.array(p), np.array(m)))
-    # on the edge of the bumper, and along the bottom: a wide one with a fine one above it
-    long = np.linalg.norm(np.diff(nose.points[:, 40], axis=0), axis=1).sum()
+    # just above the edge of the bumper, where the camera sees all of it, and along the bottom: a wide one
+    # with a fine one above it. Both end where the corner has turned to the side
     own = [RegularGridInterpolator((nose.t, nose.s), q) for q in (nose.points, nose.normals)]
-    for row, low, high, end in ((10, -2.6, 2.6, SEAM + 2), (len(nose.v) - 4, -7.8, 4.2, SEAM + 10)):
-        line = own[0](np.c_[np.full(len(nose.s), nose.v[row]), nose.s])
+    for row, low, high, end, rows in ((nose.edge, -4.9, 0.1, 884, 5), (nose.bottom(207), -8.5, 4.9, 838, 2)):
+        line = own[0](np.c_[np.full(len(nose.s), row), nose.s])
         line = line[line[:, 0] > end]
         # as few points as it takes to stay on the paint, and more of them around the corner
         s = nose.s[few(line, 0.08)]
-        t = nose.v[row] + np.array([low, high]) / long
+        pace = np.linalg.norm(np.diff(nose.points[:, 40], axis=0), axis=1)
+        # the edge is round: the line bends around it in several strips, or the paint would look through
+        t = row + np.linspace(low, high, rows) / np.interp(row, nose.t[1:], pace / np.diff(nose.t))
         q = np.stack(np.meshgrid(t, s, indexing="ij"), -1)
         n = own[1](q)
         add("stripe", *stripe(own[0](q), n / np.linalg.norm(n, axis=-1, keepdims=True)))
@@ -335,7 +338,7 @@ def lettering(add, nose):
         s = (z - 531) / 146
         q = surface(np.c_[z, (692.4 - 0.6 * s) * (1 - t) + (711.6 - 4.9 * s) * t])
         w, m = q[:, :3], q[:, 3:] / np.linalg.norm(q[:, 3:], axis=1, keepdims=True)
-        add("line", *solid.outward((w + m * 0.3) * [1, 1, -1], m * [1, 1, -1], f), mirror=False)
+        add("line", *solid.outward((w + m * 0.8) * [1, 1, -1], m * [1, 1, -1], f), mirror=False)
 
 
 def arch(add, fender, x):
