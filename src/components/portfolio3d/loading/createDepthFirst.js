@@ -1,12 +1,10 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshBasicMaterial } from "three";
+import { inOrder, piecesOf, writeCorners } from "./mergeStaticMeshes";
 
 // The merged meshes each stretch over the whole house, so nothing sorts them front to back:
 // walls got fully shaded and were then painted over by what stands in front of them. This
 // draws the shape of the house first, into the depth buffer only. After that every pixel is
 // shaded about once. It costs one cheap draw call and saves about a quarter of the frame.
-
-// how much of a surface the terrace shows, see gateView.js
-const shownOf = ({ userData: { shown, behind }, index }) => shown ?? (behind ? 0 : index.count);
 
 /**
  * `meshes`: opaque and static, indexed, all without a place of their own. The result belongs next
@@ -21,21 +19,19 @@ export function* createDepthFirst(meshes) {
   }
   const position = new Float32Array(vertices * 3);
   const index = new Uint32Array(corners);
-  // what the terrace shows comes first here too (gateView.js)
-  const shown = meshes.reduce((sum, { geometry }) => sum + shownOf(geometry), 0);
+  const parts = [];
   let v = 0;
-  let front = 0;
-  let behind = shown;
   for (const { geometry } of meshes) {
     position.set(geometry.attributes.position.array, v * 3);
-    const from = geometry.index.array;
-    const seen = shownOf(geometry);
-    for (let i = 0; i < from.length; i++) index[i < seen ? front++ : behind++] = from[i] + v;
+    for (const piece of piecesOf(geometry)) parts.push({ ...piece, from: geometry.index.array, vertex: v });
     v += geometry.attributes.position.count;
     yield null;
   }
+  // the same order as in the surfaces themselves (gateView.js)
+  parts.sort(inOrder);
   const geometry = new BufferGeometry();
-  geometry.userData.shown = shown;
+  geometry.userData.pieces = writeCorners(index, parts);
+  yield null;
   geometry.setAttribute("position", new BufferAttribute(position, 3));
   geometry.setIndex(new BufferAttribute(index, 1));
 

@@ -68,6 +68,15 @@ function writeInto(into, from, start, name, matrix) {
   }
 }
 
+/** Writes the triangles of `parts` one after the other, and returns where each of them is now. */
+export function writeCorners(index, parts) {
+  let c = 0;
+  return parts.map(({ from, start, count, vertex, sphere, behind }) => {
+    const piece = { start: c, count, sphere, behind };
+    for (let i = start; i < start + count; i++) index[c++] = from[i] + vertex;
+    return piece;
+  });
+}
 // every mesh keeps its numbers the same way, or they can't become one
 const isAlike = (a, b) =>
   !a.isInterleavedBufferAttribute &&
@@ -75,6 +84,22 @@ const isAlike = (a, b) =>
   a.array.constructor === b.array.constructor &&
   a.itemSize === b.itemSize &&
   a.normalized === b.normalized;
+
+/**
+ * The parts a surface was put together from, each with a sphere around it: while the camera looks
+ * elsewhere they can be left out (gateView.js). `behind`: the terrace never shows it.
+ */
+export function piecesOf(geometry) {
+  const { pieces, behind } = geometry.userData;
+  if (pieces) return pieces;
+  if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+  return [{ start: 0, count: geometry.index.count, sphere: geometry.boundingSphere, behind: Boolean(behind) }];
+}
+
+// Across the house, so what is seen at once lies together
+const across = ({ sphere: { center } }) => center.x + center.z;
+/** What the terrace shows comes first. */
+export const inOrder = (a, b) => a.behind - b.behind || across(a) - across(b);
 
 /**
  * Merges the static opaque meshes under `root` per material, in `root`'s space.
@@ -106,15 +131,17 @@ export function* mergeSlowly(root, keepNames, guest = null) {
     const group = usable.filter(({ geometry }) => attributes.every((name) => isAlike(first[name], geometry.attributes[name])));
     if (group.length < 2) continue;
 
-    // what the terrace shows comes first, so out there the rest can be left out (gateView.js)
-    const isBehind = (mesh) => Boolean(mesh.geometry.userData.behind);
-    group.sort((a, b) => isBehind(a) - isBehind(b));
-    let [vertices, corners, shown] = [0, 0, 0];
+    let [vertices, corners] = [0, 0];
+    const parts = [];
     for (const mesh of group) {
-      vertices += mesh.geometry.attributes.position.count;
-      corners += mesh.geometry.index.count;
-      if (!isBehind(mesh)) shown += mesh.geometry.index.count;
+      const { geometry } = mesh;
+      for (const { start, count, sphere, behind } of piecesOf(geometry)) {
+        parts.push({ from: geometry.index.array, start, count, behind, vertex: vertices, sphere: sphere.clone().applyMatrix4(toRoot.get(mesh)) });
+      }
+      vertices += geometry.attributes.position.count;
+      corners += geometry.index.count;
     }
+    parts.sort(inOrder);
 
     const geometry = new BufferGeometry();
     for (const name of attributes) {
@@ -123,18 +150,16 @@ export function* mergeSlowly(root, keepNames, guest = null) {
     }
     const index = vertices > 65535 ? new Uint32Array(corners) : new Uint16Array(corners);
     geometry.setIndex(new BufferAttribute(index, 1));
-    geometry.userData.shown = shown;
 
-    let [v, c] = [0, 0];
+    let v = 0;
     for (const mesh of group) {
       const from = mesh.geometry;
       for (const name of attributes) writeInto(geometry.attributes[name], from.attributes[name], v, name, toRoot.get(mesh));
-      const corner = from.index.array;
-      for (let i = 0; i < corner.length; i++) index[c + i] = corner[i] + v;
       v += from.attributes.position.count;
-      c += corner.length;
       yield null;
     }
+    geometry.userData.pieces = writeCorners(index, parts);
+    yield null;
 
     const mesh = new Mesh(geometry, material);
     mesh.name = `merged:${material.name}`;
