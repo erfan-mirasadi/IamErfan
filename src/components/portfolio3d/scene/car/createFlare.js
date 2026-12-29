@@ -38,12 +38,13 @@ const vertexShader = /* glsl */ `
     float seen = 1.0 - smoothstep( 1.0, 1.25, max( abs( at.x ), abs( at.y ) ) );
     float strength = clip.w > 0.1 ? uCarLights * part.w * into * seen : 0.0;
     float aspect = projectionMatrix[ 1 ][ 1 ] / projectionMatrix[ 0 ][ 0 ];
+    float upright = min( 0.35 + 0.4 * aspect, 1.0 ); // the car is half as big on a phone, so is its glare
     float size = part.z * ( part.x > 1.5 ? 1.0 : clamp( 9.0 / far, 0.3, 1.25 ) );
     vec2 wide = part.x > 0.5 && part.x < 1.5 ? vec2( size * 1.5, size * 0.05 ) : vec2( size );
     vAt = position.xy;
     vLight = vec4( tint * strength, part.x );
     vTurn = lamp.z * 7.0 + at.x * 0.9; // the rays move a little with the camera
-    gl_Position = strength > 0.001 ? vec4( at * part.y + position.xy * wide / vec2( aspect, 1.0 ), 0.0, 1.0 ) : vec4( 2.0, 2.0, 2.0, 1.0 );
+    gl_Position = strength > 0.001 ? vec4( at * part.y + position.xy * wide * upright / vec2( aspect, 1.0 ), 0.0, 1.0 ) : vec4( 2.0, 2.0, 2.0, 1.0 );
   }
 `;
 

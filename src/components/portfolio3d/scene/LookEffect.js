@@ -12,6 +12,7 @@ const fragmentShader = /* glsl */ `
   uniform vec3 uLights; // and of bright ones
   uniform float uContrast;
   uniform float uSaturation;
+  uniform float uGold; // how far bright orange goes to yellow, 0 = not at all
   uniform float uBlack; // how grey the deepest black is
   uniform float uFalloff; // how much less light a lens lets through to its corners
   uniform float uGrain;
@@ -46,6 +47,9 @@ const fragmentShader = /* glsl */ `
     color = pow( color, vec3( uContrast ) );
     float bright = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );
     color = mix( vec3( bright ), color, uSaturation );
+    // film turns orange light into yellow, not into pink; red things (as much green as blue) stay red
+    float warm = max( color.r - color.b, 1e-4 );
+    color.g += uGold * smoothstep( 0.1, 0.5, bright ) * max( color.r - color.g, 0.0 ) * clamp( ( color.g - color.b ) / warm, 0.0, 1.0 );
     color *= mix( uShadows, uLights, smoothstep( 0.05, 0.75, bright ) );
     color = uBlack + color * ( 1.0 - uBlack );
     // grain sits in the middle tones, black and white stay clean
@@ -58,78 +62,29 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
-const SAME = [1, 1, 1];
 /**
- * Four ways to develop the same picture, ?look=1 to ?look=4 in the address.
- * gain, outside, bloom: [day, night]. outside: how much longer the yard is exposed than the rooms.
+ * Developed like an analog film: soft blacks, warm lights, a little grain.
+ * Two values: [day, night]. outside: how much longer the yard is exposed than the rooms.
  * surface, depth: see setRooms() in daylight/bakedLight.js.
  */
-const LOOKS = {
-  // like a good camera without any filter: white is white
-  1: {
-    gain: [[1.32, 1.5, 1.56], [1.68, 1.78, 1.66]],
-    outside: [1.7, 1.25],
-    contrast: 1.5,
-    saturation: 1.22,
-    falloff: 0.5,
-    grain: 0.016,
-    black: 0,
-    shadows: SAME,
-    lights: SAME,
-    bloom: [0.35, 0.4],
-    surface: 0.4,
-    depth: 0.45,
-  },
-  // an analog film: soft blacks, warm lights, a little grain
-  2: {
-    gain: [[1.45, 1.47, 1.38], [1.95, 1.95, 1.75]],
-    outside: [1.7, 1.2],
-    contrast: 1.55,
-    saturation: 1.12,
-    falloff: 0.9,
-    grain: 0.036,
-    black: 0.035,
-    shadows: [0.95, 1.01, 1.05],
-    lights: [1.04, 1, 0.92],
-    bloom: [0.6, 0.6],
-    surface: 0.4,
-    depth: 0.5,
-  },
-  // the last hour of the sun
-  3: {
-    gain: [[1.6, 1.45, 1.18], [2.15, 2, 1.65]],
-    outside: [1.8, 1.15],
-    contrast: 1.68,
-    saturation: 1.24,
-    falloff: 0.7,
-    grain: 0.016,
-    black: 0,
-    shadows: [0.95, 0.98, 1.08],
-    lights: [1.04, 1, 0.94],
-    bloom: [0.5, 0.5],
-    surface: 0.4,
-    depth: 0.7,
-  },
-  // bright and clean, like the photos of architects
-  4: {
-    gain: [[1.75, 2, 2.14], [2.25, 2.42, 2.3]],
-    outside: [1.7, 1.2],
-    contrast: 1.38,
-    saturation: 1.26,
-    falloff: 0.2,
-    grain: 0.006,
-    black: 0,
-    shadows: SAME,
-    lights: SAME,
-    bloom: [0.25, 0.35],
-    surface: 0.25,
-    depth: 0.55,
-  },
+const FILM = {
+  gain: [[1.45, 1.47, 1.39], [2.1, 2.07, 1.92]],
+  outside: [1.7, 1.08],
+  contrast: [1.62, 1.75],
+  saturation: 1.14,
+  gold: 0.35,
+  falloff: 0.9,
+  grain: 0.03,
+  black: [0.03, 0.02],
+  shadows: [0.97, 1, 1.06],
+  lights: [1.03, 1, 0.93],
+  bloom: [0.5, 0.28],
+  surface: 0.4,
+  depth: 0.5,
 };
-/** The one from the address, or null: then the picture is made like before. */
+/** ?look=0 in the address shows the picture without it, to compare: null then. */
 export function chosenLook() {
-  const number = new URLSearchParams(window.location.search).get("look");
-  return LOOKS[number] ? new LookEffect(LOOKS[number]) : null;
+  return new URLSearchParams(window.location.search).get("look") === "0" ? null : new LookEffect(FILM);
 }
 
 class LookEffect extends Effect {
@@ -141,9 +96,10 @@ class LookEffect extends Effect {
         ["uGain", vector(look.gain[0])],
         ["uShadows", vector(look.shadows)],
         ["uLights", vector(look.lights)],
-        ["uContrast", new Uniform(look.contrast)],
+        ["uContrast", new Uniform(look.contrast[0])],
         ["uSaturation", new Uniform(look.saturation)],
-        ["uBlack", new Uniform(look.black)],
+        ["uBlack", new Uniform(look.black[0])],
+        ["uGold", new Uniform(look.gold)],
         ["uFalloff", new Uniform(look.falloff)],
         ["uGrain", new Uniform(look.grain)],
       ]),
@@ -153,8 +109,10 @@ class LookEffect extends Effect {
 
   /** night, yard: 0..1 */
   expose(night, yard) {
-    const { gain, outside } = this.settings;
+    const { gain, outside, contrast, black } = this.settings;
     const open = mix(1, mix(...outside, night), yard);
     this.uniforms.get("uGain").value.fromArray(gain[0].map((value, i) => mix(value, gain[1][i], night) * open));
+    this.uniforms.get("uContrast").value = mix(...contrast, night);
+    this.uniforms.get("uBlack").value = mix(...black, night);
   }
 }
