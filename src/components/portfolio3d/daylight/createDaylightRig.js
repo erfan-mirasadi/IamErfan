@@ -3,7 +3,7 @@ import { ADAPT, BAKED, NIGHT, adapted, mix, mixAll } from "./lighting";
 import { createRoomReflections, placeBakedLight, setBakedLight } from "./bakedLight";
 import { createNightSky } from "./createNightSky";
 import { takeReflections } from "../loading/earlyStart";
-import { tinted } from "../scene/looks";
+import { theLook, tinted } from "../scene/looks";
 
 const SMOOTHING = 0.35; // seconds: the switch starts at once and settles in about a second
 const PEEK = 0.45; // how far the light leans over while the pointer is on the switch
@@ -54,7 +54,10 @@ export function createDaylightRig(gl, house) {
       daylight.houseZ = state.camera.position.z - origin.z;
 
       const { scene } = state;
-      const background = mix(adapted(daylight.houseZ, ADAPT.sky), NIGHT.background, night);
+      let background = mix(adapted(daylight.houseZ, ADAPT.sky), NIGHT.background, night);
+      // a sky is painted over it out there: where it still shines through, at the edge of a leaf, it must not be brighter
+      const { oneLight } = theLook();
+      if (oneLight) background *= mix(1, oneLight.behind, (ADAPT.sky - adapted(daylight.houseZ, ADAPT.sky)) / (ADAPT.sky - 1));
       // also re-apply if something else (e.g. <Environment>) reset the scene values
       if (scene.backgroundIntensity !== appliedBackground || background !== appliedBackground) {
         scene.backgroundIntensity = appliedBackground = background;

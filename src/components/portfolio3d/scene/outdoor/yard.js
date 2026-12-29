@@ -72,9 +72,9 @@ export function createYard(house) {
   upright(wall, FLOOR_Y - 0.03, WALL.under + 0.15, WALL.front); // behind the ledge: from below one looks up there
   upright(ledge, WALL.under, WALL.top, WALL.ledge);
   // a joint in the wall kept a line of light from the room behind it, and the end of the house shows
-  // the bright side of a panel: both covered with the same wall
-  upright(wall, FLOOR_Y - 0.03, WALL.under + 0.02, WALL.front + 0.004, JOINT - 0.06, JOINT + 0.06);
-  upright(wall, FLOOR_Y - 0.03, WALL.under + 0.02, WALL.front + 0.02, WALL.right - 0.06, WALL.right + 0.06);
+  // the bright side of a panel in front of the wall, so thin that its depth is not exact: both covered with the same wall
+  upright(wall, FLOOR_Y - 0.03, WALL.under + 0.02, WALL.front + 0.1, JOINT - 0.06, JOINT + 0.06);
+  upright(wall, FLOOR_Y - 0.03, WALL.under + 0.02, WALL.front + 0.1, WALL.right - 0.06, WALL.right + 0.06);
 
   const object = new THREE.Group();
   for (const [material, piece] of pieces) {

@@ -48,6 +48,7 @@ export function createTerrace(house, car, sky) {
       if (pool) pool.object.visible = pontiac.object.visible;
       facadeUniforms.uFacadeTime.value = time;
       facadeUniforms.uFacadeNight.value = night;
+      facadeUniforms.uYardNight.value = night;
     },
     dispose() {
       parts.forEach((part) => part.dispose());

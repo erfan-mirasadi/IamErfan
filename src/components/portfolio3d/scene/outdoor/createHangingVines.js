@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { facadeUniforms, OUTSIDE_SUN, VINE_SHADE, WALL_Z } from "../../daylight/facade";
+import { facadeUniforms, VINE_SHADE, WALL_Z } from "../../daylight/facade";
+import { inYardLight, OUTSIDE_SUN } from "../../daylight/yardLight";
 
 // Ivy that spills over the roof edges of the house front. Every leaf is a real one: a small
 // folded shape with five lobes that hangs from a stem by its stalk, turned to the light like
@@ -166,6 +167,7 @@ export function ivyMaterial() {
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>\n${VERTEX_HEAD}`)
       .replace("#include <project_vertex>", VERTEX_PLACE);
+    inYardLight(shader, "vHousePlace", "yardSun( vHousePlace ) * vOpen.x");
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\n${FRAGMENT_HEAD}`)
       .replace("#include <color_fragment>", FRAGMENT_COLOR)

@@ -4,6 +4,7 @@ import { PLANTERS } from "../scene/outdoor/planters";
 import { carGround } from "../scene/car/carGround";
 import { carUniforms } from "../scene/car/carUniforms";
 import { flare } from "../touch";
+import { ONE_LIGHT, yardHead, yardUniforms } from "./yardLight";
 
 // What the outside of the house is made of. The model's own pictures are too small for a wall
 // that fills the screen, so out here every surface is written in the shader instead, in real
@@ -15,8 +16,6 @@ import { flare } from "../touch";
 
 const PORTAL = [-3.77, 1.91]; // middle of the round window (house coordinates)
 export const WALL_Z = 12.1; // front of the wall
-// later in the day than in the rooms: the light rakes over the wall instead of hitting it flat
-export const OUTSIDE_SUN = new THREE.Vector3(-0.56, 0.47, 0.682);
 // the piece of wall that uVineShade covers, see outdoor/createHangingVines.js
 export const VINE_SHADE = { x: -4.2, y: 1.4, width: 13, height: 4.9, pixels: 1024 };
 
@@ -33,8 +32,9 @@ export const facadeUniforms = {
   uFacadeSketch: { value: 0 }, // 1 while the house is still a drawing, see Blueprint.jsx
   uMusic: { value: 0 }, // 1 while music plays: the light behind the wall follows it, see sound/Sound.jsx
   uBands: { value: new Float32Array(11) }, // how loud, from the bass to the cymbals
-  uWallColor: { value: new THREE.Color("#3c3d41") },
-  uFloorColor: { value: new THREE.Color("#6a5a4c") },
+  // blackened steel and wet oak. Before there was one light they had to be brighter than that
+  uWallColor: { value: new THREE.Color(ONE_LIGHT ? "#57524c" : "#3c3d41") },
+  uFloorColor: { value: new THREE.Color(ONE_LIGHT ? "#5b5148" : "#6a5a4c") },
   uBronzeColor: { value: new THREE.Color("#4f4a46") },
   uHaloColor: { value: new THREE.Color("#ffb066") },
   uHaloDay: { value: 0.05 },
@@ -42,6 +42,7 @@ export const facadeUniforms = {
   uCarHere: carUniforms.uCarHere,
   uCarLights: carUniforms.uCarLights,
   uCarShade: carUniforms.uCarShade,
+  ...yardUniforms,
 };
 
 export const facadeHead = /* glsl */ `
@@ -66,7 +67,7 @@ export const facadeHead = /* glsl */ `
   const float RIM = 1.767; // radius of the bronze
   const float WALL_Z = ${WALL_Z.toFixed(2)};
   const float RIM_Z = 12.2;
-  const vec3 OUTSIDE_SUN = vec3( ${OUTSIDE_SUN.toArray().map((n) => n.toFixed(3)).join(", ")} );
+  ${yardHead}
 
   ${carGround}
 
@@ -189,7 +190,12 @@ export const facadeHead = /* glsl */ `
       dark = max( dark, 0.75 * burst );
       color = mix( color, uHaloColor, 0.6 * burst );
     }
-    return color * breath * mix( 0.045, 1.45, dark ) * light;
+    #ifdef ONE_LIGHT
+      // a few lamps hang behind the metal, so no two spots of it are lit alike
+      return color * breath * mix( 0.016, 1.45, dark ) * light;
+    #else
+      return color * breath * mix( 0.045, 1.45, dark ) * light;
+    #endif
   }
 
   // where the sun's ray through this point meets the plane of the wall
@@ -197,10 +203,43 @@ export const facadeHead = /* glsl */ `
 
   float facadeSun = 0.0; // how much sun gets here past the leaves and the portal
   // the low sun glances over the wall, a little weaker towards the sea
+  #ifdef ONE_LIGHT
+  float wallSun( vec2 at ) { return yardSun( vec3( at, WALL_Z ) ); }
+  // the corner where the wall meets the floor sees less of the sky, and the last hand's breadth nearly none
+  float skyOnFloor( vec3 p ) {
+    float d = max( p.z - ( p.x > 1.25 ? 10.84 : WALL_Z ), 0.0 );
+    return ( 0.5 + 0.5 * d / length( vec2( d, 6.3 ) ) ) * ( 0.35 + 0.65 * smoothstep( 0.0, 0.45, d ) );
+  }
+  // the palms keep a part of the sun: a round crown and the pot under it
+  float palmSun( vec3 p ) {
+    float light = 1.0;
+    if ( p.x < - 1.5 || p.z > 18.0 ) return light;
+    for ( int i = 0; i < ${POTS.length}; i ++ ) {
+      float size = POTS[ i ].z;
+      vec3 to = vec3( POTS[ i ].x, YARD_FLOOR + 1.95 * size, POTS[ i ].y ) - p;
+      float along = dot( to, OUTSIDE_SUN );
+      if ( along < 0.0 ) continue;
+      float off = length( to - OUTSIDE_SUN * along );
+      float leaves = 0.62 * smoothstep( 1.25 * size, 0.35 * size, off );
+      vec3 low = vec3( to.x, to.y - 1.45 * size, to.z );
+      along = dot( low, OUTSIDE_SUN );
+      float pot = 0.95 * smoothstep( 0.52 * size, 0.40 * size, length( low - OUTSIDE_SUN * along ) );
+      light *= ( 1.0 - leaves ) * ( 1.0 - pot );
+    }
+    return light;
+  }
+  #else
   float wallSun( vec2 at ) { return 0.56 + 0.2 * smoothstep( 4.0, - 16.0, at.x ); }
+  #endif
   // palm leaves between the sun and the terrace, moving in the wind. The wall stays clear of them
   float leafLight( vec3 p ) {
     vec2 at = alongSun( p, WALL_Z );
+    #ifdef ONE_LIGHT
+    float light = yardSun( p );
+    if ( light < 0.01 ) return 0.0;
+    light *= palmSun( p );
+    if ( p.z < WALL_Z + 0.11 ) light *= smoothstep( 5.1, 5.0, p.y ); // the shadow of the roof edge
+    #else
     float light = wallSun( at );
     if ( p.z > 12.7 || p.y < - 0.98 ) {
       vec2 sway = vec2( sin( uFacadeTime * 0.7 + at.y * 0.6 ) + 0.4 * sin( uFacadeTime * 1.9 + at.x * 1.3 ), 0.5 * sin( uFacadeTime * 0.9 + at.x * 0.8 ) ) * 0.012;
@@ -210,6 +249,7 @@ export const facadeHead = /* glsl */ `
       light = ( 1.0 - near * 0.94 ) * ( 1.0 - far * 0.75 );
       if ( light < 0.05 ) return light;
     }
+    #endif
     vec2 ivy = ( at - vec2( ${VINE_SHADE.x.toFixed(2)}, ${VINE_SHADE.y.toFixed(2)} ) ) / vec2( ${VINE_SHADE.width.toFixed(2)}, ${VINE_SHADE.height.toFixed(2)} );
     if ( ivy.x > 0.0 && ivy.y > 0.0 && ivy.x < 1.0 && ivy.y < 1.0 ) {
       ivy.x += sin( uFacadeTime * 1.25 + at.x * 2.0 + at.y ) * 0.0016 * ( 1.0 - ivy.y );
@@ -217,6 +257,14 @@ export const facadeHead = /* glsl */ `
     }
     return light;
   }
+
+  #ifdef ONE_LIGHT
+    #define SUN_ON_FLOOR( p ) yardSun( p )
+    #define SUN_ON_CAR yardSun( vPlace )
+  #else
+    #define SUN_ON_FLOOR( p ) 0.55
+    #define SUN_ON_CAR mix( leafLight( vPlace ), 1.0, 0.35 )
+  #endif
 
   float portalLight( vec3 p ) {
     float reach = length( alongSun( p, RIM_Z ) - PORTAL );
@@ -251,13 +299,27 @@ export const facadeSurface = /* glsl */ `
       // ---- floor: wet dark boards running to the sea
       facadeFloor = true;
       vec4 board = boards( p.zx, dpx.zx, dpy.zx );
-      float wet = smoothstep( 0.42, 0.62, grainAt( p.xz * 0.045, 0.045, pixel ).z * 0.5 + 0.5 + board.z * 0.05 );
-      diffuseColor.rgb = uFloorColor * ( 1.0 + board.z * 0.55 ) * mix( 1.0, 0.62, wet );
-      diffuseColor.rgb *= 1.0 - board.w * 0.85;
-      roughnessFactor = mix( 0.56 - board.z * 0.12, 0.2, wet );
+      #ifdef ONE_LIGHT
+        // it rained an hour ago: the water stays longest where many feet have walked, and every
+        // board dries at its own pace, so the wet ends at the joints and not in blots
+        float dries = hash1( vec2( floor( p.x / BOARD ), floor( p.z / LONG + hash1( vec2( floor( p.x / BOARD ), 3.7 ) ) * 7.0 ) ) );
+        float damp = 0.9 * grainAt( p.xz * 0.021 + 0.3, 0.021, max( pixel, 0.9 ) ).z + 0.6 * grainAt( p.xz * 0.075, 0.075, max( pixel, 0.3 ) ).z;
+        float wet = smoothstep( - 0.45, 0.55, damp + ( dries - 0.5 ) * 0.4 + board.z * 0.15 );
+        diffuseColor.rgb = uFloorColor * ( 1.0 + board.z * 0.6 + ( dries - 0.5 ) * 0.22 ) * mix( 1.0, 0.6, wet );
+        diffuseColor.rgb *= 1.0 - board.w * 0.9;
+        roughnessFactor = mix( 0.60 - board.z * 0.14, 0.27, wet );
+      #else
+        float wet = smoothstep( 0.42, 0.62, grainAt( p.xz * 0.045, 0.045, pixel ).z * 0.5 + 0.5 + board.z * 0.05 );
+        diffuseColor.rgb = uFloorColor * ( 1.0 + board.z * 0.55 ) * mix( 1.0, 0.62, wet );
+        diffuseColor.rgb *= 1.0 - board.w * 0.85;
+        roughnessFactor = mix( 0.56 - board.z * 0.12, 0.2, wet );
+      #endif
       float under = 1.0;
       for ( int i = 0; i < ${POTS.length}; i ++ ) under *= smoothstep( 0.32, 1.15, length( p.xz - POTS[ i ].xy ) / POTS[ i ].z );
       facadeShade = mix( 0.22, 1.0, under ) * carSky( p );
+      #ifdef ONE_LIGHT
+        facadeShade *= skyOnFloor( p );
+      #endif
       metalnessFactor = 0.0;
       // far away the grain is smaller than a pixel: it would only sparkle
       slope = vec3( board.y, 0.0, board.x * 0.4 ) * mix( 0.28, 0.05, wet ) * ( 1.0 - smoothstep( 0.003, 0.010, pixel ) );
@@ -286,6 +348,24 @@ export const facadeSurface = /* glsl */ `
       roughnessFactor = 0.42;
       vec2 bump = vec2( 0.0 );
       facadeSheet = 1.0;
+      #ifdef ONE_LIGHT
+        // steel that was burnt black and then stood in the weather for some years: clouds of
+        // brown and blue grey, rain that ran down from the roof, dust where the floor splashes
+        metalnessFactor = 0.18;
+        vec3 clouds = grainAt( q.xy * 0.045 + 0.17, 0.045, pixel );
+        vec3 spots = grainAt( q.xy * 0.19 + 0.4, 0.19, pixel );
+        vec3 rough1 = grainAt( q.xy * 0.9, 0.9, pixel );
+        float ran = grainAt( vec2( q.x * 0.55, q.y * 0.028 ), 0.55, pixel ).z * 0.6 + grainAt( vec2( q.x * 1.7, q.y * 0.05 ), 1.7, pixel ).z * 0.4;
+        float from = smoothstep( - 1.5, 5.2, q.y );
+        float rain = smoothstep( 0.05, 0.75, ran + 0.25 * from ) * ( 0.25 + 0.75 * from );
+        float tone1 = clouds.z * 0.34 + spots.z * 0.24 + rough1.z * 0.16;
+        diffuseColor.rgb = uWallColor * max( 1.0 + tone1, 0.25 ) * mix( vec3( 1.0 ), vec3( 0.60, 0.62, 0.66 ), rain );
+        diffuseColor.rgb = mix( diffuseColor.rgb, uWallColor * vec3( 1.35, 1.24, 1.08 ), 0.45 * smoothstep( - 0.35, - 1.02, p.y + spots.z * 0.3 ) );
+        if ( side && p.x < - 6.0 ) diffuseColor.rgb *= 0.12; // the cut end of a panel, a hair wide: a joint, not a line of light
+        roughnessFactor = clamp( 0.58 - 0.16 * clouds.z - 0.14 * rain + 0.12 * rough1.z, 0.28, 0.9 );
+        bump = rough1.xy * 0.10 + spots.xy * 0.07 + clouds.xy * 0.05;
+        facadeShade = ( 0.30 + 0.70 * smoothstep( 0.0, 0.55, p.y - YARD_FLOOR ) ) * ( flat3.z > 0.7 && p.z < 12.21 ? 0.55 + 0.45 * smoothstep( 5.12, 4.85, p.y ) : 1.0 );
+      #endif
       if ( max( facing.z, max( facing.x, facing.y ) ) < 0.95 ) { // the rounded rail along the roof is powder coated
         metalnessFactor = 0.2;
         roughnessFactor = 0.75;
@@ -302,9 +382,18 @@ export const facadeSurface = /* glsl */ `
         // brushed from the portal outward, no sheet hangs quite like the next one
         vec3 brush = grainAt( vec2( s.angle * SHEET * 6.0, r * 0.05 ), 1.2, pixel );
         float tone = tilt - 0.5;
-        diffuseColor.rgb *= 0.82 + 0.36 * tilt + brush.z * 0.12;
-        roughnessFactor += tone * 0.12 + brush.z * 0.06;
-        bump = vec2( tone, fract( tilt * 7.31 ) - 0.5 ) * 0.09;
+        #ifdef ONE_LIGHT
+          diffuseColor.rgb *= 0.86 + 0.28 * tilt + brush.z * 0.10;
+          roughnessFactor += tone * 0.10;
+          bump += vec2( tone, fract( tilt * 7.31 ) - 0.5 ) * 0.07;
+          // no sheet is cut and hung to the hair: along a joint one stands out and the next one lies in its shade
+          float lip = smoothstep( 0.05, 0.0, s.joint ) * step( RIM + 0.04, r );
+          diffuseColor.rgb *= 1.0 - 0.30 * lip;
+        #else
+          diffuseColor.rgb *= 0.82 + 0.36 * tilt + brush.z * 0.12;
+          roughnessFactor += tone * 0.12 + brush.z * 0.06;
+          bump = vec2( tone, fract( tilt * 7.31 ) - 0.5 ) * 0.09;
+        #endif
 
         // the joints, never thinner than a pixel but fainter instead
         float wide = max( 0.0055, pixel * 0.7 );
@@ -329,7 +418,13 @@ export const facadeSurface = /* glsl */ `
         metalnessFactor *= 1.0 - open;
         roughnessFactor = mix( roughnessFactor, 0.8, open );
         facadeSheet = 1.0 - open;
-        facadeGlow = lightBehind( r, s.number ) * ( through + 0.30 * ( open - through ) + joint * 1.2 );
+        #ifdef ONE_LIGHT
+          vec2 lampAt = vec2( s.angle * 1.4, r * 0.9 );
+          float hot = 0.45 + 1.1 * smoothstep( 0.2, 0.85, grainAt( lampAt * 0.13, 0.13, pixel ).z * 0.5 + 0.5 );
+          facadeGlow = lightBehind( r, s.number ) * hot * ( through + 0.30 * ( open - through ) + joint * 0.5 * uFacadeNight );
+        #else
+          facadeGlow = lightBehind( r, s.number ) * ( through + 0.30 * ( open - through ) + joint * 1.2 );
+        #endif
       }
       slope = top ? vec3( bump.x, 0.0, bump.y ) : ( side ? vec3( 0.0, bump.y, bump.x ) : vec3( bump, 0.0 ) );
       // the light behind the bronze
@@ -338,6 +433,9 @@ export const facadeSurface = /* glsl */ `
     normal = normalize( normal + ( viewMatrix * vec4( slope, 0.0 ) ).xyz );
     vec3 bumpy = inverseTransformDirection( normal, viewMatrix );
     if ( facadeFloor && uCarLights > 0.0 ) facadeBeams = vec3( 1.0, 0.86, 0.66 ) * carBeams( p, bumpy );
+    #ifdef ONE_LIGHT
+      facadeBeams *= 0.6;
+    #endif
     // the ring of light washes over the wall and the floor
     vec3 nearest = vec3( PORTAL + outward * RIM, WALL_Z + 0.09 );
     vec3 toRing = nearest - p;
@@ -345,6 +443,11 @@ export const facadeSurface = /* glsl */ `
     float lit = max( dot( bumpy, toRing / max( far, 1e-3 ) ), 0.0 );
     if ( ! facadeFloor ) lit = min( lit, 0.05 + 0.4 * exp( - 2.2 * far ) ); // an edge that looks at the ring
     if ( r > RIM ) facadeHalo = HALO * lit * 1.1 / ( 0.02 + far * far * ( facadeFloor ? 0.5 : 1.0 ) + far * 0.12 ) * ( facadeFloor ? 1.1 : 0.42 );
+    #ifdef ONE_LIGHT
+      // what gets past the bronze runs along the wall and dies away slowly
+      if ( ! facadeFloor && r > RIM ) facadeHalo += HALO * uFacadeNight * ( 0.40 + 1.6 * max( dot( bumpy, vec3( - outward, 0.0 ) ), 0.0 ) ) * 0.9 / ( 1.0 + 0.9 * far * far );
+      facadeHalo += stringLight( p, bumpy );
+    #endif
   }
 `;
 
@@ -369,7 +472,11 @@ export const facadeMirror = /* glsl */ `
       float soft = 0.02 + t * material.roughness * 0.55;
       float inWall = smoothstep( ${WALL_LEFT.toFixed(1)} - soft, ${WALL_LEFT.toFixed(1)} + soft, hit.x ) * ( 1.0 - smoothstep( 5.05 - soft, 5.05 + soft, hit.y ) ) * ( 1.0 - smoothstep( 8.6 - soft, 8.6 + soft, hit.x ) );
       float r = length( hit.xy - PORTAL );
-      vec3 wall = uWallColor * ( bakedLight + sunOutside * 0.62 * wallSun( hit.xy ) / PI );
+      #ifdef ONE_LIGHT
+        vec3 wall = uWallColor * ( uYardSky * 0.6 + uYardSun * OUTSIDE_SUN.z * RECIPROCAL_PI * wallSun( hit.xy ) );
+      #else
+        vec3 wall = uWallColor * ( bakedLight + sunOutside * 0.62 * wallSun( hit.xy ) / PI );
+      #endif
       wall += uWallColor * HALO * 0.42 / ( 0.05 + soft + pow2( max( r - RIM, 0.0 ) ) );
       Sheet s = sheetAt( hit.xy );
       wall += lightBehind( r, s.number ) * 0.5 * s.ray * s.ray;

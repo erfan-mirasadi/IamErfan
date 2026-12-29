@@ -49,7 +49,7 @@ const vertexShader = /* glsl */ `
   vec3 floorGlow( vec3 hit ) {
     float open = carSky( hit );
     vec3 color = uFloorColor * 0.77;
-    color *= uSkyLight * open + uSunLight * OUTSIDE_SUN.y * RECIPROCAL_PI * carSun( hit ) * 0.55 + vec3( 1.0, 0.86, 0.66 ) * carBeams( hit, vec3( 0.0, 1.0, 0.0 ) );
+    color *= uSkyLight * open + uSunLight * OUTSIDE_SUN.y * RECIPROCAL_PI * carSun( hit ) * SUN_ON_FLOOR( hit ) + vec3( 1.0, 0.86, 0.66 ) * carBeams( hit, vec3( 0.0, 1.0, 0.0 ) );
     vec3 ring = vec3( PORTAL.x - hit.x, PORTAL.y - RIM - YARD_FLOOR, WALL_Z + 0.09 - hit.z );
     float far = length( ring );
     color += uFloorColor * 0.8 * HALO * 1.2 * ring.y / far / ( 0.02 + far * far * 0.5 + far * 0.12 );
@@ -130,6 +130,9 @@ const fragmentHead = /* glsl */ `
     vec3 color = vec3( 0.0 );
     if ( uFacadeNight < 0.999 ) {
       vec2 at = vec2( atan( d.z, d.x ) * RECIPROCAL_PI2 + 0.5, asin( clamp( d.y, - 1.0, 1.0 ) ) * RECIPROCAL_PI + 0.5 );
+      #ifdef ONE_LIGHT
+        at.x -= 0.13; // the sun of the picture to where the light comes from
+      #endif
       color = textureLod( uSky, at, log2( max( soft * 325.0, 1.0 ) ) ).rgb * uSkyDay * ( 1.0 - uFacadeNight );
     }
     if ( uFacadeNight > 0.001 ) {
@@ -179,7 +182,7 @@ const fragmentHead = /* glsl */ `
     vec4 board = boards( hit.zx, vec2( soft, 0.0 ), vec2( 0.0, soft ) );
     vec3 color = uFloorColor * ( 1.0 + board.z * 0.55 ) * ( 1.0 - board.w * 0.8 ) * 0.8;
     float open = carSky( hit );
-    color *= uSkyLight * open + uSunLight * OUTSIDE_SUN.y * RECIPROCAL_PI * carSun( hit ) * 0.55 + vec3( 1.0, 0.86, 0.66 ) * carBeams( hit, vec3( 0.0, 1.0, 0.0 ) );
+    color *= uSkyLight * open + uSunLight * OUTSIDE_SUN.y * RECIPROCAL_PI * carSun( hit ) * SUN_ON_FLOOR( hit ) + vec3( 1.0, 0.86, 0.66 ) * carBeams( hit, vec3( 0.0, 1.0, 0.0 ) );
     // the ring of light around the window falls on the boards
     vec3 ring = vec3( PORTAL.x - hit.x, PORTAL.y - RIM - YARD_FLOOR, WALL_Z + 0.09 - hit.z );
     float far = length( ring );
@@ -368,7 +371,7 @@ const fragmentShader = /* glsl */ `
     float ground = vShade.y;
     float faces = dot( n, OUTSIDE_SUN );
     float sun = 0.0;
-    if ( faces > 0.0 && uFacadeNight < 0.98 ) sun = smoothstep( 0.0, 0.1, faces ) * mix( leafLight( vPlace ), 1.0, 0.35 ) * smoothstep( 0.12, 0.5, sky + ground );
+    if ( faces > 0.0 && uFacadeNight < 0.98 ) sun = smoothstep( 0.0, 0.1, faces ) * SUN_ON_CAR * smoothstep( 0.12, 0.5, sky + ground );
     vec3 light = uSkyLight * sky * ( 0.75 + 0.35 * n.z ) + vUnder * ground;
     light += uSunLight * sun * max( faces, 0.0 ) * RECIPROCAL_PI;
     // the glow of the wall on whatever looks at it
@@ -383,6 +386,9 @@ const fragmentShader = /* glsl */ `
     bool letters = kind == 4 && vMeters.z < - 0.255 && vMeters.z > - 0.36 && abs( vMeters.y - 0.585 ) < 0.04 && vMeters.x < 0.95 && vMeters.x > 0.8;
     if ( kind == 9 && vMeters.x > 0.7 ) light += uSkyLight * ( 0.25 + 0.5 * max( n.y, 0.0 ) );
     vec3 result = color * ( 1.0 - metal ) * light;
+    #ifdef ONE_LIGHT
+      if ( kind == 8 ) result += vec3( 0.30, 0.008, 0.008 ) * luminance( uSkyLight ); // red enamel stays red in the shade
+    #endif
     if ( kind == 8 ) result += vec3( 0.10, 0.004, 0.004 ) * uCarLights; // the badge between the lamps
     if ( letters ) result += vec3( 0.34, 0.345, 0.36 ) * uSkyLight;
     if ( kind == 3 ) result += color * uSkyLight * 0.8 * max( n.y, 0.0 ) * smoothstep( 0.05, 0.4, sky );

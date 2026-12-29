@@ -1,5 +1,5 @@
 import { LinearFilter, Mesh, OrthographicCamera, PlaneGeometry, RedFormat, Scene, ShaderMaterial, WebGLRenderTarget } from "three";
-import { OUTSIDE_SUN } from "../../daylight/facade";
+import { OUTSIDE_SUN } from "../../daylight/yardLight";
 import { carShape, SHADE_AREA } from "./carGround";
 import { carUniforms } from "./carUniforms";
 

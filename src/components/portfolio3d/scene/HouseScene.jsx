@@ -67,13 +67,13 @@ export default function HouseScene({ blueprint }) {
     look?.expose(night, yard);
     haze?.settle(night, yard);
     const settings = theLook();
-    bloom.intensity = at(settings.bloom, night);
+    bloom.intensity = at(settings.bloom, night, yard);
     if (vignette) vignette.darkness = at(settings.vignette, night);
     setRooms({
       surface: settings.surface,
       depth: at(settings.depth, night),
       strips: tinted("strips", [1, 1, 1], night),
-      halo: tinted("halo", [1, 1, 1], night),
+      halo: tinted("halo", [1, 1, 1], night, yard),
     });
   });
 

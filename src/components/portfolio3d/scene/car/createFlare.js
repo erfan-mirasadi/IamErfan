@@ -1,6 +1,7 @@
 import { AddEquation, BufferAttribute, CustomBlending, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor, ShaderMaterial, ZeroFactor } from "three";
 import { carUniforms } from "./carUniforms";
 import { LAMPS } from "./place";
+import { theLook } from "../looks";
 
 // What a strong light does inside a real lens, not in the scene: a veil of light around it, fine
 // uneven rays from the blades and the dust on the glass, a thin streak, and the light that bounces
@@ -100,7 +101,10 @@ export function createFlare() {
   geometry.setAttribute("position", new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
   geometry.setIndex([0, 1, 2, 0, 2, 3]);
   // every lamp has its own veil, but the bounces of a pair are one
-  const all = PARTS.flatMap((part) => (part[0] === GHOST ? [between(0, 1), between(2, 3)] : LAMPS).map((lamp) => [lamp, part]));
+  // one light outside (looks.js): a clean lens, only the glare itself is left and less of it
+  const { glare } = theLook().oneLight ?? {};
+  const parts = glare ? PARTS.filter(([kind]) => kind !== GHOST).map(([kind, along, size, strength, tint]) => [kind, along, size, strength * glare, tint]) : PARTS;
+  const all = parts.flatMap((part) => (part[0] === GHOST ? [between(0, 1), between(2, 3)] : LAMPS).map((lamp) => [lamp, part]));
   const attribute = (size, value) => new InstancedBufferAttribute(new Float32Array(all.flatMap(value)), size);
   geometry.setAttribute("lamp", attribute(3, ([lamp]) => lamp));
   geometry.setAttribute("part", attribute(4, ([, part]) => part.slice(0, 4)));

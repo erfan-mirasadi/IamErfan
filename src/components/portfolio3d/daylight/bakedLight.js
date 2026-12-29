@@ -155,7 +155,12 @@ const facadeLights = [
       directLight.direction = ( viewMatrix * vec4( OUTSIDE_SUN, 0.0 ) ).xyz;
       directLight.color = sunOutside;
       float facesSun = smoothstep( 0.0, 0.12, dot( nonPerturbedNormal, directLight.direction ) ) * facadeShade;
+      #ifdef ONE_LIGHT
+        directLight.color = uYardSun;
+        facadeSun = facesSun > 0.0 ? leafLight( vHousePlace ) * portalLight( vHousePlace ) : 0.0;
+      #else
       facadeSun = facesSun > 0.0 ? mix( leafLight( vHousePlace ), 1.0, smoothstep( 16.0, 25.0, vHousePlace.z ) * 0.55 ) * portalLight( vHousePlace ) : 0.0;
+      #endif
       if ( facadeFloor && facadeSun > 0.0 ) facadeSun *= carSun( vHousePlace );
       directLight.color *= facesSun * facadeSun;`,
   ],
@@ -213,7 +218,11 @@ const facadeLight = /* glsl */ `
   vec3 bakedLight = max( readBakedLight(), 0.0 );
   vec3 lightFrom = normalize( ( viewMatrix * vec4( 0.15, 0.9, 0.4, 0.0 ) ).xyz );
   float relief = clamp( 1.0 + 0.9 * dot( normal - nonPerturbedNormal, lightFrom ), 0.35, 1.8 );
-  bakedLight *= mix( 0.36, 1.0, uFacadeNight ); // the sun carries the picture, not the sky
+  #ifdef ONE_LIGHT
+    bakedLight = uYardSky * ( 0.62 + 0.38 * inverseTransformDirection( nonPerturbedNormal, viewMatrix ).y );
+  #else
+    bakedLight *= mix( 0.36, 1.0, uFacadeNight ); // the sun carries the picture, not the sky
+  #endif
   irradiance = ( bakedLight * relief * facadeShade + facadeHalo + facadeBeams ) * PI;
   ${facadeMirror}
 `;

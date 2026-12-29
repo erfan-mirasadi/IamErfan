@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { DECK } from "./yard";
 import { plainOf } from "../../daylight/bakedLight";
+import { inYardLight, ONE_LIGHT } from "../../daylight/yardLight";
 
 // A low concrete curb along the open edges of the terrace, so the floor no longer ends in a
 // paper-thin cut, with a slim metal railing on top. Static merged geometry that reuses
@@ -134,9 +135,22 @@ export function createTerraceRail(house) {
   const curbMaterial = concrete?.clone() ?? standIn({ roughness: 0.9 });
   curbMaterial.color.set("#3a3838"); // as dark as the metal of the walls (daylight/facade.js)
   if (concrete) ownMaterials.push(curbMaterial);
-  const railMaterial =
+  let railMaterial =
     findMaterial(house, RAIL_MATERIAL) ??
     standIn({ color: "#c9cdd1", metalness: 1, roughness: 0.3 });
+  if (ONE_LIGHT) {
+    railMaterial = standIn({ color: "#1d1c1b", metalness: 0.35, roughness: 0.5, envMapIntensity: 0.7 }); // painted black
+    for (const material of [railMaterial, curbMaterial]) {
+      material.onBeforeCompile = (shader) => {
+        shader.vertexShader = shader.vertexShader
+          .replace("#include <common>", "#include <common>\nvarying vec3 vHousePlace;")
+          .replace("#include <project_vertex>", "#include <project_vertex>\nvHousePlace = transformed;");
+        shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vHousePlace;");
+        inYardLight(shader, "vHousePlace");
+      };
+      material.customProgramCacheKey = () => "yard-light";
+    }
+  }
 
   const group = new THREE.Group();
   group.name = "TerraceRail";

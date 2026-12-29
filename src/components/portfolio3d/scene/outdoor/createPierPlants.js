@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { PLANTERS as SPOTS } from "./planters";
 import { facadeUniforms } from "../../daylight/facade";
 import { plainOf } from "../../daylight/bakedLight";
+import { inYardLight } from "../../daylight/yardLight";
 import { PALM_LEAVES as PALM, PALM_PLANTER as PLANTER } from "../model/houseNodes";
 
 // Potted fan palms along the open edges of the front terrace, so the empty side of the
@@ -25,7 +26,7 @@ export function windyLeaves(material) {
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform float uTime;\nuniform vec2 uWind;\nuniform float uFloorY;\nuniform float uPalmHeight;",
+        "#include <common>\nuniform float uTime;\nuniform vec2 uWind;\nuniform float uFloorY;\nuniform float uPalmHeight;\nvarying vec3 vHousePlace;",
       )
       .replace(
         "#include <project_vertex>",
@@ -40,10 +41,13 @@ export function windyLeaves(material) {
           float flutter = sin( uTime * 6.5 + dot( mvPosition.xyz, vec3( 4.1, 3.3, 2.7 ) ) ) * 0.22;
           mvPosition.xz += uWind * ( gust + flutter ) * lift * lift;
         #endif
+        vHousePlace = mvPosition.xyz;
         mvPosition = modelViewMatrix * mvPosition;
         gl_Position = projectionMatrix * mvPosition;
         `,
       );
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vHousePlace;");
+    inYardLight(shader, "vHousePlace");
   };
   leaves.customProgramCacheKey = () => "terrace-palm-wind";
   return { material: leaves, time };
@@ -71,6 +75,7 @@ export function stonePlanter() {
         diffuseColor.rgb *= mix( 0.35, 1.0, smoothstep( ${FLOOR_Y.toFixed(3)}, ${(FLOOR_Y + 0.5).toFixed(3)}, vPlace.y ) ); // darker toward the floor
         roughnessFactor = clamp( roughnessFactor + stone.z * 0.2, 0.3, 1.0 );`,
       );
+    inYardLight(shader, "vPlace");
   };
   material.customProgramCacheKey = () => "terrace-planter";
   return material;
