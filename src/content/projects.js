@@ -2,12 +2,12 @@
 export const PROJECTS = [
   {
     id: "3d-house",
-    name: "The 3D house",
-    title: "The 3D House: an Interactive Three.js Portfolio",
+    name: "The House I Built",
+    title: "The House I Built: an Interactive Three.js Portfolio",
     description:
       "Case study of iamerfan.me: a house you walk through by scrolling, with baked light for day and night, a live drawing shader and a first picture that does not wait for the rooms.",
-    lead: "My portfolio is a house. You scroll past a Trans Am, climb in through a round window and walk from room to room. At night the lamps are on.",
-    short: "My portfolio is a house. You scroll past a Trans Am, climb in through a round window and walk from room to room.",
+    lead: "My portfolio is a house. You scroll past a Trans Am, go inside and walk from room to room. At night the lamps are on.",
+    short: "My portfolio is a house. You scroll past a Trans Am, go inside and walk from room to room.",
     facts: {
       "What I did": "Everything on the web side: light, shaders, camera path, sound, interface, loading",
       "Built with": "Three.js, React Three Fiber, GLSL, Theatre.js, Next.js, Blender",

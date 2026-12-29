@@ -62,7 +62,7 @@ export default function About() {
           <p>
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- the house is a document of its own */}
             My portfolio is <a href="/" data-house>a house you walk through</a>, and <Link href="/work/3d-house/">how it was made</Link>{" "}
-            is written down here. There is a tar in it that you can play, and a bicycle, because my best ideas come at 30 km/h.
+            is written down here. There is a tar in it that you can play, and the bike on which I usually figure out what I couldn’t solve at my desk.
           </p>
           <h2 id="work-with-me">Work with me</h2>
           <p>

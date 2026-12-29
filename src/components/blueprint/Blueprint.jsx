@@ -196,7 +196,12 @@ export default function Blueprint({ effect }) {
         if (ui.open) {
           look.keep.nodes = parts;
           look.keep.t = 1;
-          look.focus.ball = ball;
+          const { stand } = ui.open;
+          const by = stand && find(stand.by)?.matrixWorld;
+          const spot = (place) => (by ? new Vector3(...place).applyMatrix4(by) : null);
+          look.focus.eye = by ? spot(stand.eye) : null;
+          look.focus.play = by ? spot(stand.play) : null;
+          look.focus.ball = by ? { center: spot(stand.at), radius: stand.reach * by.getMaxScaleOnAxis() } : ball;
           look.focus.zoom = ui.open.zoom;
         }
         look.focus.aim = ui.open ? 1 : 0;
@@ -392,7 +397,8 @@ export default function Blueprint({ effect }) {
         if (label.dataset.side !== side) label.dataset.side = side;
       }
     }
-    showAnswers({ free, place, night: daylight.night, hovered: answering.current, camera, size, now });
+    const { play, t: near } = look.focus;
+    showAnswers({ free, play: ui.open && near > 0.97 ? play : null, place, night: daylight.night, hovered: answering.current, camera, size, now });
     const lead = lenses[0];
     const k = lead.r < 1 ? 1 : 1 - Math.exp(-dt / 0.055);
     const speed = Math.hypot(pointer.x - lead.x, pointer.y - lead.y);
@@ -442,7 +448,8 @@ export default function Blueprint({ effect }) {
   return null;
 }
 
-/** Turns the camera to the open thing and zooms in. Runs last, on top of the camera path. */
+/** Turns the camera to the open thing and zooms in. Runs last, on top of the camera path. Only for a
+    thing with its own place to stand (`stand` in things.js) it also leaves the path. */
 const _aim = new Vector3();
 const _turn = new Matrix4();
 export function focusCamera(camera, quaternion, width, height) {
@@ -450,6 +457,7 @@ export function focusCamera(camera, quaternion, width, height) {
   if (!focus.t || !focus.ball) return camera.fov;
   const { center, radius } = focus.ball;
   const ease = focus.t;
+  if (focus.eye) camera.position.lerp(focus.eye, ease);
   const distance = camera.position.distanceTo(center);
   const wide = width > height;
   const fit = (wide ? 1.3 : 1.9 * (height / width) * 0.55) / (focus.zoom ?? 1);

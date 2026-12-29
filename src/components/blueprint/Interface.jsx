@@ -49,7 +49,7 @@ function ClimbIn() {
   const ref = useRef(null);
   useEffect(() => {
     const write = () => {
-      const text = isWaiting() && loadingProgress.rooms < 1 ? `Opening up, ${Math.round(loadingProgress.rooms * 100)}%` : "Scroll to climb in";
+      const text = isWaiting() && loadingProgress.rooms < 1 ? `Opening up, ${Math.round(loadingProgress.rooms * 100)}%` : "Scroll to enter";
       if (ref.current.textContent !== text) ref.current.textContent = text;
     };
     const timer = setInterval(write, 200);
@@ -57,7 +57,7 @@ function ClimbIn() {
   }, []);
   return (
     <p ref={ref} className="bp-scroll">
-      Scroll to climb in
+      Scroll to enter
     </p>
   );
 }
@@ -148,7 +148,7 @@ function Story({ thing }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  const longest = Math.max(...thing.title.split(" ").map((word) => word.length));
+  const longest = Math.max(...thing.title.split(" ").map((word) => word.length + (word.includes("m") ? 0.4 : 0))); // an m is a wide one
   return (
     <section className="bp-story" data-ui data-node={thing.node} role="dialog" aria-modal="true" aria-label={thing.title} onClick={close} onWheel={close}>
       <div onClick={(e) => e.stopPropagation()}>
@@ -167,6 +167,15 @@ function Story({ thing }) {
           <button ref={back} type="button" className="bp-line" onClick={close}>
             Back to the house
           </button>
+          {thing.credits && (
+            <p className="bp-credits">
+              {thing.credits.map(({ name, url }) => (
+                <a key={name} href={url} target="_blank" rel="noopener noreferrer">
+                  {name}
+                </a>
+              ))}
+            </p>
+          )}
         </div>
       </div>
     </section>
@@ -249,8 +258,11 @@ export default function Interface({ activeStep, ready, failed, sizes }) {
         </div>
       )}
       {phase === "real" && !open && !map && <Things step={step} last={last} />}
-      {phase === "real" && !open && !map && (
+      {phase === "real" && (!open || open.stand) && !map && (
         <div id="answers" className="bp-answers" aria-hidden="true">
+          <i />
+          <i />
+          <i />
           <i />
           <i />
           <i />

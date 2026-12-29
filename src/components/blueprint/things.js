@@ -12,30 +12,28 @@ export const PLACES = [
 
 // Nuke and Maya open the same story
 const VFX = {
-  title: "VFX",
+  title: "Before the browser.",
   text: [
-    "Four years in visual effects, as a compositor and as a project manager. Nuke on one screen, Maya on the other.",
-    "It taught me how light, depth and a camera really behave. You are walking through the result.",
+    "I spent four years in visual effects, working as a compositor and project manager.",
+    "Back then, I decided where the camera moved and when.",
+    "Now you do.",
   ],
 };
 
 // and so do the two JavaScript and Next.js stations
 const WEB = {
-  title: "Next.js",
-  text: [
-    "If Three.js is the house, this is the plumbing. Nobody looks at it, and nothing works without it.",
-    "Menu 3D, Sably, Voleryn Labs and the house you are standing in are all built with it.",
-  ],
+  title: "Behind the scenes.",
+  text: ["I use Next.js to turn experiments into working products, complete with accounts, dashboards and real-time data."],
 };
 
-// node = name in the house model
+// node = name in the house model, text = one string per paragraph, \n starts a new line inside of it
 export const THINGS = {
   Key: [
     {
       node: "doorLock",
       label: "Door",
-      title: "Make yourself at home",
-      text: ["I’m Erfan. You’re in now."],
+      title: "Make yourself at home.",
+      text: ["I’m Erfan, a creative developer.", "I needed a place to show my work.\nI got a little carried away."],
     },
   ],
   Garden: [
@@ -43,10 +41,10 @@ export const THINGS = {
       node: "Plants",
       label: "Plants",
       zoom: 0.95,
-      title: "Plants",
+      title: "A little green.",
       text: [
-        "These are my plants. They are still alive, and nobody is more surprised than me.",
-        "Trees, mountains, fresh air: that’s my reset button. Life makes more sense close to nature.",
+        "I spend most of my day looking at pixels.",
+        "Whenever I can, I trade them for mountains, trees and a little silence.",
       ],
     },
   ],
@@ -55,20 +53,28 @@ export const THINGS = {
       node: "setar",
       with: "tar", // they lie side by side and open together
       label: "Tar & Setar",
-      zoom: 0.92,
+      // where one sits to play: in front of the tar and above it, the setar lies behind. Millimeters in the
+      // space of the tar: the eye, what it looks at, how much of it it sees, and the strings one can try
+      stand: { by: "tar", eye: [-400, 170, 820], at: [70, 400, 0], reach: 350, play: [0, 215, 17] },
       title: "Tar & Setar",
       text: [
-        "A tar and a setar, two Persian instruments. Setar, the slim one, means three strings, and it has four. Off by one, long before programming.",
-        "Code has logic, music has soul. I need both. Go ahead, run over the strings of the tar.",
+        "In Persian music, an instrument can answer a singer.",
+        "Sometimes it repeats the melody. Sometimes it has something of its own to say.",
+        "Try the strings. Slide across them to play.",
+      ],
+      // the licence of its sound asks for this
+      credits: [
+        { name: "Tar played by Erfan Hessampour, Berklee BISA", url: "https://remix.berklee.edu/bisa-persian-tar/" },
+        { name: "CC BY 4.0, edited", url: "https://creativecommons.org/licenses/by/4.0/" },
       ],
     },
     {
       node: "Book",
       label: "Book",
       side: "left",
-      title: "Book",
+      title: "Walden.",
       text: [
-        "The open one is Walden: a man moves into a small house in the woods to find out what he really needs.",
+        "Henry David Thoreau built a small house in the woods to see how little he really needed.",
         "I built mine in a browser.",
       ],
     },
@@ -78,17 +84,14 @@ export const THINGS = {
       node: "Bike",
       pin: [1130, -120, 0], // millimeters from the rear axle: between the front spokes, also in sight on a phone
       label: "Bike",
-      title: "Bike",
-      text: ["Who needs therapy when you have a bike?", "My best ideas come at 30 km/h, where I can’t write them down."],
+      title: "30 km/h.",
+      text: ["Somewhere between the open road and the next climb, I usually figure out what I couldn’t solve at my desk."],
     },
     {
       node: "BodyBulding",
       label: "Weights",
-      title: "Weights",
-      text: [
-        "This is where I debug my body. You break it down, then build it up.",
-        "There is no undo in here. You lift it or you don’t.",
-      ],
+      title: "One more rep.",
+      text: ["I like having one part of my day where progress is measured in kilograms."],
     },
   ],
   // from / to: where on the path the screen faces the camera
@@ -100,10 +103,10 @@ export const THINGS = {
       label: "Three.js",
       from: 5.9,
       to: 6.75,
-      title: "Three.js",
+      title: "You’re standing in it.",
       text: [
-        "This whole house runs on it: one camera path, light baked into every wall, and shaders I write by hand.",
-        "The hard part is keeping it quick on a phone. That is the part I like.",
+        "Every reflection, every shadow and every turn of the camera lives inside this browser.",
+        "My favourite challenge is making it all run smoothly on a phone.",
       ],
     },
     {
@@ -112,10 +115,9 @@ export const THINGS = {
       from: 6.3,
       to: 7.3,
       side: "left",
-      title: "React",
+      title: "Behind every interaction.",
       text: [
-        "The way I build everything you can press, from this house to a restaurant’s kitchen screen.",
-        "In Menu 3D one order shows up live for the guest, the waiter, the kitchen and the till.",
+        "React connects what you do to what happens next, from opening this panel to sending an order to a restaurant kitchen.",
       ],
     },
     { node: "ScreenNext", label: "Next.js & JavaScript", from: 7.3, to: 7.95, ...WEB },
@@ -129,8 +131,9 @@ export const THINGS = {
       zoom: 1.35,
       title: "Menu 3D",
       text: [
-        "A QR menu where the dishes are real 3D scans. Guests turn the plate, set it on their own table and order.",
-        "The waiter, the kitchen, the till and the owner see that order at the same moment. Next.js, Supabase and Three.js.",
+        "See it before you order it.",
+        "A restaurant menu built from real 3D scans. Rotate a dish, place it on your table in AR and send your order straight to the kitchen.",
+        "Built with Three.js, Next.js and Supabase.",
       ],
       link: { name: "Visit menu-3d.com", url: "https://menu-3d.com" },
     },
@@ -140,7 +143,8 @@ export const THINGS = {
       label: "Sably",
       title: "Sably",
       text: [
-        "One place to buy and manage digital subscriptions. The shop is the half you see, the admin panel behind it is the other half.",
+        "Behind the storefront.",
+        "A digital subscription platform I built from both sides, from the customer storefront to the dashboard that runs it.",
         "Built with Next.js, Supabase, TanStack Query and Tailwind CSS.",
       ],
       link: { name: "Visit sably.ir", url: "https://www.sably.ir/" },
@@ -152,8 +156,9 @@ export const THINGS = {
       zoom: 1.35,
       title: "Voleryn Labs",
       text: [
-        "Fire, smoke and explosions for VFX artists, simulated in real 3D right in the browser. Nothing gets hurt except the graphics card.",
-        "Then take it to Nuke: multilayer EXR with fire, smoke, depth and motion vectors. Also video with alpha and flipbooks for games. Built on WebGPU.",
+        "Fire, under your direction.",
+        "A browser-based VFX studio for simulating fire, smoke and explosions in real time. Direct the camera and export multilayer EXRs for compositing in Nuke.",
+        "Powered by WebGPU.",
       ],
       link: { name: "Visit Voleryn Labs", url: "https://voleryn-labs.vercel.app/" },
     },
@@ -165,8 +170,9 @@ export const THINGS = {
       zoom: 1.2,
       title: "Paper Menu",
       text: [
-        "The menu of a restaurant that does not exist, on paper that behaves like paper.",
-        "You scroll: wine soaks through the sheet, the cover unfolds, light moves over the pages. Design and code by me, in React Three Fiber.",
+        "A restaurant that doesn’t exist.",
+        "A little experiment in making digital paper feel real. Wine seeps into the page, the cover unfolds, and light follows every crease.",
+        "Designed and developed by me using React Three Fiber.",
       ],
       link: { name: "Visit Paper Menu", url: "https://velin-dor.vercel.app/", unlisted: true }, // only on its button, not in the search data
     },
@@ -176,8 +182,8 @@ export const THINGS = {
       label: "Next one",
       side: "left",
       zoom: 1.35,
-      title: "Next one",
-      text: ["Still being built. The code on this screen is typing itself while you read. Come back soon, you know where the window is."],
+      title: "Your project?",
+      text: ["I’ve left one screen empty.", "Let’s put something interesting on it."],
     },
   ],
 };

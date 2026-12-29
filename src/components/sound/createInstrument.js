@@ -1,20 +1,24 @@
 import { BufferAttribute, BufferGeometry, Color, CustomBlending, Mesh, OneFactor, ShaderMaterial, SrcAlphaFactor, Vector3, ZeroFactor } from "three";
 import { look } from "../blueprint/state";
+import { known } from "../portfolio3d/touch";
+import { HELLO, createMelody } from "./melody";
 import { pluck } from "./sound";
+import { inTune } from "./strings";
 
-// The tar can be played: moving over its strings plucks them. On the body the
-// strings sound open, up the neck every step is one note of the scale.
+// The tar can be played: moving over its strings plucks them. Over the body the strokes play a piece
+// (melody.js), up the neck every step is one note of its scale and the visitor is alone with them.
 
 // strings: from the bridge to the nut, in the space of the node, just in front of the real ones
+// open: how high they sound, in steps of the scale (strings.js). The last one is the high string.
 // across: the way they swing, body: the part of a string that lies over the body, steps: up the neck,
 // hello: seconds until it introduces itself
 const INSTRUMENTS = {
   // three pairs, see STRINGS in scripts/tar/shape.py (millimeters)
   tar: {
     strings: [
-      { bridge: [-14.7, 104, 18.5], nut: [-9.2, 753, 5.7], open: 4 },
-      { bridge: [0, 104, 18.5], nut: [0, 753, 5.7], open: 7 },
-      { bridge: [14.7, 104, 18.5], nut: [9.2, 753, 5.7], open: 9 },
+      { bridge: [-14.7, 104, 18.5], nut: [-9.2, 753, 5.7], open: 0 },
+      { bridge: [0, 104, 18.5], nut: [0, 753, 5.7], open: 4 },
+      { bridge: [14.7, 104, 18.5], nut: [9.2, 753, 5.7], open: 7 },
     ],
     across: [111, 0, 0],
     body: 0.33,
@@ -22,6 +26,7 @@ const INSTRUMENTS = {
     hello: 0.55,
   },
 };
+const DRONE = 0.55; // how loud the deeper strings answer
 const PIECES = 40;
 
 /** A string that sounds is a blur: a spindle, wide in the middle and still at both ends. */
@@ -96,11 +101,25 @@ export function createInstrument(kind) {
   const swing = object.material.uniforms.uSwing.value;
   const before = { x: 0, y: 0 };
   const sides = new Float32Array(4);
+  const melody = createMelody();
+  const high = strings.length - 1;
   let held = 0; // seconds since the visitor opened it
   let greeted = false;
 
   const strike = (s, step, loudness, later = 0) => {
-    if (pluck({ kind, string: s, step: strings[s].open + step, loudness, later })) swing[s] = Math.max(swing[s], 0.35 + 0.65 * loudness);
+    if (pluck({ kind, string: s, step, loudness, later })) swing[s] = Math.max(swing[s], 0.35 + 0.65 * loudness);
+  };
+
+  /** A stroke over the body: the high string plays the next note of the piece, the others stay open. */
+  const perform = (s, loudness, later) => {
+    if (s !== high) return strike(s, strings[s].open, loudness * DRONE, later);
+    const { step, way, fresh } = melody.next(performance.now() / 1000);
+    if (way === "lean") {
+      strike(s, step + 1, loudness * 0.7, later);
+      return strike(s, step, loudness, later + 0.075);
+    }
+    if (way === "roll") for (const [i, soft] of [0.5, 0.6].entries()) strike(s, step, loudness * soft, later + i * 0.058);
+    strike(s, step, fresh ? loudness : loudness * 0.72, later + (way === "roll" ? 0.116 : 0));
   };
 
   const onScreen = (target, place, camera, size) => {
@@ -126,9 +145,12 @@ export function createInstrument(kind) {
       if (!moves || !was || Math.sign(side) === Math.sign(was)) return;
       const t = ((x - _a.x) * sx + (y - _a.y) * sy) / long; // where on the string
       if (t < -0.04 || t > 1.02) return;
-      const step = t < body ? 0 : 1 + Math.round(((1 - t) / (1 - body)) * (steps - 1));
+      greeted = true;
+      known.add(kind); // the visitor has found out, the mark around the strings stays away
       const when = Math.abs(was) / (Math.abs(was) + Math.abs(side)); // strings follow each other, also within one frame
-      strike(s, step, Math.min(0.4 + speed * 0.35, 1), when * Math.min(dt, 0.05));
+      const [loudness, later] = [Math.min(0.4 + speed * 0.35, 1), when * Math.min(dt, 0.05)];
+      if (t < body) perform(s, loudness, later);
+      else strike(s, strings[s].open + Math.round(((1 - t) / (1 - body)) * steps), loudness, later);
     });
   }
 
@@ -141,10 +163,10 @@ export function createInstrument(kind) {
         sides.fill(0);
       }
       else {
-        // it says hello with all of its strings, so nobody has to be told that it can be played
-        if (!greeted && held > hello) {
+        // it says hello, so nobody has to be told that it can be played
+        if (!greeted && held > hello && (inTune() || held > 5)) {
           greeted = true;
-          strings.forEach((_, s) => strike(s, 0, 0.7, s * 0.09));
+          for (const [s, step, later] of HELLO) strike(s, step, s === high ? 0.7 : 0.5, later);
         }
         if (held > 0.9) play(camera, size, dt);
       }

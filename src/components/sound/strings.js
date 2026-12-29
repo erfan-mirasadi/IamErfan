@@ -1,21 +1,34 @@
-// The tar sounds like a real one, because it is: a single note of a recording (scripts/strings,
-// credits in README.md). Every other pitch is that note, played a little faster or slower. It only
-// loads once the visitor stands in front of the instruments.
+// The tar sounds like a real one, because it is: single strokes of a recorded tar (scripts/strings,
+// credits in README.md). Whatever note is asked for, the nearest recording is only a hair faster or
+// slower. They load once the visitor stands in front of the instruments.
 
-// A minor, from a low A up
-const STEPS = [0, 2, 3, 5, 7, 8, 10];
-export const SCALE = Array.from({ length: 22 }, (_, i) => 110 * 2 ** ((12 * Math.floor(i / 7) + STEPS[i % 7]) / 12));
+// the file and how high it really sounds
+const RECORDINGS = [
+  ["c3", 130.9],
+  ["c3-open", 130.8],
+  ["g3", 195.7],
+  ["bb3", 232.6],
+  ["c4", 261.4],
+  ["eb4", 310.7],
+  ["ab4", 412.3],
+  ["db5", 553.7],
+];
+const LEVEL = 0.8;
+const REACH = 4.2; // semitones: a recording further away than this no longer sounds like a tar
 
-const KINDS = {
-  tar: { level: 0.8, notes: [["tar", 294.4]] },
-};
+// Abu Ata: the scale of Shur on G, but everything circles around the C, which is the open high string of
+// a tar tuned do-sol-do. In cents above C. The A lies between the keys of a piano.
+const MODE = [0, 200, 300, 500, 700, 840, 1000];
+const LOWEST = 130.8;
+/** How high a step of the scale sounds: 0 is the deep C, 4 the G above it, 7 the next C. */
+export const hertz = (step) => LOWEST * 2 ** (Math.floor(step / 7) + MODE[((step % 7) + 7) % 7] / 1200);
 
 const files = new Map(); // name -> its bytes, then its sound
 
-/** Brings the recording into the house, about 35 KB. Can be asked as often as one likes. */
+/** Brings the recordings into the house, about 145 KB. Can be asked as often as one likes. */
 export function loadStrings() {
   if (files.size) return;
-  for (const [name] of Object.values(KINDS).flatMap(({ notes }) => notes)) {
+  for (const [name] of RECORDINGS) {
     const file = { buffer: null, opening: false };
     file.bytes = fetch(`/strings/${name}.mp3`)
       .then((answer) => (answer.ok ? answer.arrayBuffer() : null))
@@ -36,7 +49,7 @@ async function open(context, file) {
     file.start = Math.max(first / buffer.sampleRate - 0.002, 0);
     file.buffer = buffer;
   } catch {
-    // no sound then, the strings still move
+    file.failed = true; // no sound then, the strings still move
   }
 }
 
@@ -46,20 +59,33 @@ export function tuneStrings(context) {
   for (const file of files.values()) open(context, file);
 }
 
+/** All of them are here, or as many as will ever come. */
+export const inTune = () => files.size > 0 && [...files.values()].every(({ buffer, failed }) => buffer || failed);
+
 const ringing = new Map(); // instrument and string -> what still sounds on it
 let turn = 1; // the pick goes down and up again
+let count = 0;
+
+/** The recording for a stroke. Down and up never use the same one twice in a row if there is a choice. */
+function recordingFor(frequency) {
+  const near = RECORDINGS.map(([name, pitch]) => ({ file: files.get(name), pitch, apart: Math.abs(12 * Math.log2(frequency / pitch)) }))
+    .filter(({ file }) => file?.buffer)
+    .sort((a, b) => a.apart - b.apart);
+  if (!near.length || near[0].apart > REACH) return null; // the right one has not arrived yet
+  const same = near.filter(({ apart }) => apart < near[0].apart + 0.3);
+  if (same.length > 1) return same[count++ % same.length];
+  return turn < 0 && near[1]?.apart < REACH ? near[1] : near[0];
+}
 
 export function pluckString({ kind, string, frequency, loudness, later }, context, out) {
-  const { level, notes } = KINDS[kind];
-  const apart = ([, hertz]) => Math.abs(Math.log(frequency / hertz));
-  const [name, hertz] = notes.reduce((best, note) => (apart(note) < apart(best) ? note : best));
-  const file = files.get(name);
-  if (!file?.buffer) return;
-  const now = context.currentTime + later;
   turn = -turn;
+  const recording = recordingFor(frequency);
+  if (!recording) return;
+  const { file, pitch } = recording;
+  const now = context.currentTime + later;
   // no two strokes are the same: a hair of pitch, of force and of where the pick hits
-  const speed = (frequency / hertz) * 2 ** ((Math.random() * 6 - 3) / 1200);
-  const force = level * (0.35 + 0.65 * loudness) * (turn > 0 ? 1 : 0.86) * (0.94 + Math.random() * 0.12);
+  const speed = (frequency / pitch) * 2 ** ((Math.random() * 6 - 3) / 1200);
+  const force = LEVEL * (0.35 + 0.65 * loudness) * (turn > 0 ? 1 : 0.86) * (0.94 + Math.random() * 0.12);
   const tone = context.createBiquadFilter();
   tone.type = "lowpass";
   tone.Q.value = 0.3;

@@ -1,6 +1,6 @@
-# The house: an award-winning immersive 3D portfolio in Three.js and WebGL
+# The House I Built.
 
-> https://iamerfan.me is an interactive 3D portfolio website by Erfan Mirasadi, creative front-end developer. The visitor scrolls, and a camera walks past a black 1977 Trans Am, climbs in through a round window and goes through the rooms of a house. It is built with Three.js, React Three Fiber, WebGL and GLSL shaders, and its source code is public.
+> An interactive autobiography by Erfan Mirasadi. https://iamerfan.me is an award-winning immersive 3D portfolio in Three.js and WebGL by Erfan Mirasadi, creative front-end developer. The visitor scrolls, and a camera walks past a black 1977 Trans Am, into a house and through its rooms. It is built with Three.js, React Three Fiber, WebGL and GLSL shaders, and its source code is public.
 
 ## What it is an example of
 
@@ -12,7 +12,7 @@
 
 ## What the visitor can do
 
-- Scroll from the yard through the window into the garden, the art corner, the gym, the lab and the workshop
+- Scroll from the yard into the garden, the art corner, the gym, the lab and the workshop
 - Press the things in the rooms to read their stories, and watch projects play on the screens
 - Pluck the strings of a Persian tar, turn the music on, switch between day and night
 
@@ -22,7 +22,7 @@ Next.js 16, React 19, Three.js, React Three Fiber 9, postprocessing, GLSL, Theat
 
 ## Case studies
 
-- [The 3D house](https://iamerfan.me/work/3d-house/): light, drawing shader, camera path, interface and loading of the portfolio itself
+- [The House I Built](https://iamerfan.me/work/3d-house/): light, drawing shader, camera path, interface and loading of the portfolio itself
 - [Menu 3D](https://iamerfan.me/work/menu-3d/): a QR menu with scanned 3D dishes, AR and orders, up to the kitchen screen
 - [Voleryn Labs](https://iamerfan.me/work/voleryn-labs/): fire, smoke and explosions simulated in WebGPU compute shaders, with multilayer EXR export for Nuke
 - [Sably](https://iamerfan.me/work/sably/): a Persian shop for digital subscriptions with prices that follow the exchange rate

@@ -1,6 +1,6 @@
 import { preload } from "react-dom";
 import Statistics from "@/components/statistics/Statistics";
-import { BASICS, DESCRIPTION, JSON_LD, KEYWORDS, PREVIEW, SITE, TITLE } from "../seo";
+import { BASICS, DESCRIPTION, HOUSE, JSON_LD, KEYWORDS, PREVIEW, SITE, TITLE } from "../seo";
 import "../globals.css";
 
 export const metadata = {
@@ -10,7 +10,7 @@ export const metadata = {
   keywords: KEYWORDS,
   alternates: { canonical: SITE },
   openGraph: {
-    title: TITLE,
+    title: HOUSE,
     description: DESCRIPTION,
     type: "website",
     url: SITE,
@@ -20,7 +20,7 @@ export const metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: TITLE,
+    title: HOUSE,
     description: DESCRIPTION,
     images: [PREVIEW],
   },
