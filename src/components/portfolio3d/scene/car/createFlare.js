@@ -50,6 +50,7 @@ const vertexShader = /* glsl */ `
 `;
 
 const fragmentShader = /* glsl */ `
+  #define HAZE ${theLook().oneLight ? "0.0" : "0.13"} // what lies over the whole nose: with one light outside its black stays black
   varying vec2 vAt;
   varying vec4 vLight;
   varying float vTurn;
@@ -62,7 +63,7 @@ const fragmentShader = /* glsl */ `
       float edge = ( 1.0 - r ) * ( 1.0 - r );
       float turn = atan( vAt.y, vAt.x ) + vTurn;
       float rays = pow( 0.5 + 0.5 * sin( turn * 9.0 + 1.7 * sin( turn * 4.0 ) ), 7.0 ) * 0.7 + pow( 0.5 + 0.5 * sin( turn * 23.0 + 2.3 * sin( turn * 7.0 ) ), 5.0 ) * 0.5 + pow( abs( sin( turn * 3.0 ) ), 40.0 );
-      light = ( 0.010 / ( r * r + 0.012 ) + 0.13 * edge + rays * 0.013 / ( r + 0.05 ) ) * edge;
+      light = ( 0.010 / ( r * r + 0.012 ) + HAZE * edge + rays * 0.013 / ( r + 0.05 ) ) * edge * ( HAZE > 0.0 ? 1.0 : edge );
       // colors part a little on the way out
       tint = mix( vec3( 1.0 ), vec3( 1.12, 0.86, 0.78 ), smoothstep( 0.1, 0.55, r ) );
     } else if ( vLight.w < 1.5 ) {

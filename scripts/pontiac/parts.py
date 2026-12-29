@@ -3,10 +3,12 @@ import numpy as np
 
 import solid
 from decals import word
+from rim import rim
 from skin import clip, fold, polygon_distance, soft_outline
 
 SEAM = 704  # where the nose meets the fender
-AXLE, TIRE = 292, 336  # height of the front axle, radius of the tire
+AXLE, TIRE = 306, 350  # height of the axles, radius of the tires: tall and wide, like on every muscle car
+STEER = np.radians(26)  # it was parked with the wheel turned to the right: so its left rim looks at the camera
 REAR = -2748  # where the back wheels are
 
 
@@ -334,47 +336,26 @@ def scoop(add, heights):
         add("line", *ribbons(quads, place), mirror=False)
 
 
-def wheel(add, x):
-    """One wheel, the outside looks to the right (z)."""
-    at = lambda piece: (piece[0] + [x, AXLE, 0], *piece[1:])
-    tread = [(322, 846)]
-    for z in (822, 787, 751, 715, 680):
-        r = TIRE - abs(z - 751) ** 2 * 0.0007
-        tread += [(r, z + 5), (r - 7, z + 4), (r - 7, z - 4), (r, z - 5)]
-    profile = [(193, 838), (199, 847), (212, 856), (236, 863), (238, 864.5), (262, 865), (266, 864), (290, 861), (311, 854)] + tread + [(322, 656), (300, 643), (262, 637), (215, 646), (194, 664)]
-    add("rubber", *at(solid.turned(profile, 84, angle=32)))
-    add("bucket", *at(solid.turned([(187, 832), (183, 800), (176, 770), (172, 700), (174, 700), (178, 770), (185, 800), (189, 832)], 60, angle=40)))
-    add("rim", *at(solid.turned([(181, 834), (182, 838), (187, 846), (193, 850), (197, 849), (199, 844), (196, 836), (190, 830)], 72, angle=60)))
-    add("black", *at(solid.turned([(20, 770), (178, 770), (178, 765), (20, 765)], 40)))
-    # the snowflake: ten webs that fork on their way out
-    r, t = np.meshgrid(np.r_[np.linspace(40, 60, 4), np.linspace(64, 187, 42)], np.radians(np.linspace(-18, 18, 41)), indexing="ij")
-    face = lambda r: 836 - 11 * np.clip((187 - r) / 147, 0, 1) ** 1.4
-    v = np.c_[(r * np.cos(t)).ravel(), (r * np.sin(t)).ravel(), face(r).ravel()]
-    c = r.shape[1]
-    i, j = np.meshgrid(np.arange(r.shape[0] - 1), np.arange(c - 1), indexing="ij")
-    a = (i * c + j).ravel()
-    f = np.concatenate([np.stack([a, a + c, a + c + 1], 1), np.stack([a, a + c + 1, a + 1], 1)])
-    polar = lambda r, d: (r * np.cos(np.radians(d)), r * np.sin(np.radians(d)))
-    long = [polar(46, -18), polar(126, -18), polar(192, -4.5), polar(192, 4.5), polar(126, 18), polar(46, 18)]
-    forks = [[polar(126, s * 18), polar(192, s * 18 - 13.5), polar(192, s * 18 + 13.5)] for s in (1, -1)]
-    R = np.hypot(v[:, 0], v[:, 1])
-    d = np.minimum(polygon_distance(v[:, :2], long) - 6.6, np.minimum(R - 62, 182 - R))
-    for fork in forks:
-        d = np.maximum(d, np.minimum(polygon_distance(v[:, :2], fork) - 6.6, 182 - R))
-    n = np.tile([0.0, 0, 1], (len(v), 1))
-    v, n, f, edge = clip(v, n, f, -d)
-    plate, wall = (v, n, f), fold(v, n, edge, [(0.7, 0.3), (1.3, 1.6), (2.6, 34)])
-    for k in range(10):
-        w = np.radians(36 * k)
-        turn = np.array([[np.cos(w), np.sin(w), 0], [-np.sin(w), np.cos(w), 0], [0, 0, 1]])
-        add("rim", *at((plate[0] @ turn, plate[1] @ turn, plate[2])))
-        add("bucket", *at((wall[0] @ turn, wall[1] @ turn, wall[2])))
-    add("steel", *at(solid.turned([(0, 874), (25, 874), (29, 872), (31, 867), (33, 850), (36, 836), (47, 832), (49, 824), (0, 824)], 40, angle=30)))
-    add("black", *at(solid.turned([(0, 875), (22.5, 875), (23, 873), (0, 873)], 28)))
-    add("red", *at(solid.turned([(6, 875.6), (13, 875.6), (13, 875), (6, 875)], 24)))
-    for k in range(5):
-        w = np.radians(72 * k + 18)
-        add("steel", *at(solid.turned([(0, 850), (6, 850), (8.5, 846), (9, 828), (0, 828)], 6, center=(60 * np.cos(w), 60 * np.sin(w)))))
+def wheel(add, x, phase, steer=0.0, near=True):
+    """Both wheels of one axle, built with the outside to the right (z). near: the camera comes close."""
+
+    def put(material, piece):
+        v, n, f = piece
+        for side in (1, -1):
+            w, m = v * [1, 1, side], n * [1, 1, side]
+            # around the upright line it is steered on
+            turn = np.array([[np.cos(steer), 0, np.sin(steer)], [0, 1, 0], [-np.sin(steer), 0, np.cos(steer)]])
+            pin = np.array([0, 0, side * 712.0])
+            add(material, *solid.outward((w - pin) @ turn + pin + [x, AXLE, 0], m @ turn, f), mirror=False)
+
+    # five ribs, almost flat, up to square shoulders
+    tread = [(341, 862)]
+    for z in (838, 797, 756, 714, 673, 632):
+        r = TIRE - abs(z - 735) ** 2 * 0.0004
+        tread += [(r, z + 5), (r - 8, z + 4), (r - 8, z - 4), (r, z - 5)]
+    profile = [(194, 846), (199.5, 859), (203, 864), (214, 869), (243, 877), (245, 879), (274, 881), (278, 880), (308, 877), (329, 870)] + tread + [(341, 608), (326, 596), (300, 589), (262, 586), (215, 600), (194, 640)]
+    put("rubber", solid.turned(profile, 84 if near else 56, angle=32))
+    rim(put, phase, near)
 
 
 def add_parts(add, nose, edge, heights, old, LIGHTS):
@@ -386,8 +367,8 @@ def add_parts(add, nose, edge, heights, old, LIGHTS):
     arch(add, old["260"], 0)
     arch(add, old["13"], REAR)
     scoop(add, heights)
-    for x in (0, REAR):
-        wheel(add, x)
+    wheel(add, 0, 9, STEER)
+    wheel(add, REAR, 24, near=False)
     add("amber", *old["128"], mirror=False)
     for name in ("218", "221", "209", "155", "224", "230", "188", "194"):
         add("cabin", *old[name], mirror=False)

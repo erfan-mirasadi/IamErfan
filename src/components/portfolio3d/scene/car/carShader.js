@@ -2,7 +2,7 @@ import { ShaderMaterial } from "three";
 import { facadeHead, facadeUniforms } from "../../daylight/facade";
 import { DECK, WALL_LEFT } from "../outdoor/yard";
 import { carUniforms } from "./carUniforms";
-import { LAMPS } from "./place";
+import { LAMPS, STEER } from "./place";
 
 // Black paint has no color of its own, it is a mirror. So all the work goes into what it mirrors:
 // every reflected ray is followed to the wall of the house (its pierced metal, the round window),
@@ -125,6 +125,7 @@ const fragmentHead = /* glsl */ `
     return smoothstep( - edge, edge, deep ) * smoothstep( - 0.2, 0.15, d.z );
   }
 
+  #define NOSE_LIGHT 0.9
   // soft: half the angle that is seen as one spot
   vec3 skyAt( vec3 d, float soft ) {
     vec3 color = vec3( 0.0 );
@@ -141,15 +142,27 @@ const fragmentHead = /* glsl */ `
       night += vec3( 0.012, 0.03, 0.045 ) * exp( - h * 30.0 ) + vec3( 0.055, 0.07, 0.12 ) * exp( - pow2( ( h - 0.05 ) * 11.0 ) );
       // the moon behind the visitor and the bright mist around it: they draw the edges of a black car
       float moon = max( dot( d, vec3( 0.30, 0.42, 0.856 ) ), 0.0 );
-      float mist = exp( - pow2( ( d.y - 0.36 ) * 5.0 ) ) * smoothstep( - 0.25, 0.95, d.z );
+      #ifdef ONE_LIGHT
+        // a thin line of it: a wide one lies on the paint like dust
+        float mist = 0.7 * exp( - pow2( ( d.y - 0.30 ) / ( 0.06 + soft ) ) ) * smoothstep( - 0.25, 0.95, d.z );
+      #else
+        float mist = exp( - pow2( ( d.y - 0.36 ) * 5.0 ) ) * smoothstep( - 0.25, 0.95, d.z );
+      #endif
       mist += 1.5 * exp( - pow2( ( d.y - 0.16 ) * 5.5 ) ) * smoothstep( 0.02, 0.6, d.x ); // and over the water next to the yard
-      night = night * 2.2 + vec3( 0.30, 0.36, 0.55 ) * ( 0.8 * mist + 1.5 * pow( moon, 70.0 ) + 0.16 * pow( moon, 7.0 ) );
+      #ifndef ONE_LIGHT
+        night *= 2.2;
+      #endif
+      night += vec3( 0.30, 0.36, 0.55 ) * ( 0.8 * mist + 1.5 * pow( moon, 70.0 ) + 0.16 * pow( moon, 7.0 ) );
       // and what the house throws into the damp air above it
       night += vec3( 0.17, 0.11, 0.06 ) * exp( - h * 5.0 ) * smoothstep( 0.2, - 0.9, d.z );
       color += night * uFacadeNight * ( d.y < 0.0 ? 0.3 : 1.0 );
     }
     float leaves = garden( d, soft );
     if ( leaves > 0.0 ) color *= mix( vec3( 1.0 ), mix( vec3( 0.055, 0.06, 0.04 ), vec3( 0.2 ), uFacadeNight ), leaves );
+    #ifdef ONE_LIGHT
+      // the last light over the garden behind the visitor: one long soft line on every edge of the nose
+      if ( d.z > 0.0 ) color += vec3( 1.0, 0.76, 0.52 ) * NOSE_LIGHT * ( 1.0 - uFacadeNight ) * exp( - pow2( ( d.y - 0.24 ) / ( 0.13 + soft ) ) ) * smoothstep( 0.55, - 0.35, d.x ) * smoothstep( 0.0, 0.5, d.z );
+    #endif
     return color;
   }
 
@@ -221,6 +234,23 @@ const fragmentHead = /* glsl */ `
     return color + vec3( 1.0, 0.56, 0.2 ) * 5.0 * strings( p, d, soft );
   }
 
+  #ifdef ONE_LIGHT
+    #define PAINT_AT_NIGHT 0.3
+  #else
+    #define PAINT_AT_NIGHT 1.3
+  #endif
+
+  // Between the house next door and the trees one beam of the low sun still gets through, and it
+  // falls on the nose of the car: seen along the sun, a soft window a little wider than the car
+  float noseBeam( vec3 p ) {
+    #ifdef ONE_LIGHT
+      vec2 at = vec2( p.y, p.z ) - p.x * OUTSIDE_SUN.yz / OUTSIDE_SUN.x;
+      return smoothstep( 19.6, 21.4, at.y ) * ( 1.0 - smoothstep( 22.6, 24.0, at.y ) ) * ( 1.0 - uFacadeNight );
+    #else
+      return 0.0;
+    #endif
+  }
+
   float ggx( float nh, float a ) {
     float d = nh * nh * ( a * a - 1.0 ) + 1.0;
     return a * a / ( PI * d * d );
@@ -267,6 +297,9 @@ const lens = /* glsl */ `
     glass *= glass; // back to light, near enough
     float grey = luminance( glass );
     vec3 light = uSkyLight + uSunLight * 0.055;
+    #ifdef ONE_LIGHT
+      light *= mix( 0.42, 1.0, uFacadeNight ); // switched off they never shine brighter than in the film look
+    #endif
     // That is how it left the factory. Forty-five years later the silver has gone dull: what it
     // mirrors has soft edges, nothing is black or white any more, and every flute of the glass
     // breaks it up a little differently
@@ -349,6 +382,36 @@ const fragmentShader = /* glsl */ `
     float metal = METAL[ kind ];
     float coat = kind == 0 || kind == 8 ? 1.0 : 0.0; // clear lacquer over everything painted
 
+    // the wheels: how far from their axle, and which way that is
+    bool wheel = false;
+    if ( ( kind == 4 || kind == 5 || kind == 7 ) && vMeters.y < 0.67 && abs( vMeters.z ) > 0.42 ) {
+      vec2 at = vec2( toTire( vMeters.xz ).x, vMeters.y - 0.306 );
+      float r = length( at );
+      wheel = r < 0.36;
+      if ( wheel ) {
+        at /= max( r, 1e-3 );
+        vec2 ahead = vMeters.x < - 1.4 ? vec2( 0.0, 1.0 ) : vec2( ${(-Math.sin(STEER)).toFixed(4)}, ${Math.cos(STEER).toFixed(4)} );
+        vec3 away = vec3( ahead.x * at.x, at.y, ahead.y * at.x );
+        float pixel = fwidth( r );
+        if ( kind == 7 ) {
+          // the side of a tire is never smooth: a few raised rings, and short ribs at the shoulder
+          vec4 off = ( r - vec4( 0.2215, 0.2275, 0.3125, 0.3165 ) ) / 0.0013;
+          n += away * dot( off * exp( - off * off ), vec4( 0.9 ) ) * ( 1.0 - smoothstep( 0.0008, 0.003, pixel ) );
+          float ribs = smoothstep( 0.3175, 0.3195, r ) * smoothstep( 0.337, 0.334, r ) * ( 1.0 - smoothstep( 0.002, 0.005, pixel ) );
+          n += vec3( - ahead.x * at.y, at.x, - ahead.y * at.y ) * sin( atan( at.y, at.x ) * 150.0 ) * 0.4 * ribs;
+          n = normalize( n );
+          color *= 1.6;
+        } else {
+          // bare aluminium from the lathe with its fine grooves, or gold paint. Both under clear lacquer
+          coat = 1.0;
+          if ( kind == 4 ) {
+            color = vec3( 0.80, 0.775, 0.74 );
+            n = normalize( n + away * ( speck( vec2( r * 900.0, 3.0 ) ) - 0.5 ) * 0.35 * ( 1.0 - smoothstep( 0.0006, 0.002, pixel ) ) );
+          } else color = vec3( 0.74, 0.435, 0.135 );
+        }
+      }
+    }
+
     if ( kind == 0 ) {
       // the bird and the lines
       vec2 at = vec2( ( vMeters.z + 0.72 ) / 1.44, ( vMeters.x + 0.85 ) / 1.8 );
@@ -372,6 +435,8 @@ const fragmentShader = /* glsl */ `
     float faces = dot( n, OUTSIDE_SUN );
     float sun = 0.0;
     if ( faces > 0.0 && uFacadeNight < 0.98 ) sun = smoothstep( 0.0, 0.1, faces ) * SUN_ON_CAR * smoothstep( 0.12, 0.5, sky + ground );
+    float beam = noseBeam( vPlace ) * smoothstep( 0.0, 0.25, faces ) * smoothstep( 0.12, 0.5, sky + ground );
+    sun = max( sun, 0.35 * beam );
     vec3 light = uSkyLight * sky * ( 0.75 + 0.35 * n.z ) + vUnder * ground;
     light += uSunLight * sun * max( faces, 0.0 ) * RECIPROCAL_PI;
     // the glow of the wall on whatever looks at it
@@ -410,7 +475,7 @@ const fragmentShader = /* glsl */ `
     vec3 around1 = around( vPlace + n * 0.01, mirror, soft );
     // a camera sees black paint black: the blue of the sky is weaker in it. Gold stays gold
     around1 = mix( vec3( luminance( around1 ) ), around1, metal > 0.0 ? 0.3 : 0.5 );
-    if ( kind == 4 ) {
+    if ( kind == 4 && ! wheel ) {
       float bright = luminance( around1 );
       around1 = mix( vec3( bright ), around1, 0.4 ) * smoothstep( 0.02, mix( 0.5, 0.12, uFacadeNight ), bright ) * 1.15;
       around1 /= 1.0 + 0.9 * luminance( around1 );
@@ -420,12 +485,21 @@ const fragmentShader = /* glsl */ `
     if ( coat > 0.0 ) {
       float lacquer = 0.045 + 0.955 * fresnel;
       if ( metal > 0.0 ) {
-        // gold film under the lacquer
-        result += color * metal * ( luminance( around( vPlace, mirror, 0.35 ) ) * 1.1 + uSunLight * sun * ggx( nh, 0.16 ) * 0.25 );
+        // gold film under the lacquer. The wheels are not that smooth: they also catch light from all sides
+        float film = luminance( around( vPlace, mirror, 0.35 ) );
+        film = wheel ? film * 1.5 * seen + luminance( light ) * 0.6 : film * 1.1;
+        result += color * metal * ( film + uSunLight * sun * ggx( nh, 0.16 ) * 0.25 );
       }
       // at night the photographer opens the lens for the paint: without it the sides sink into the dark
-      result = result * ( 1.0 - lacquer ) + ( around1 * seen * ( 1.0 + 1.3 * uFacadeNight ) + min( glint, 60.0 ) ) * lacquer;
+      result = result * ( 1.0 - lacquer ) + ( around1 * seen * ( 1.0 + PAINT_AT_NIGHT * uFacadeNight ) + min( glint, 60.0 ) ) * lacquer;
+      // no lacquer is without dust and fine scratches: in the beam they catch the light, and the shape of the nose shows
+      result += mix( vec3( luminance( uSunLight ) ), uSunLight, 0.6 ) * beam * faces * ( 0.0002 + 0.0007 * ggx( nh, 0.27 ) + 0.0008 * ggx( nh, 0.13 ) );
     } else result += ( around1 * seen + min( glint, 40.0 ) ) * shine;
+    #ifdef ONE_LIGHT
+      // the evening light and the house around it would turn everything black on the car into brown
+      if ( kind == 0 || kind == 1 || kind == 2 || kind == 7 )
+        result = mix( result, luminance( result ) * vec3( 0.94, 0.99, 1.08 ), 0.8 * ( 1.0 - uFacadeNight ) * ( 1.0 - min( metal * 1.9, 1.0 ) ) );
+    #endif
 
     if ( kind == 9 && uCarLights > 0.0 ) {
       // the marker lights: a small bulb behind ribbed amber glass, on the side or in the front

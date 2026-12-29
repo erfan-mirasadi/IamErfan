@@ -11,6 +11,10 @@ export const opening = { place: 0 };
 
 const WINDOW = { x: -2.61, y: -0.19, z: 12.36 };
 const START = { x: -6.495, y: -1.41, z: 31.66, yaw: 0, pitch: -0.038 };
+// The very first picture stands a little more to the right and looks further right, so the lit window
+// comes to the middle. Not on a phone held upright: there the car would leave the picture. All of it
+// is gone long before the camera reaches the window, from there on the flight is what it was
+const FIRST = { x: 0.31, yaw: -0.0765, gone: 0.5 };
 // how fast everything moves at both ends, for the whole flight. The end is the speed with which the
 // path goes on, so nobody feels the joint
 const LEAVE = { x: 6.4, y: 0.2, z: -9, yaw: -0.1, pitch: 0.02 };
@@ -43,8 +47,9 @@ const _straight = new Quaternion();
 /**
  * Lays the flight over the pose of the path (which waits at the window while the camera is outside).
  * lean: where the cursor is, the camera moves a few centimeters with it, so near and far part.
+ * aspect: of the screen, width / height
  */
-export function flyIn(position, quaternion, lean) {
+export function flyIn(position, quaternion, lean, aspect) {
   const t = MathUtils.clamp(opening.place / OPENING_END, 0, 1);
   const middle = MathUtils.smootherstep(t, 0.44, 1) * (1 - MathUtils.smootherstep(opening.place, ...STAND));
   for (const axis of ["x", "y", "z"]) {
@@ -52,6 +57,8 @@ export function flyIn(position, quaternion, lean) {
     position[axis] += beside[axis] * middle;
   }
   const near = 1 - smooth(t);
+  const first = (1 - MathUtils.smootherstep(t, 0, FIRST.gone)) * MathUtils.smoothstep(aspect, 0.7, 1.3);
+  position.x += FIRST.x * first;
   position.x += lean.yaw * 0.9 * near;
   position.y -= lean.pitch * 0.5 * near;
 
@@ -62,7 +69,7 @@ export function flyIn(position, quaternion, lean) {
     const [x, y, z] = [position.x - WINDOW.x, WINDOW.y - position.y, position.z - WINDOW.z + deep];
     const aim = MathUtils.smootherstep(t, 0.12, 0.62);
     _angles.x = MathUtils.lerp(flight(START.pitch, SWING.pitch, LEAVE.pitch, SWING.pitchEnd, t), Math.atan2(y, Math.hypot(x, z)), aim);
-    _angles.y = MathUtils.lerp(flight(START.yaw, SWING.yaw, LEAVE.yaw, SWING.yawEnd, t), Math.atan2(x, z), aim);
+    _angles.y = MathUtils.lerp(flight(START.yaw, SWING.yaw, LEAVE.yaw, SWING.yawEnd, t), Math.atan2(x, z), aim) + FIRST.yaw * first;
   } else _angles.set(0, 0, 0);
   _straight.setFromEuler(_angles).slerp(quaternion, MathUtils.smoothstep(opening.place, ...TURN));
   quaternion.copy(_straight);

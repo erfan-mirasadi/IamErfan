@@ -18,7 +18,7 @@ import { mix, mixAll } from "../daylight/lighting";
 //   low, high    its colour at the horizon and above. outside, inside: how much of it in a metre
 //   cover, fade  how much of the sky it hides high up, and how high that is
 //   band         where the lower colour ends and the higher one begins
-//   garden       clouds, how much of them and their colours, and the trees behind the house
+//   sky          the clear sky over the roof, from there up: roof, middle, top. glow: more light on the side of the sun
 // oneLight: sun and sky for everything in front of the house, instead of a light for each thing
 const LOOKS = {
   // developed like an analog film: soft blacks, warm lights, a little grain
@@ -106,12 +106,11 @@ LOOKS.final = {
     high: { rooms: LOOKS.dusk.air.high, yard: [[0.20, 0.36, 0.60], [0.016, 0.034, 0.085]] },
     outside: [0.0025, 0.004],
     cover: { rooms: LOOKS.dusk.air.cover.rooms, yard: [1, 0.35] },
-    garden: {
-      clouds: [0.8, 0.25],
-      cloud: [[1.35, 0.98, 0.72], [0.05, 0.06, 0.10]],
-      shade: [[0.42, 0.45, 0.56], [0.02, 0.028, 0.055]],
-      leaf: [[0.034, 0.042, 0.030], [0.004, 0.006, 0.009]],
-      sunny: [[0.13, 0.115, 0.05], [0.006, 0.009, 0.014]],
+    sky: {
+      roof: [[1.05, 0.80, 0.62], [0.030, 0.046, 0.092]],
+      middle: [[0.34, 0.54, 0.80], [0.016, 0.030, 0.074]],
+      top: [[0.10, 0.28, 0.56], [0.007, 0.015, 0.046]],
+      glow: [[0.30, 0.12, 0.02], [0.012, 0.010, 0.010]],
     },
   },
 };

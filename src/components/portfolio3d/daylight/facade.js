@@ -34,7 +34,7 @@ export const facadeUniforms = {
   uBands: { value: new Float32Array(11) }, // how loud, from the bass to the cymbals
   // blackened steel and wet oak. Before there was one light they had to be brighter than that
   uWallColor: { value: new THREE.Color(ONE_LIGHT ? "#57524c" : "#3c3d41") },
-  uFloorColor: { value: new THREE.Color(ONE_LIGHT ? "#5b5148" : "#6a5a4c") },
+  uFloorColor: { value: new THREE.Color("#6a5a4c") },
   uBronzeColor: { value: new THREE.Color("#4f4a46") },
   uHaloColor: { value: new THREE.Color("#ffb066") },
   uHaloDay: { value: 0.05 },
@@ -299,21 +299,10 @@ export const facadeSurface = /* glsl */ `
       // ---- floor: wet dark boards running to the sea
       facadeFloor = true;
       vec4 board = boards( p.zx, dpx.zx, dpy.zx );
-      #ifdef ONE_LIGHT
-        // it rained an hour ago: the water stays longest where many feet have walked, and every
-        // board dries at its own pace, so the wet ends at the joints and not in blots
-        float dries = hash1( vec2( floor( p.x / BOARD ), floor( p.z / LONG + hash1( vec2( floor( p.x / BOARD ), 3.7 ) ) * 7.0 ) ) );
-        float damp = 0.9 * grainAt( p.xz * 0.021 + 0.3, 0.021, max( pixel, 0.9 ) ).z + 0.6 * grainAt( p.xz * 0.075, 0.075, max( pixel, 0.3 ) ).z;
-        float wet = smoothstep( - 0.45, 0.55, damp + ( dries - 0.5 ) * 0.4 + board.z * 0.15 );
-        diffuseColor.rgb = uFloorColor * ( 1.0 + board.z * 0.6 + ( dries - 0.5 ) * 0.22 ) * mix( 1.0, 0.6, wet );
-        diffuseColor.rgb *= 1.0 - board.w * 0.9;
-        roughnessFactor = mix( 0.60 - board.z * 0.14, 0.27, wet );
-      #else
-        float wet = smoothstep( 0.42, 0.62, grainAt( p.xz * 0.045, 0.045, pixel ).z * 0.5 + 0.5 + board.z * 0.05 );
-        diffuseColor.rgb = uFloorColor * ( 1.0 + board.z * 0.55 ) * mix( 1.0, 0.62, wet );
-        diffuseColor.rgb *= 1.0 - board.w * 0.85;
-        roughnessFactor = mix( 0.56 - board.z * 0.12, 0.2, wet );
-      #endif
+      float wet = smoothstep( 0.42, 0.62, grainAt( p.xz * 0.045, 0.045, pixel ).z * 0.5 + 0.5 + board.z * 0.05 );
+      diffuseColor.rgb = uFloorColor * ( 1.0 + board.z * 0.55 ) * mix( 1.0, 0.62, wet );
+      diffuseColor.rgb *= 1.0 - board.w * 0.85;
+      roughnessFactor = mix( 0.56 - board.z * 0.12, 0.2, wet );
       float under = 1.0;
       for ( int i = 0; i < ${POTS.length}; i ++ ) under *= smoothstep( 0.32, 1.15, length( p.xz - POTS[ i ].xy ) / POTS[ i ].z );
       facadeShade = mix( 0.22, 1.0, under ) * carSky( p );

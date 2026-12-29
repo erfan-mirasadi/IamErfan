@@ -8,6 +8,9 @@
  * Usage: node pack.mjs <work dir with pontiac.bin/json, gold.png and lamps.png> <repo root>
  * Writes public/models/pontiac.{json,bin}, public/textures/pontiac-{gold,lamps}.webp and
  * src/components/portfolio3d/scene/car/pontiac.data.json
+ *
+ * With --wheels the work dir only holds the wheels (wheels.py): they replace those of the car that is
+ * in the repo already, everything else on it stays as it is.
  */
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -20,7 +23,8 @@ import sharp from "sharp";
 import { BufferAttribute, BufferGeometry, DoubleSide, Ray, Vector3 } from "three";
 import { MeshBVH, SAH } from "three-mesh-bvh";
 
-const [work, repo] = process.argv.slice(2);
+const [work, repo, only] = process.argv.slice(2);
+const onlyWheels = only === "--wheels";
 const plan = JSON.parse(readFileSync(join(work, "pontiac.json")));
 const raw = readFileSync(join(work, "pontiac.bin"));
 
@@ -28,7 +32,7 @@ const raw = readFileSync(join(work, "pontiac.bin"));
 // its shape may move
 const KINDS = {
   paint: [0, 0.22], satin: [1, 0.5], black: [2, 1.2], bucket: [3, 0.5], steel: [4, 0.35], rim: [5, 0.4],
-  line: [6, 0.3], rubber: [7, 0.7], red: [8, 0.3], amber: [9, 0.4], cabin: [10, 5], glass: [11, 0.5], lens: [12, 0.3],
+  line: [6, 0.3], rubber: [7, 1], red: [8, 0.3], amber: [9, 0.4], cabin: [10, 5], glass: [11, 0.5], lens: [12, 0.3],
 };
 const GROUND = -44; // millimeters: the floor under the tires
 // where the camera stands and flies, in millimeters of the car: [from, to], every one with its freedom
@@ -113,6 +117,39 @@ const parts = Object.entries(plan).map(([name, { points, triangles, at }]) => {
   return { name, kind, position, normal, index: fewer };
 });
 
+const io = new NodeIO().registerExtensions([KHRDracoMeshCompression]).registerDependencies({
+  "draco3d.encoder": await draco3d.createEncoderModule(),
+  "draco3d.decoder": await draco3d.createDecoderModule(),
+});
+
+// ---------- the finished car, without its wheels ----------
+// everything that is this near to an axle and stands outside, steered or not
+const WHEEL = { axle: 299, reach: 368, from: 430, kinds: [1, 2, 3, 4, 5, 6, 7, 8] };
+if (onlyWheels) {
+  const json = JSON.parse(readFileSync(join(repo, "public/models/pontiac.json")));
+  const file = await io.readJSON({ json, resources: { "pontiac.bin": new Uint8Array(readFileSync(join(repo, "public/models/pontiac.bin"))) } });
+  for (const node of file.getRoot().listNodes()) {
+    const group = node.getName().replace("pontiac-", "");
+    const piece = node.getMesh().listPrimitives()[0];
+    const array = (name) => piece.getAttribute(name).getArray();
+    const position = Float32Array.from(array("POSITION"), (v) => v * 1000);
+    const [normal, light] = [Float32Array.from(array("NORMAL")), Uint8Array.from(array("COLOR_0"))];
+    const wheel = Array.from({ length: position.length / 3 }, (_, v) => {
+      const [x, y, z] = position.subarray(v * 3, v * 3 + 3);
+      const far = Math.hypot(x > -1400 ? x : x + 2748, y - WHEEL.axle);
+      return far < WHEEL.reach && Math.abs(z) > WHEEL.from && WHEEL.kinds.includes(Math.round(light[v * 4 + 2] / 20));
+    });
+    const index = [];
+    const gone = {};
+    const all = piece.getIndices().getArray();
+    for (let t = 0; t < all.length; t += 3)
+      if (!(wheel[all[t]] && wheel[all[t + 1]] && wheel[all[t + 2]])) index.push(all[t], all[t + 1], all[t + 2]);
+      else gone[Math.round(light[all[t] * 4 + 2] / 20)] = (gone[Math.round(light[all[t] * 4 + 2] / 20)] ?? 0) + 1;
+    if (group === "body") console.log("old wheels, triangles of every material:", gone);
+    parts.push({ name: group, finished: true, position, normal, light, index: new Uint32Array(index) });
+  }
+}
+
 // ---------- lines of sight ----------
 const corners = parts.reduce((sum, part) => sum + part.index.length, 0);
 const soup = new Float32Array(corners * 3);
@@ -138,6 +175,10 @@ const ray = new Ray();
 const [a, b, c, middle, face, spot] = Array.from({ length: 6 }, () => new Vector3());
 for (const part of parts) {
   const { position, index } = part;
+  if (part.finished) {
+    part.kept = index;
+    continue;
+  }
   const seen = [];
   const near = new Uint8Array(position.length / 3); // its points, so the neighbours of a seen triangle stay too
   for (let t = 0; t < index.length; t += 3) {
@@ -230,16 +271,16 @@ for (const part of parts) {
   // only the points that are left
   const order = MeshoptSimplifier.compactMesh(part.kept);
   const [remap, count] = order;
-  const pick = (from) => {
-    const to = new Float32Array(count * 3);
+  const pick = (from, size = 3) => {
+    const to = new from.constructor(count * size);
     remap.forEach((v, i) => {
-      if (v !== 0xffffffff) for (let k = 0; k < 3; k++) to[v * 3 + k] = from[i * 3 + k];
+      if (v !== 0xffffffff) for (let k = 0; k < size; k++) to[v * size + k] = from[i * size + k];
     });
     return to;
   };
   const [position, normal] = [pick(part.position), pick(part.normal)];
-  (groups[part.name] ?? groups.body).push({ ...part, position, normal, light: light(position, normal, count), index: part.kept, count });
-  console.log(part.name.padEnd(8), String(plan[part.name].triangles).padStart(7), "->", part.kept.length / 3, "triangles", count, "points");
+  (groups[part.name] ?? groups.body).push({ ...part, position, normal, light: part.finished ? pick(part.light, 4) : light(position, normal, count), index: part.kept, count });
+  console.log(part.name.padEnd(8), String(part.index.length / 3).padStart(7), "->", part.kept.length / 3, "triangles", count, "points");
 }
 for (const [name, list] of Object.entries(groups)) {
   const count = list.reduce((sum, part) => sum + part.count, 0);
@@ -249,7 +290,7 @@ for (const [name, list] of Object.entries(groups)) {
     position.set(part.position.map((v) => v / 1000), first * 3); // meters
     normal.set(part.normal, first * 3);
     color.set(part.light, first * 4);
-    for (let i = 0; i < part.count; i++) color[(first + i) * 4 + 2] = part.kind * 20;
+    if (!part.finished) for (let i = 0; i < part.count; i++) color[(first + i) * 4 + 2] = part.kind * 20;
     for (const v of part.index) index.push(v + first);
     first += part.count;
   }
@@ -268,9 +309,6 @@ document.createExtension(KHRDracoMeshCompression).setRequired(true).setEncoderOp
   decodeSpeed: 3,
   quantizationBits: { POSITION: 14, NORMAL: 11, COLOR: 6 },
 });
-const io = new NodeIO().registerExtensions([KHRDracoMeshCompression]).registerDependencies({
-  "draco3d.encoder": await draco3d.createEncoderModule(),
-});
 const { json, resources } = await io.writeJSON(document, { basename: "pontiac" });
 const [geometry] = Object.values(resources);
 json.buffers[0].uri = "pontiac.bin";
@@ -278,12 +316,17 @@ const description = JSON.stringify(json);
 writeFileSync(join(repo, "public/models/pontiac.json"), description);
 writeFileSync(join(repo, "public/models/pontiac.bin"), geometry);
 
+const save = async (picture, path) => {
+  if (!onlyWheels) writeFileSync(path, await picture());
+  return readFileSync(path);
+};
 // the gold on top: distances, so it may be small and stays sharp
-const gold = await sharp(join(work, "gold.png")).greyscale().resize(720, 900, { kernel: "mitchell" }).webp({ quality: 82, smartSubsample: false }).toBuffer();
-writeFileSync(join(repo, "public/textures/pontiac-gold.webp"), gold);
+const gold = await save(
+  () => sharp(join(work, "gold.png")).greyscale().resize(720, 900, { kernel: "mitchell" }).webp({ quality: 82, smartSubsample: false }).toBuffer(),
+  join(repo, "public/textures/pontiac-gold.webp"),
+);
 // the headlights (lamps.py)
-const lamps = await sharp(join(work, "lamps.png")).webp({ quality: 80, effort: 6 }).toBuffer();
-writeFileSync(join(repo, "public/textures/pontiac-lamps.webp"), lamps);
+const lamps = await save(() => sharp(join(work, "lamps.png")).webp({ quality: 80, effort: 6 }).toBuffer(), join(repo, "public/textures/pontiac-lamps.webp"));
 
 const hash = createHash("sha1").update(description).update(geometry).update(gold).update(lamps).digest("hex").slice(0, 10);
 mkdirSync(join(repo, "src/components/portfolio3d/scene/car"), { recursive: true });

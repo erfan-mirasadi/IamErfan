@@ -1,6 +1,6 @@
 // time = where the place starts on the path, stop = the best view of it, at = its spot on the plan
 export const PLACES = [
-  { id: "intro", name: "Outside", time: 0, stop: 0, at: [75, 286], side: "right" },
+  { id: "intro", name: "Outside", time: 0, stop: 0, at: [46, 464], side: "right" },
   { id: "Key", name: "Door", time: 0.6, stop: 1.15, at: [94, 22], side: "left" },
   { id: "Garden", name: "Garden", time: 1.3, stop: 2.3, at: [106, 46], side: "right" },
   { id: "Art", name: "Art", time: 3, stop: 3.4, at: [83, 207], side: "left" },

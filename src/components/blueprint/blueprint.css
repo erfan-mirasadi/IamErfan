@@ -365,8 +365,8 @@
 
 /* the plan: loading, small, large */
 .bp-plan {
-  --w: var(--instrument);
-  --h: calc(var(--w) * 300 / 214);
+  --w: calc(var(--instrument) * 0.86);
+  --h: calc(var(--w) * 476 / 214); /* as in Plan.jsx */
   position: absolute;
   width: var(--w);
   height: var(--h);
@@ -376,10 +376,13 @@
 }
 .bp-plan[data-view="loading"],
 .bp-plan[data-view="large"] {
-  --w: min(78vw, 52vh);
+  --w: min(78vw, 38vh);
+  --up: 0px;
   left: calc(50vw - var(--w) / 2);
-  top: calc((var(--vh) - var(--h)) / 2);
+  top: calc((var(--vh) - var(--h)) / 2 - var(--up));
 }
+/* leaves room for the button under it */
+.bp-plan[data-view="large"] { --w: min(78vw, 35vh); --up: 3.2vh; }
 .bp-plan[data-view="away"] {
   opacity: 0;
   visibility: hidden;
@@ -405,6 +408,10 @@
 .bp-plan[data-view="loading"] .bp-plan-walls { stroke-dasharray: 1; stroke-dashoffset: 1; stroke-linecap: butt; }
 .bp-plan-rooms { stroke-width: calc(1.4px * var(--thin)); }
 .bp-plan-rooms.bp-case { stroke-width: calc(4.4px * var(--thin)); }
+.bp-plan-car { stroke-width: calc(1.7px * var(--thin)); stroke-linejoin: round; }
+.bp-plan-car.bp-case { stroke-width: calc(4.8px * var(--thin)); }
+.bp-plan-car.bp-plan-glass { stroke-width: calc(0.9px * var(--thin)); }
+.bp-plan .bp-plan-bird { fill: var(--ink); fill-rule: evenodd; stroke: none; }
 .bp-plan-things { stroke-width: calc(1px * var(--thin)); opacity: 0.55; }
 .bp-plan[data-view="small"] :is(.bp-plan-things, .bp-plan-route) { opacity: 0; }
 .bp-plan-route { stroke-width: calc(1px * var(--thin)); opacity: 0.4; }
@@ -413,8 +420,8 @@
 .bp-plan[data-view="small"] .bp-plan-stop { opacity: 0; }
 .bp-plan-you path { fill: var(--ink); fill-opacity: 0.5; stroke: none; }
 .bp-plan-you circle { fill: var(--ink); stroke: var(--paper); stroke-width: calc(2px * var(--thin)); paint-order: stroke; }
-.bp-plan[data-view="loading"] :is(.bp-plan-rooms, .bp-plan-things, .bp-plan-route, .bp-plan-walked, .bp-plan-stop, .bp-plan-you) { opacity: 0 !important; }
-.bp-plan :is(.bp-plan-rooms, .bp-plan-things, .bp-plan-route, .bp-plan-walked, .bp-plan-stop, .bp-plan-you) { transition: opacity 0.6s; }
+.bp-plan[data-view="loading"] :is(.bp-plan-rooms, .bp-plan-car, .bp-plan-things, .bp-plan-route, .bp-plan-walked, .bp-plan-stop, .bp-plan-you) { opacity: 0 !important; }
+.bp-plan :is(.bp-plan-rooms, .bp-plan-glass, .bp-plan-bird, .bp-plan-things, .bp-plan-route, .bp-plan-walked, .bp-plan-stop, .bp-plan-you) { transition: opacity 0.6s; }
 .bp-plan-open {
   position: absolute;
   inset: 0 -6px -36px;
@@ -476,6 +483,12 @@
 @keyframes bp-in { from { opacity: 0; transform: translateY(28px); } }
 @keyframes bp-fade { from { opacity: 0; } }
 @keyframes bp-stretch { from { font-stretch: 70%; } }
+
+/* a phone on its side: no room under the plan, so the button stands beside it */
+@media (max-height: 560px) {
+  .bp-close { left: auto; right: var(--edge); translate: none; }
+  .bp-plan[data-view="large"] { --w: 40vh; --up: 0px; }
+}
 
 @media (max-aspect-ratio: 1) {
   .bp-contact { justify-content: center; }

@@ -17,3 +17,8 @@ export const LAMPS = [
   [0.885, 0.585, 0.469],
   [0.847, 0.585, 0.65],
 ];
+// the tires in meters: the upright line they are steered on (from the middle of the car), how much
+// further out their middle is, radius, half their width. And how far the front ones are steered to the
+// right of the car (scripts/pontiac/parts.py)
+export const TIRE = { pin: 0.712, out: 0.023, radius: 0.35, half: 0.146 };
+export const STEER = (26 * Math.PI) / 180;

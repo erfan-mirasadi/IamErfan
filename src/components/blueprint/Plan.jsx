@@ -6,6 +6,10 @@ import { PLACES } from "./things";
 import { look, setUi } from "./state";
 import { loadingProgress } from "../portfolio3d/loading/sceneLoader";
 
+// The house, the yard in front of it and the car, all in the same scale: one unit of the model is ten here
+const WIDE = 214;
+const HIGH = 476;
+
 // the camera path on the floor plan, with the length walked so far at every point
 const ROUTE = (() => {
   let length = 0;
@@ -26,6 +30,8 @@ function along(time) {
   const mix = (key) => a[key] + (b[key] - a[key]) * t;
   return { x: mix("x"), y: mix("y"), length: mix("length") };
 }
+// not in the drawing that loads: it only makes the first page heavier
+const BIRD = { small: plan.birdSmall, away: plan.birdSmall, large: plan.bird };
 const STOPS = PLACES.map((place) => ({ ...place, x: place.at[0], y: place.at[1] }));
 
 // real progress of the downloads, never slower than a gentle crawl
@@ -92,15 +98,19 @@ export default function Plan({ view, step, sizes, onGo }) {
   const place = PLACES.find(({ id }) => id === step) ?? PLACES[0];
   return (
     <div className="bp-plan" data-view={view}>
-      <svg viewBox="0 0 214 300" aria-hidden="true">
+      <svg viewBox={`0 0 ${WIDE} ${HIGH}`} aria-hidden="true">
         {/* there from the first paint, before any script: the pencil lines under the ink */}
-        {view === "loading" && <path className="bp-plan-pencil" d={plan.walls + plan.rooms} />}
+        {view === "loading" && <path className="bp-plan-pencil" d={plan.walls + plan.rooms + plan.yard + plan.car} />}
         {view === "loading" ? (
-          <path ref={wallsRef} className="bp-plan-walls" pathLength="1" d={plan.walls} />
+          <path ref={wallsRef} className="bp-plan-walls" pathLength="1" d={plan.walls + plan.yard + plan.car} />
         ) : (
-          <Cased className="bp-plan-walls" d={plan.walls} />
+          <Cased className="bp-plan-walls" d={plan.walls + plan.yard} />
         )}
         <Cased className="bp-plan-rooms" d={plan.rooms} />
+        <Cased className="bp-plan-car" d={plan.car} />
+        <path className="bp-plan-car bp-plan-glass" d={plan.carLines} />
+        {/* the golden bird on its hood, simpler where it is only a few pixels wide */}
+        <path className="bp-plan-car bp-plan-bird" d={BIRD[view]} />
         <path className="bp-plan-things" d={plan.things} />
         <path className="bp-plan-route" d={ROUTE_LINE} />
         <path
@@ -135,7 +145,7 @@ export default function Plan({ view, step, sizes, onGo }) {
               data-ui
               data-side={stop.side}
               aria-current={stop.id === step ? "step" : undefined}
-              style={{ left: `${(stop.x / 214) * 100}%`, top: `${(stop.y / 300) * 100}%` }}
+              style={{ left: `${(stop.x / WIDE) * 100}%`, top: `${(stop.y / HIGH) * 100}%` }}
               onClick={() => onGo(stop)}
             >
               {stop.name}

@@ -152,8 +152,9 @@ export default function CameraDragOrbit() {
     camera.position.copy(basePosition.current);
     _pose.copy(baseQuat.current);
     let zoom = baseZoom.current;
-    if (opening.place < PATH_ALONE) flyIn(camera.position, _pose, look.current);
-    if (opening.place < LENS_END) zoom = lensAt({ fov: baseFov.current, zoom, aspect: state.size.width / state.size.height });
+    const aspect = state.size.width / state.size.height;
+    if (opening.place < PATH_ALONE) flyIn(camera.position, _pose, look.current, aspect);
+    if (opening.place < LENS_END) zoom = lensAt({ fov: baseFov.current, zoom, aspect });
     const lens = baseZoom.current / zoom; // a long lens turns less far for the same distance on screen
 
     // 2) flight feel from the scroll path: bank into its turns, widen a bit when fast
