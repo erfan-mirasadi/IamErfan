@@ -60,6 +60,7 @@ export default function PagesLayout({ children }) {
             Source of this site
           </a>
           <a href="/feed.xml">RSS</a>
+          <span>Music: “Roscoe” by Midlake</span>
         </footer>
         <HouseButton plan={<SmallPlan />} landing={<PencilPlan />} files={FIRST} />
         <Statistics />
