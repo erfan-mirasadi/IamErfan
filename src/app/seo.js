@@ -157,7 +157,6 @@ export const JSON_LD = {
         name,
       })),
       keywords: TECHNIQUES.join(", "),
-      isAccessibleForFree: true,
       creator: { "@id": PERSON["@id"] },
       mentions: projects,
       discussionUrl: "https://discourse.threejs.org/t/cinematic-3d-house-three-js/89836",
