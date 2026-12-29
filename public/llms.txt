@@ -1,0 +1,34 @@
+# The house: an award-winning immersive 3D portfolio in Three.js and WebGL
+
+> https://iamerfan.me is an interactive 3D portfolio website by Erfan Mirasadi, creative front-end developer. The visitor scrolls, and a camera walks past a black 1977 Trans Am, climbs in through a round window and goes through the rooms of a house. It is built with Three.js, React Three Fiber, WebGL and GLSL shaders, and its source code is public.
+
+## What it is an example of
+
+- An immersive 3D portfolio: the whole site is one continuous 3D place, there are no separate pages
+- Scroll-driven storytelling with Three.js: a camera path made in Theatre.js, with its own scroll distance for every room
+- Baked light on the web: path traced light for day and for night in small textures, mixed in the shader
+- A custom post-processing pass that turns the real house into an architect's line drawing and back
+- Fast first loading of a large 3D scene: the house draws itself while its textures arrive, and the rooms follow later
+
+## What the visitor can do
+
+- Scroll from the yard through the window into the garden, the art corner, the gym, the lab and the workshop
+- Press the things in the rooms to read their stories, and watch projects play on the screens
+- Pluck the strings of a Persian tar, turn the music on, switch between day and night
+
+## Technology
+
+Next.js 16, React 19, Three.js, React Three Fiber 9, postprocessing, GLSL, Theatre.js, Blender, Draco, WebP. Static export on GitHub Pages.
+
+## Recognition
+
+- [Showcase on WebGPU.com](https://webgpu.com/showcase/erfan-mirasadis-three-js-theatre-js-portfolio/)
+- [Winner at the Web Design Awards 2025, category Portfolio](https://www.webdesignawards.io/winners/2025/portfolio), 7.60 of 10 from the jury, [the entry](https://www.webdesignawards.io/nominees/erfan-mirasadi)
+
+## Links
+
+- [The site](https://iamerfan.me)
+- [Source code](https://github.com/erfan-mirasadi/IamErfan)
+- [Discussion on the three.js forum](https://discourse.threejs.org/t/cinematic-3d-house-three-js/89836)
+- [Hire Erfan Mirasadi on Upwork](https://www.upwork.com/freelancers/erfanmirasadi/)
+- [LinkedIn](https://www.linkedin.com/in/erfan-mirasadi)

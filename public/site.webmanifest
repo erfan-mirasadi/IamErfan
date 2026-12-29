@@ -1,7 +1,7 @@
 {
   "name": "Erfan Mirasadi: immersive 3D portfolio",
   "short_name": "Erfan Mirasadi",
-  "description": "Walk through an immersive 3D house: the interactive portfolio of Erfan Mirasadi, creative front-end developer. Built with Three.js, React and WebGL.",
+  "description": "An immersive 3D portfolio website you walk through: one house, one scroll, day and night. Built in Three.js, React Three Fiber and WebGL. Web Design Awards winner 2025.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#38373a",

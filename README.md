@@ -3,11 +3,11 @@
   <br /><br />
   <img src="public/icons/icon.svg" width="64" alt="" />
   <h1>Erfan Mirasadi, the house</h1>
-  <p><strong>A portfolio you walk through. One house, one scroll, everything in it is real 3D.</strong></p>
+  <p><strong>An immersive 3D portfolio in Three.js and WebGL that you walk through. One house, one scroll, everything in it is real 3D.</strong></p>
   <p>
     <a href="https://iamerfan.me"><strong>Visit iamerfan.me</strong></a> ·
     <a href="https://webgpu.com/showcase/erfan-mirasadis-three-js-theatre-js-portfolio/">Featured on WebGPU.com</a> ·
-    <a href="https://www.webdesignawards.io/nominees/erfan-mirasadi">Web Design Awards nominee</a>
+    <a href="https://www.webdesignawards.io/winners/2025/portfolio">Web Design Awards winner 2025</a>
   </p>
 </div>
 

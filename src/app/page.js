@@ -27,7 +27,7 @@ function getAssetBytes() {
 function TextVersion() {
   return (
     <div className="sr-only">
-      <h1>Erfan Mirasadi, creative front-end developer: an immersive 3D portfolio</h1>
+      <h1>An immersive 3D portfolio in Three.js and WebGL, by Erfan Mirasadi, creative front-end developer</h1>
       <p>{DESCRIPTION}</p>
       {PLACES.filter(({ id }) => THINGS[id]).map(({ id, name }) => (
         <section key={id}>

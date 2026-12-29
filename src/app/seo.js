@@ -7,23 +7,32 @@ export const GOOGLE = {
   verification: "", // Search Console > HTML tag, only the text in content="..."
   analytics: "", // Analytics > Data stream > Measurement ID, "G-..."
 };
-export const TITLE = "Erfan Mirasadi | Immersive 3D Portfolio, Three.js Developer";
+// what it is comes before whose it is: people ask for "a 3D portfolio in Three.js", not for a name
+export const TITLE = "Award-winning 3D Portfolio in Three.js & WebGL | Erfan Mirasadi";
 export const DESCRIPTION =
-  "Walk through an immersive 3D house: the interactive portfolio of Erfan Mirasadi, creative front-end developer. Built with Three.js, React and WebGL.";
+  "An immersive 3D portfolio website you walk through: one house, one scroll, day and night. Built in Three.js, React Three Fiber and WebGL. Web Design Awards winner 2025.";
 export const PREVIEW = {
   url: "/images/preview.jpg",
   width: 1200,
   height: 630,
-  alt: "Inside the 3D house: a lab full of glowing screens, and a round window with the sea behind it.",
+  alt: "Inside the house, an immersive 3D portfolio in Three.js: a lab full of glowing screens, a round window, a setar and a book on the floor.",
 };
 
 export const KEYWORDS = [
+  "3D portfolio",
+  "3D portfolio website",
+  "immersive 3D portfolio",
+  "interactive 3D portfolio",
+  "Three.js portfolio",
+  "WebGL portfolio",
+  "React Three Fiber portfolio",
+  "Three.js website example",
+  "WebGL website example",
+  "immersive 3D website",
+  "award-winning 3D portfolio",
+  "immersive web experience",
   "Erfan Mirasadi",
   "iamerfan",
-  "immersive 3D website",
-  "immersive web experience",
-  "interactive 3D portfolio",
-  "3D portfolio website",
   "creative developer",
   "creative front-end developer",
   "Three.js developer",
@@ -123,18 +132,33 @@ export const JSON_LD = {
     {
       "@type": "CreativeWork",
       "@id": `${SITE}/#house`,
-      name: "The house: an immersive 3D portfolio",
+      name: "The house: an immersive 3D portfolio in Three.js and WebGL",
+      alternateName: "Erfan Mirasadi's 3D portfolio",
       url: SITE,
       image: `${SITE}${PREVIEW.url}`,
       description:
-        "An interactive 3D house on the web. The visitor scrolls through its rooms, opens the things in them, watches projects play on the screens and switches between day and night.",
-      genre: ["Interactive 3D experience", "Portfolio"],
+        "An interactive 3D house on the web. The camera passes a black 1977 Trans Am and climbs in through a round window. The visitor scrolls through the rooms, opens the things in them, watches projects play on the screens, plucks the strings of a Persian tar and switches between day and night.",
+      genre: ["Immersive 3D website", "Interactive 3D experience", "Portfolio"],
+      about: ["3D portfolio", "Three.js", "React Three Fiber", "WebGL", "Scroll-driven storytelling"].map((name) => ({
+        "@type": "Thing",
+        name,
+      })),
       keywords: TECHNIQUES.join(", "),
       isAccessibleForFree: true,
       creator: { "@id": `${SITE}/#erfan` },
       mainEntityOfPage: { "@id": `${SITE}/#page` },
       mentions: projects,
-      award: "Web Design Awards nominee",
+      discussionUrl: "https://discourse.threejs.org/t/cinematic-3d-house-three-js/89836",
+      // the code is open, so it can be recommended as something to learn from
+      hasPart: {
+        "@type": "SoftwareSourceCode",
+        name: "Source code of the 3D house",
+        codeRepository: "https://github.com/erfan-mirasadi/IamErfan",
+        programmingLanguage: ["JavaScript", "GLSL"],
+        runtimePlatform: "WebGL",
+        author: { "@id": `${SITE}/#erfan` },
+      },
+      award: "Web Design Awards winner 2025, Portfolio",
       // what others wrote about it
       subjectOf: [
         {
@@ -144,7 +168,12 @@ export const JSON_LD = {
         },
         {
           "@type": "WebPage",
-          name: "Erfan Mirasadi, nominee at the Web Design Awards",
+          name: "Portfolio winners 2025 of the Web Design Awards",
+          url: "https://www.webdesignawards.io/winners/2025/portfolio",
+        },
+        {
+          "@type": "WebPage",
+          name: "Erfan Mirasadi at the Web Design Awards",
           url: "https://www.webdesignawards.io/nominees/erfan-mirasadi",
         },
       ],
