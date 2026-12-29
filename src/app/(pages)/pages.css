@@ -346,7 +346,7 @@ html.js .drawn[data-state="wait"] .drawn-lines, .drawn[data-state="wave"] .drawn
 @media (max-width: 800px) {
   body { font-size: 18px; }
   .project:nth-child(n) { grid-column: span 12; margin-top: 0; }
-  .project:nth-child(n) h2 { font-size: clamp(40px, 13.4vw, 96px); }
+  .project:nth-child(n) h2 { font-size: clamp(40px, 13.4vw, 96px); white-space: normal; } /* a long name takes two lines */
   .articles .article { grid-template-columns: minmax(0, 1fr); padding-right: 0; }
   .stage-house { inset: -20px 0 38% 0; }
   .prose pre { margin-inline: calc(var(--side) * -1); padding: 18px var(--side); border-radius: 0; font-size: 15.5px; }
