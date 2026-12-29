@@ -1,21 +1,9 @@
 import { useEffect, useMemo } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import {
-  BlendFunction,
-  BloomEffect,
-  EffectComposer,
-  EffectPass,
-  HueSaturationEffect,
-  NoiseEffect,
-  RenderPass,
-  ToneMappingEffect,
-  ToneMappingMode,
-  VignetteEffect,
-} from "postprocessing";
+import { BlendFunction, BloomEffect, EffectComposer, EffectPass, RenderPass } from "postprocessing";
 import { HalfFloatType, NoToneMapping } from "three";
 import { HazeEffect } from "./HazeEffect";
 import { LookEffect } from "./LookEffect";
-import { theLook } from "./looks";
 import { MotionBlurEffect } from "./MotionBlurEffect";
 
 // One broken pixel (infinite: the sun exactly on polished metal, or not a number) is spread
@@ -28,16 +16,6 @@ function keepBloomSane(material) {
     `${read}texel.rgb=mix(vec3(0.0),min(texel.rgb,vec3(1000.0)),greaterThanEqual(texel.rgb,vec3(0.0)));`,
   );
   material.needsUpdate = true;
-}
-
-// The picture of ?look=0, without a look
-function plainPicture() {
-  // bright things roll off softly instead of clipping to flat white
-  const toneMapping = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
-  const color = new HueSaturationEffect({ saturation: 0.14 });
-  const noise = new NoiseEffect({ blendFunction: BlendFunction.COLOR_DODGE });
-  noise.blendMode.opacity.value = 0.04;
-  return [toneMapping, color, noise, new VignetteEffect({ offset: 0.1, darkness: 0.9 })];
 }
 
 // What happens to the picture between the scene and the screen, all of it in one pass.
@@ -57,17 +35,15 @@ export function useFilm(blueprint) {
     const motionBlur = new MotionBlurEffect();
     const bloom = new BloomEffect({ blendFunction: BlendFunction.ADD, intensity: 0.25 });
     keepBloomSane(bloom.luminancePass.fullscreenMaterial);
-    const { gain, air } = theLook();
-    const haze = air ? new HazeEffect(air) : null;
-    const look = gain ? new LookEffect(theLook()) : null;
-    const developed = look ? [look] : plainPicture();
+    const haze = new HazeEffect();
+    const look = new LookEffect();
 
     // multisampling: smooth edges, paid for by the lights and the refraction pass that are gone
     const composer = new EffectComposer(gl, { multisampling: 4, frameBufferType: HalfFloatType });
     composer.addPass(new RenderPass(scene, camera));
     // the blueprint comes last, so the drawing keeps its exact colour
-    composer.addPass(new EffectPass(camera, ...[motionBlur, haze, bloom, ...developed, blueprint].filter(Boolean)));
-    return { composer, motionBlur, haze, bloom, look, vignette: look ? null : developed.at(-1) };
+    composer.addPass(new EffectPass(camera, motionBlur, haze, bloom, look, blueprint));
+    return { composer, motionBlur, haze, bloom, look };
   }, [gl, scene, camera, blueprint]);
 
   // the composer only resizes its buffers when it is told to: without `dpr` here a lower

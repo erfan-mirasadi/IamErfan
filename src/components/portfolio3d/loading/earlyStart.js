@@ -22,7 +22,6 @@ import {
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { bakedVariant, createRoomReflections } from "../daylight/bakedLight";
 import { skyMaterial, starsMaterial } from "../daylight/createNightSky";
-import { ONE_LIGHT } from "../daylight/yardLight";
 import { createCarMaterials } from "../scene/car/carShader";
 import { flareMaterial } from "../scene/car/createFlare";
 import { LEAVES, repairPlant } from "../scene/model/leaves";
@@ -100,9 +99,7 @@ async function prepare(gl, scene, camera, film) {
   const leaves = named(LEAVES);
   if (leaves) add(windyLeaves(leaves).material, InstancedMesh);
   add(stonePlanter(), InstancedMesh);
-  const rail = named("KB3D_CPI_MetalsTrimA");
-  if (ONE_LIGHT) for (const material of yardLightMaterials(named)) add(material);
-  else if (rail) add(rail);
+  for (const material of yardLightMaterials(named)) add(material);
   add(bulbMaterial(), InstancedMesh);
   add(new LineBasicMaterial(), LineSegments);
   add(new MeshBasicMaterial());

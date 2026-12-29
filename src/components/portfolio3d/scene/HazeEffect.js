@@ -1,7 +1,7 @@
 import { BlendFunction, Effect, EffectAttribute } from "postprocessing";
 import { Matrix4, Uniform, Vector2, Vector3 } from "three";
 import { HOUSE_AT } from "../place";
-import { at } from "./looks";
+import { LOOK, at } from "./look";
 
 // Air one can see: the further away something is, the more of the light in between lies over it.
 // It thins out with the height, so the sky keeps a gradient.
@@ -15,7 +15,6 @@ const fragmentShader = /* glsl */ `
   uniform float uFade; // how high that is
   uniform vec2 uBand; // where the lower colour ends and the higher one begins
 
-  #ifdef EVENING
   // the sky over the roof, in three colours from the roof up, and what the low sun does to its side
   uniform vec3 uRoof;
   uniform vec3 uMiddle;
@@ -28,7 +27,6 @@ const fragmentShader = /* glsl */ `
     color = mix( color, uTop, smoothstep( 0.28, 0.66, way.y ) );
     return color + uGlow * exp( - max( way.y - 0.20, 0.0 ) * 7.0 ) * smoothstep( 0.45, - 0.55, way.x );
   }
-  #endif
 
   void mainImage( const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor ) {
     vec3 color = inputColor.rgb;
@@ -40,20 +38,17 @@ const fragmentShader = /* glsl */ `
       ? mix( 1.0, uCover, smoothstep( 0.0, uFade, up ) )
       : 1.0 - exp( - max( far - uAir.y, 0.0 ) * uAir.x );
     vec3 between = mix( uLow, uHigh, smoothstep( uBand.x, uBand.y, up ) );
-    #ifdef EVENING
-      if ( depth > 0.99999 && way.z < 0.0 && uEye.z > uHouse + 12.5 ) between = evening( way / far );
-    #endif
+    if ( depth > 0.99999 && way.z < 0.0 && uEye.z > uHouse + 12.5 ) between = evening( way / far );
     color = mix( color, between, air );
     outputColor = vec4( color, inputColor.a );
   }
 `;
 
 export class HazeEffect extends Effect {
-  constructor(air) {
+  constructor() {
     super("HazeEffect", fragmentShader, {
       blendFunction: BlendFunction.SRC,
       attributes: EffectAttribute.DEPTH, // so it stays right behind the motion blur
-      defines: new Map(air.sky ? [["EVENING", "1"]] : []),
       uniforms: new Map([
         ["uWorld", new Uniform(new Matrix4())],
         ["uEye", new Uniform(new Vector3())],
@@ -61,8 +56,8 @@ export class HazeEffect extends Effect {
         ["uHigh", new Uniform(new Vector3())],
         ["uAir", new Uniform(new Vector2(0, 1.5))],
         ["uCover", new Uniform(0)],
-        ["uFade", new Uniform(0.45)],
-        ["uBand", new Uniform(new Vector2(...(air.band ?? [0, 0.55])))],
+        ["uFade", new Uniform(0)],
+        ["uBand", new Uniform(new Vector2(...LOOK.air.band))],
         ["uRoof", new Uniform(new Vector3())],
         ["uMiddle", new Uniform(new Vector3())],
         ["uTop", new Uniform(new Vector3())],
@@ -70,23 +65,16 @@ export class HazeEffect extends Effect {
         ["uHouse", new Uniform(HOUSE_AT[2])],
       ]),
     });
-    this.settings = air;
   }
 
   /** night, yard: 0..1 */
   settle(night, yard) {
-    const { low, high, outside, inside, cover, fade = 0.45 } = this.settings;
-    this.uniforms.get("uLow").value.fromArray(at(low, night, yard));
-    this.uniforms.get("uHigh").value.fromArray(at(high, night, yard));
-    this.uniforms.get("uAir").value.x = at({ rooms: inside, yard: outside }, night, yard);
+    const { thick, cover, fade, ...colors } = LOOK.air;
+    this.uniforms.get("uAir").value.x = at(thick, night, yard);
     this.uniforms.get("uCover").value = at(cover, night, yard);
     this.uniforms.get("uFade").value = at(fade, night, yard);
-    const { sky } = this.settings;
-    if (!sky) return;
-    this.uniforms.get("uRoof").value.fromArray(at(sky.roof, night));
-    this.uniforms.get("uMiddle").value.fromArray(at(sky.middle, night));
-    this.uniforms.get("uTop").value.fromArray(at(sky.top, night));
-    this.uniforms.get("uGlow").value.fromArray(at(sky.glow, night));
+    for (const name of ["low", "high", "roof", "middle", "top", "glow"])
+      this.uniforms.get(`u${name[0].toUpperCase()}${name.slice(1)}`).value.fromArray(at(colors[name], night, yard));
   }
 
   look(camera) {

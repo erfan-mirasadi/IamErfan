@@ -10,7 +10,7 @@ import { HOUSE_AT } from "../place";
 import { daylight } from "../daylight/daylight";
 import { ADAPT, NIGHT, SUN, adapted, blendInto, captureDay } from "../daylight/lighting";
 import { setRooms } from "../daylight/bakedLight";
-import { at, theLook, tinted } from "./looks";
+import { LOOK, at, tinted } from "./look";
 import { createSunBeam } from "../daylight/createSunBeam";
 
 const BEAM = { color: "#ffc98a", strength: 0.16 };
@@ -21,7 +21,7 @@ const SUN_POSITION = SUN.aim.map((v, i) => v + (SUN.from[i] / SUN_LENGTH) * SUN.
 export default function HouseScene({ blueprint }) {
   useSharpness();
   const film = useFilm(blueprint);
-  const { motionBlur, haze, bloom, look, vignette } = film;
+  const { motionBlur, haze, bloom, look } = film;
 
   // day <-> night for the house lights and post effects: colors and intensities only
   // (uniforms), never adding or hiding a light, so nothing has to recompile
@@ -38,7 +38,7 @@ export default function HouseScene({ blueprint }) {
   const appliedRef = useRef({ night: -1, adaptation: 1 });
   useFrame(({ camera }) => {
     motionBlur.camera = camera;
-    haze?.look(camera);
+    haze.look(camera);
     const { night, houseZ } = daylight;
     const adaptation = adapted(houseZ, ADAPT.sun);
     if (night === appliedRef.current.night && adaptation === appliedRef.current.adaptation) return;
@@ -64,14 +64,12 @@ export default function HouseScene({ blueprint }) {
 
     const yard = (ADAPT.sun - adaptation) / (ADAPT.sun - 1);
     for (const light of [sun, fill]) light.color.fromArray(tinted("sun", light.color.toArray(), night, yard));
-    look?.expose(night, yard);
-    haze?.settle(night, yard);
-    const settings = theLook();
-    bloom.intensity = at(settings.bloom, night, yard);
-    if (vignette) vignette.darkness = at(settings.vignette, night);
+    look.expose(night, yard);
+    haze.settle(night, yard);
+    bloom.intensity = at(LOOK.bloom, night, yard);
     setRooms({
-      surface: settings.surface,
-      depth: at(settings.depth, night),
+      surface: LOOK.surface,
+      depth: at(LOOK.depth, night),
       strips: tinted("strips", [1, 1, 1], night),
       halo: tinted("halo", [1, 1, 1], night, yard),
     });

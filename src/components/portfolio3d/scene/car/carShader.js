@@ -131,9 +131,7 @@ const fragmentHead = /* glsl */ `
     vec3 color = vec3( 0.0 );
     if ( uFacadeNight < 0.999 ) {
       vec2 at = vec2( atan( d.z, d.x ) * RECIPROCAL_PI2 + 0.5, asin( clamp( d.y, - 1.0, 1.0 ) ) * RECIPROCAL_PI + 0.5 );
-      #ifdef ONE_LIGHT
-        at.x -= 0.13; // the sun of the picture to where the light comes from
-      #endif
+      at.x -= 0.13; // the sun of the picture to where the light comes from
       color = textureLod( uSky, at, log2( max( soft * 325.0, 1.0 ) ) ).rgb * uSkyDay * ( 1.0 - uFacadeNight );
     }
     if ( uFacadeNight > 0.001 ) {
@@ -142,16 +140,9 @@ const fragmentHead = /* glsl */ `
       night += vec3( 0.012, 0.03, 0.045 ) * exp( - h * 30.0 ) + vec3( 0.055, 0.07, 0.12 ) * exp( - pow2( ( h - 0.05 ) * 11.0 ) );
       // the moon behind the visitor and the bright mist around it: they draw the edges of a black car
       float moon = max( dot( d, vec3( 0.30, 0.42, 0.856 ) ), 0.0 );
-      #ifdef ONE_LIGHT
-        // a thin line of it: a wide one lies on the paint like dust
-        float mist = 0.7 * exp( - pow2( ( d.y - 0.30 ) / ( 0.06 + soft ) ) ) * smoothstep( - 0.25, 0.95, d.z );
-      #else
-        float mist = exp( - pow2( ( d.y - 0.36 ) * 5.0 ) ) * smoothstep( - 0.25, 0.95, d.z );
-      #endif
+      // a thin line of it: a wide one lies on the paint like dust
+      float mist = 0.7 * exp( - pow2( ( d.y - 0.30 ) / ( 0.06 + soft ) ) ) * smoothstep( - 0.25, 0.95, d.z );
       mist += 1.5 * exp( - pow2( ( d.y - 0.16 ) * 5.5 ) ) * smoothstep( 0.02, 0.6, d.x ); // and over the water next to the yard
-      #ifndef ONE_LIGHT
-        night *= 2.2;
-      #endif
       night += vec3( 0.30, 0.36, 0.55 ) * ( 0.8 * mist + 1.5 * pow( moon, 70.0 ) + 0.16 * pow( moon, 7.0 ) );
       // and what the house throws into the damp air above it
       night += vec3( 0.17, 0.11, 0.06 ) * exp( - h * 5.0 ) * smoothstep( 0.2, - 0.9, d.z );
@@ -159,10 +150,8 @@ const fragmentHead = /* glsl */ `
     }
     float leaves = garden( d, soft );
     if ( leaves > 0.0 ) color *= mix( vec3( 1.0 ), mix( vec3( 0.055, 0.06, 0.04 ), vec3( 0.2 ), uFacadeNight ), leaves );
-    #ifdef ONE_LIGHT
-      // the last light over the garden behind the visitor: one long soft line on every edge of the nose
-      if ( d.z > 0.0 ) color += vec3( 1.0, 0.76, 0.52 ) * NOSE_LIGHT * ( 1.0 - uFacadeNight ) * exp( - pow2( ( d.y - 0.24 ) / ( 0.13 + soft ) ) ) * smoothstep( 0.55, - 0.35, d.x ) * smoothstep( 0.0, 0.5, d.z );
-    #endif
+    // the last light over the garden behind the visitor: one long soft line on every edge of the nose
+    if ( d.z > 0.0 ) color += vec3( 1.0, 0.76, 0.52 ) * NOSE_LIGHT * ( 1.0 - uFacadeNight ) * exp( - pow2( ( d.y - 0.24 ) / ( 0.13 + soft ) ) ) * smoothstep( 0.55, - 0.35, d.x ) * smoothstep( 0.0, 0.5, d.z );
     return color;
   }
 
@@ -234,21 +223,13 @@ const fragmentHead = /* glsl */ `
     return color + vec3( 1.0, 0.56, 0.2 ) * 5.0 * strings( p, d, soft );
   }
 
-  #ifdef ONE_LIGHT
-    #define PAINT_AT_NIGHT 0.3
-  #else
-    #define PAINT_AT_NIGHT 1.3
-  #endif
+  #define PAINT_AT_NIGHT 0.3
 
   // Between the house next door and the trees one beam of the low sun still gets through, and it
   // falls on the nose of the car: seen along the sun, a soft window a little wider than the car
   float noseBeam( vec3 p ) {
-    #ifdef ONE_LIGHT
-      vec2 at = vec2( p.y, p.z ) - p.x * OUTSIDE_SUN.yz / OUTSIDE_SUN.x;
-      return smoothstep( 19.6, 21.4, at.y ) * ( 1.0 - smoothstep( 22.6, 24.0, at.y ) ) * ( 1.0 - uFacadeNight );
-    #else
-      return 0.0;
-    #endif
+    vec2 at = vec2( p.y, p.z ) - p.x * OUTSIDE_SUN.yz / OUTSIDE_SUN.x;
+    return smoothstep( 19.6, 21.4, at.y ) * ( 1.0 - smoothstep( 22.6, 24.0, at.y ) ) * ( 1.0 - uFacadeNight );
   }
 
   float ggx( float nh, float a ) {
@@ -297,9 +278,7 @@ const lens = /* glsl */ `
     glass *= glass; // back to light, near enough
     float grey = luminance( glass );
     vec3 light = uSkyLight + uSunLight * 0.055;
-    #ifdef ONE_LIGHT
-      light *= mix( 0.42, 1.0, uFacadeNight ); // switched off they never shine brighter than in the film look
-    #endif
+    light *= mix( 0.42, 1.0, uFacadeNight ); // switched off they never shine
     // That is how it left the factory. Forty-five years later the silver has gone dull: what it
     // mirrors has soft edges, nothing is black or white any more, and every flute of the glass
     // breaks it up a little differently
@@ -451,9 +430,7 @@ const fragmentShader = /* glsl */ `
     bool letters = kind == 4 && vMeters.z < - 0.255 && vMeters.z > - 0.36 && abs( vMeters.y - 0.585 ) < 0.04 && vMeters.x < 0.95 && vMeters.x > 0.8;
     if ( kind == 9 && vMeters.x > 0.7 ) light += uSkyLight * ( 0.25 + 0.5 * max( n.y, 0.0 ) );
     vec3 result = color * ( 1.0 - metal ) * light;
-    #ifdef ONE_LIGHT
-      if ( kind == 8 ) result += vec3( 0.30, 0.008, 0.008 ) * luminance( uSkyLight ); // red enamel stays red in the shade
-    #endif
+    if ( kind == 8 ) result += vec3( 0.30, 0.008, 0.008 ) * luminance( uSkyLight ); // red enamel stays red in the shade
     if ( kind == 8 ) result += vec3( 0.10, 0.004, 0.004 ) * uCarLights; // the badge between the lamps
     if ( letters ) result += vec3( 0.34, 0.345, 0.36 ) * uSkyLight;
     if ( kind == 3 ) result += color * uSkyLight * 0.8 * max( n.y, 0.0 ) * smoothstep( 0.05, 0.4, sky );
@@ -495,11 +472,9 @@ const fragmentShader = /* glsl */ `
       // no lacquer is without dust and fine scratches: in the beam they catch the light, and the shape of the nose shows
       result += mix( vec3( luminance( uSunLight ) ), uSunLight, 0.6 ) * beam * faces * ( 0.0002 + 0.0007 * ggx( nh, 0.27 ) + 0.0008 * ggx( nh, 0.13 ) );
     } else result += ( around1 * seen + min( glint, 40.0 ) ) * shine;
-    #ifdef ONE_LIGHT
-      // the evening light and the house around it would turn everything black on the car into brown
-      if ( kind == 0 || kind == 1 || kind == 2 || kind == 7 )
-        result = mix( result, luminance( result ) * vec3( 0.94, 0.99, 1.08 ), 0.8 * ( 1.0 - uFacadeNight ) * ( 1.0 - min( metal * 1.9, 1.0 ) ) );
-    #endif
+    // the evening light and the house around it would turn everything black on the car into brown
+    if ( kind == 0 || kind == 1 || kind == 2 || kind == 7 )
+      result = mix( result, luminance( result ) * vec3( 0.94, 0.99, 1.08 ), 0.8 * ( 1.0 - uFacadeNight ) * ( 1.0 - min( metal * 1.9, 1.0 ) ) );
 
     if ( kind == 9 && uCarLights > 0.0 ) {
       // the marker lights: a small bulb behind ribbed amber glass, on the side or in the front

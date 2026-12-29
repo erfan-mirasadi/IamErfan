@@ -1,15 +1,12 @@
 import { ShaderChunk, Vector3 } from "three";
 import { carUniforms } from "../scene/car/carUniforms";
-import { theLook } from "../scene/looks";
 
 // Outside there is one sun and one sky, and everything stands in the same shade: the wall, the
 // floor, the car, the plants, the rail. The sun is low and comes from the side, along the wall. The
 // house next door already hides it from the yard: its shade ends in a line that runs down over the
 // wall, so the car stands in the cool light of the sky and the sun is left for the window.
-export const ONE_LIGHT = Boolean(theLook().oneLight);
-
-// later in the day than in the rooms: the light rakes over the wall instead of hitting it flat
-export const OUTSIDE_SUN = ONE_LIGHT ? new Vector3(-0.8, 0.34, 0.49).normalize() : new Vector3(-0.56, 0.47, 0.682);
+// Later in the day than in the rooms: the light rakes over the wall instead of hitting it flat
+export const OUTSIDE_SUN = new Vector3(-0.8, 0.34, 0.49).normalize();
 const SHADE = { x: -3.77, y: 0.75, fall: OUTSIDE_SUN.y / -OUTSIDE_SUN.x }; // where its edge is on the wall
 
 const glsl = (v) => `vec3( ${v.toArray().map((n) => n.toFixed(4)).join(", ")} )`;
@@ -19,7 +16,6 @@ const STRINGS = { x: -1.34, z: 15.58, y: 0.62 };
 
 export const yardUniforms = { uYardSun: carUniforms.uSunLight, uYardSky: carUniforms.uSkyLight, uYardNight: { value: 0 } };
 export const yardHead = /* glsl */ `
-  ${ONE_LIGHT ? "#define ONE_LIGHT" : ""}
   const vec3 OUTSIDE_SUN = ${glsl(OUTSIDE_SUN)};
   uniform vec3 uYardSun;
   uniform vec3 uYardSky; // what a surface gets that sees all of it
@@ -65,7 +61,6 @@ const maps = change(ShaderChunk.lights_fragment_maps, [["iblIrradiance += getIBL
 
 /** One of three's own materials in the light of the yard. place: where it is, in the house. sun: how much gets there */
 export function inYardLight(shader, place, sun = `yardSun( ${place} )`) {
-  if (!ONE_LIGHT) return;
   Object.assign(shader.uniforms, yardUniforms);
   shader.fragmentShader = shader.fragmentShader
     .replace("#include <lights_pars_begin>", `#include <lights_pars_begin>\n${yardHead}`)

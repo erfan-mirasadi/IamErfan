@@ -2,14 +2,12 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { DECK } from "./yard";
 import { plainOf } from "../../daylight/bakedLight";
-import { inYardLight, ONE_LIGHT } from "../../daylight/yardLight";
+import { inYardLight } from "../../daylight/yardLight";
 
 // A low concrete curb along the open edges of the terrace, so the floor no longer ends in a
-// paper-thin cut, with a slim metal railing on top. Static merged geometry that reuses
-// the house's own wall concrete and window-frame metal: two draw calls, no new
-// textures or shaders and no work per frame.
+// paper-thin cut, with a slim metal railing on top. Static merged geometry, the curb in
+// the house's own concrete: two draw calls, no new textures and no work per frame.
 const CURB_MATERIAL = "KB3D_CPI_ConcreteWhiteTrim";
-const RAIL_MATERIAL = "KB3D_CPI_MetalsTrimA";
 const CURB_COLOR = "#3a3838"; // as dark as the metal of the walls (daylight/facade.js)
 const TEXTURE_REPEAT = 5.77; // world units per texture repeat on the house walls
 
@@ -98,7 +96,7 @@ function inTheYard(material) {
   return material;
 }
 
-/** Curb and rail when the yard has only one light: concrete and black paint. Asked for early too (loading/earlyStart.js). */
+/** Curb and rail in the light of the yard: concrete and black paint. Asked for early too (loading/earlyStart.js). */
 export function yardLightMaterials(named) {
   const curbMaterial = named(CURB_MATERIAL)?.clone() ?? new THREE.MeshStandardMaterial({ roughness: 0.9 });
   curbMaterial.color.set(CURB_COLOR);
@@ -145,26 +143,8 @@ export function createTerraceRail(house) {
   const railGeometry = mergeGeometries(parts);
   parts.forEach((part) => part.dispose());
 
-  // the house's own materials; plain stand-ins only if the model ever changes
-  const ownMaterials = [];
-  const standIn = (params) => {
-    const material = new THREE.MeshStandardMaterial(params);
-    ownMaterials.push(material);
-    return material;
-  };
-  let curbMaterial, railMaterial;
-  if (ONE_LIGHT) {
-    [curbMaterial, railMaterial] = yardLightMaterials((name) => findMaterial(house, name));
-    ownMaterials.push(curbMaterial, railMaterial);
-  } else {
-    const concrete = findMaterial(house, CURB_MATERIAL);
-    curbMaterial = concrete?.clone() ?? standIn({ roughness: 0.9 });
-    curbMaterial.color.set(CURB_COLOR);
-    if (concrete) ownMaterials.push(curbMaterial);
-    railMaterial =
-      findMaterial(house, RAIL_MATERIAL) ??
-      standIn({ color: "#c9cdd1", metalness: 1, roughness: 0.3 });
-  }
+  const materials = yardLightMaterials((name) => findMaterial(house, name));
+  const [curbMaterial, railMaterial] = materials;
 
   const group = new THREE.Group();
   group.name = "TerraceRail";
@@ -188,7 +168,7 @@ export function createTerraceRail(house) {
     dispose() {
       curbGeometry.dispose();
       railGeometry.dispose();
-      ownMaterials.forEach((material) => material.dispose());
+      materials.forEach((material) => material.dispose());
     },
   };
 }

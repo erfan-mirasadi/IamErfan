@@ -12,5 +12,5 @@ export const carUniforms = {
   uHouseOrigin: { value: new Vector3() },
   uSunLight: { value: new Color() },
   uSkyLight: { value: new Color() },
-  uSkyDay: { value: 1 },
+  uSkyDay: { value: 0.75 }, // how much of the sky the car mirrors
 };

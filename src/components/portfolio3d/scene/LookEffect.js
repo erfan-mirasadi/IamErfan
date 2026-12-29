@@ -1,7 +1,7 @@
 import { BlendFunction, Effect } from "postprocessing";
 import { Uniform, Vector3 } from "three";
 import { mix } from "../daylight/lighting";
-import { at } from "./looks";
+import { LOOK, at } from "./look";
 
 // The last step of a real photo: the light that went through the lens lands on film, and somebody
 // develops it. The curve is AgX: bright things lose their colour on the way to white like they do
@@ -53,13 +53,11 @@ const fragmentShader = /* glsl */ `
     // film turns orange light into yellow, not into pink; red things (as much green as blue) stay red
     float warm = max( color.r - color.b, 1e-4 );
     color.g += uGold * smoothstep( 0.1, 0.5, bright ) * max( color.r - color.g, 0.0 ) * clamp( ( color.g - color.b ) / warm, 0.0, 1.0 );
-    #ifdef GRADED
-      float top = max( max( color.r, color.g ), max( color.b, 1e-4 ) );
-      float strong = 1.0 - min( min( color.r, color.g ), color.b ) / top;
-      float weak = ( 1.0 - smoothstep( 0.3, 0.75, strong ) ) * ( 1.0 - smoothstep( 0.5 * uReach, uReach, bright ) );
-      color = mix( vec3( bright ), color, 1.0 - weak * ( 1.0 - uMute ) );
-      color += vec3( - 0.1, 0.2, - 0.3 ) * max( color.b - color.r, 0.0 ) * uTeal;
-    #endif
+    float top = max( max( color.r, color.g ), max( color.b, 1e-4 ) );
+    float strong = 1.0 - min( min( color.r, color.g ), color.b ) / top;
+    float weak = ( 1.0 - smoothstep( 0.3, 0.75, strong ) ) * ( 1.0 - smoothstep( 0.5 * uReach, uReach, bright ) );
+    color = mix( vec3( bright ), color, 1.0 - weak * ( 1.0 - uMute ) );
+    color += vec3( - 0.1, 0.2, - 0.3 ) * max( color.b - color.r, 0.0 ) * uTeal;
     color *= mix( uShadows, uLights, smoothstep( 0.05, 0.75, bright ) );
     color = uBlack + color * ( 1.0 - uBlack );
     // grain sits in the middle tones, black and white stay clean
@@ -73,30 +71,24 @@ const fragmentShader = /* glsl */ `
 `;
 
 export class LookEffect extends Effect {
-  constructor(look) {
+  constructor() {
     super("LookEffect", fragmentShader, {
       blendFunction: BlendFunction.SRC,
-      defines: new Map(look.mute ? [["GRADED", "1"]] : []),
       uniforms: new Map([
         ...["uGain", "uShadows", "uLights", "uBlack"].map((name) => [name, new Uniform(new Vector3(1, 1, 1))]),
         ...["uContrast", "uSaturation", "uGold", "uFalloff", "uGrain", "uMute", "uReach", "uTeal"].map((name) => [name, new Uniform(1)]),
       ]),
     });
-    this.settings = look;
     this.expose(0, 1);
   }
 
   /** night, yard: 0..1 */
   expose(night, yard) {
-    const { outside } = this.settings;
     for (const [name, uniform] of this.uniforms) {
-      const values = this.settings[name[1].toLowerCase() + name.slice(2)];
-      if (values === undefined) continue;
-      const now = at(values, night, yard);
-      if (!uniform.value.isVector3) uniform.value = now;
-      else if (Array.isArray(now)) uniform.value.fromArray(now);
-      else uniform.value.setScalar(now);
+      const now = at(LOOK[name[1].toLowerCase() + name.slice(2)], night, yard);
+      if (uniform.value.isVector3) uniform.value.fromArray(now);
+      else uniform.value = now;
     }
-    this.uniforms.get("uGain").value.multiplyScalar(mix(1, at(outside, night), yard));
+    this.uniforms.get("uGain").value.multiplyScalar(mix(1, at(LOOK.outside, night), yard));
   }
 }

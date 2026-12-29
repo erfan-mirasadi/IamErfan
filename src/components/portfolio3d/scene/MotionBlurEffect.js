@@ -41,7 +41,7 @@ export class MotionBlurEffect extends Effect {
   constructor() {
     super("MotionBlurEffect", fragmentShader, {
       blendFunction: BlendFunction.SRC,
-      attributes: EffectAttribute.DEPTH, // and so it comes first in its pass, before the film look
+      attributes: EffectAttribute.DEPTH, // and so it comes first in its pass, before the film
       uniforms: new Map([
         ["uBefore", new Uniform(new Matrix4())],
         ["uTrace", new Uniform(0)],
