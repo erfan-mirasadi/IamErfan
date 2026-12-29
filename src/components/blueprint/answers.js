@@ -1,5 +1,5 @@
 import { Vector3 } from "three";
-import { SIGNS, birds, known } from "../portfolio3d/touch";
+import { SIGNS, known } from "../portfolio3d/touch";
 import { look } from "./state";
 
 // Some things in the house answer to a touch. What gives them away is a mark of the same pen that
@@ -30,7 +30,7 @@ function spotOf(sign, camera, { width, height }) {
 }
 
 const suits = (sign, place, night) =>
-  !known.has(sign.what) && (sign.what !== "birds" || birds.there) && place >= (sign.from ?? 0) && place <= sign.to && (sign.night === undefined || (sign.night ? night > 0.6 : night < 0.4));
+  !known.has(sign.what) && place >= (sign.from ?? 0) && place <= sign.to && (sign.night === undefined || (sign.night ? night > 0.6 : night < 0.4));
 
 /** Every frame. `hovered`: what the pointer rests on, its mark comes at once and sits at the pointer. */
 export function showAnswers({ free, place, night, hovered, camera, size, now }) {

@@ -34,12 +34,6 @@ export const wish = new Vector4(0, 1, 0, NEVER);
 const WALL = { z: 12.1, top: 5.35 };
 const WINDOW = { x: -3.77, y: 1.91, radius: 1.2 };
 
-// ---------- the birds of the morning ----------
-/** When they were startled, and whether the flock is in the sky just now. */
-export const birds = { startled: NEVER, there: false };
-
-const BEHIND_THE_WALL = 0.12; // from here on the wall hides them
-
 // ---------- the light behind the wall ----------
 /** When it flared up. A uniform, see daylight/facade.js. */
 export const flare = { value: NEVER };
@@ -79,7 +73,6 @@ export const SIGNS = [
   { what: "pool", at: new Vector3(0.5, WATER, 16.6), from: 0.05, to: 0.28 },
   { what: "strings", at: new Vector3(DECK.right, RAIL_TOP, 16.2), to: 0.3 },
   { what: "sky", at: new Vector3(-9, 5.8, WALL.z), to: 0.3, night: true },
-  { what: "birds", at: new Vector3(-9, 5.8, WALL.z), to: BEHIND_THE_WALL, night: false },
   { what: "door", at: new Vector3(0.9, 1.5, -10.2), from: 2.1, to: 2.5 },
   { what: "sky", at: new Vector3(WINDOW.x, WINDOW.y + 0.4, WALL.z), from: 3, to: 3.8, night: true },
   { what: "chair", at: new Vector3(2.26, 0.4, 7.73), from: 2.9, to: 3.6 },
@@ -114,10 +107,6 @@ function under(ray, place, night) {
       _ray.at((WATER - origin.y) / direction.y, _hit);
       if (_hit.x > DECK.right && _hit.x < 26 && _hit.z > TERRACE_EDGE.z && _hit.z < DECK.front + 2) return "pool";
     }
-    if (night < 0.4 && birds.there && place < BEHIND_THE_WALL && direction.y > 0.05) {
-      _ray.at((WALL.z - origin.z) / direction.z, _hit);
-      if (direction.z > 0 || _hit.y > WALL.top) return "birds";
-    }
   }
   if (night > 0.6) {
     // over the wall, or from inside through the round window
@@ -146,7 +135,6 @@ export function touch(ray, place, night, time, house) {
     tickSound(0.3);
   }
   if (what === "sky") wish.set(ray.direction.x, ray.direction.y, ray.direction.z, time);
-  if (what === "birds") birds.startled = time;
   if (what === "wall") flare.value = time;
   if (what === "pool") splash.value.set(_hit.x, _hit.z, time);
   if (what === "strings") {

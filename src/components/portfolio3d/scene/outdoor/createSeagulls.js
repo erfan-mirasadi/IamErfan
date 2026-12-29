@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { birds as asked } from "../../touch";
 
 // The birds of the morning, in the sky over the house (world space): a few gulls soar in wide,
 // slow circles above the roof, and now and then a flock crosses behind it in a loose V.
@@ -43,12 +42,11 @@ const vertexShader = /* glsl */ `
   attribute float aPhase;
   attribute float aFlap;
   uniform float uTime;
-  uniform float uScare; // 1 = nobody glides
   varying float vShade;
   void main() {
     vec3 p = position;
     // gulls flap for a while, then glide with the wings slightly raised
-    float glide = smoothstep(-0.2, 0.6, sin(uTime * 0.37 + aPhase * 2.3)) * (1.0 - uScare);
+    float glide = smoothstep(-0.2, 0.6, sin(uTime * 0.37 + aPhase * 2.3));
     float flap = sin(uTime * aFlap + aPhase) * mix(0.7, 0.07, glide) + mix(0.0, 0.14, glide);
     float side = sign(p.x);
     float angle = side * flap * mix(0.8, 1.45, aWeight) * step(0.01, aWeight);
@@ -76,7 +74,7 @@ export const gullMaterial = () =>
     vertexShader,
     fragmentShader,
     side: THREE.DoubleSide,
-    uniforms: { uTime: { value: 0 }, uScare: { value: 0 }, uColor: { value: new THREE.Color("#241f1f") } },
+    uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color("#241f1f") } },
   });
 
 export function createSeagulls() {
@@ -141,28 +139,23 @@ export function createSeagulls() {
   const pathPoint = (bird, angle, time, out) =>
     out.set(
       bird.center.x + Math.cos(angle) * bird.radius,
-      bird.center.y + Math.sin(time * bird.liftSpeed + bird.angle) * bird.lift + 2.4 * scare,
+      bird.center.y + Math.sin(time * bird.liftSpeed + bird.angle) * bird.lift,
       bird.center.z + Math.sin(angle) * bird.radius,
     );
-
-  // startled (../../touch.js): the flock bursts open, everybody climbs, and slowly they find together again
-  let scare = 0;
-  const scared = (age) => (age > 7 ? 0 : THREE.MathUtils.smoothstep(age, 0, 0.7) * (1 - THREE.MathUtils.smoothstep(age, 1.4, 7)));
 
   // the place of one bird of the flock, a little restless in its row
   const inFlock = (bird, way, time, out) =>
     out
       .lerpVectors(from, to, way)
-      .addScaledVector(forward, -bird.behind * (1 - 0.5 * scare) + Math.sin(time * 0.31 + bird.phase) * (0.4 + 2.2 * scare))
-      .addScaledVector(sideways, bird.beside * (1 + 0.9 * scare) + Math.sin(time * 0.23 + bird.phase * 2) * 0.35)
-      .addScaledVector(up, Math.sin(time * 0.4 + bird.phase) * 0.35 + Math.sin(way * 7) * 0.8 + (0.6 + (bird.phase % 3)) * scare);
+      .addScaledVector(forward, -bird.behind + Math.sin(time * 0.31 + bird.phase) * 0.4)
+      .addScaledVector(sideways, bird.beside + Math.sin(time * 0.23 + bird.phase * 2) * 0.35)
+      .addScaledVector(up, Math.sin(time * 0.4 + bird.phase) * 0.35 + Math.sin(way * 7) * 0.8);
 
   // night: 0..1, the birds sleep at night. outside: whether the visitor still is
   function update(time, night = 0, outside = true) {
-    mesh.visible = asked.there = outside && night < 0.5;
+    mesh.visible = outside && night < 0.5;
     if (!mesh.visible) return;
     material.uniforms.uTime.value = time;
-    material.uniforms.uScare.value = scare = scared(time - asked.startled);
     const way = ((time / FLOCK.every + (FLOCK.start * FLOCK.crossing) / FLOCK.every) % 1) * (FLOCK.every / FLOCK.crossing);
     birds.forEach((bird, i) => {
       if (bird.center) {
@@ -181,7 +174,6 @@ export function createSeagulls() {
       mesh.setMatrixAt(i, matrix);
     });
     mesh.instanceMatrix.needsUpdate = true;
-    if (way >= 1) asked.there = false;
   }
 
   update(0);
