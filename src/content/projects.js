@@ -46,7 +46,7 @@ export const PROJECTS = [
       "Built with": "WebGPU, WGSL compute shaders, Next.js, React",
     },
     picture: "voleryn-labs",
-    alt: "A burning fireball with dark smoke, rendered by Voleryn Labs.",
+    alt: "The studio of Voleryn Labs: an explosion in the middle, and its controls beside it.",
     link: { name: "Visit Voleryn Labs", url: "https://voleryn-labs.vercel.app/" },
   },
   {

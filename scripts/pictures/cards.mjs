@@ -17,8 +17,8 @@ const OUT = "public/images/cards";
 
 // move: how far the picture goes to the right, so that what matters stands in the lens
 const LOOKS = {
-  "voleryn-labs": { move: 110 },
-  "webgpu-fire-smoke-simulation": { move: 90 },
+  "voleryn-labs": { move: 390 },
+  "webgpu-fire-smoke-simulation": { move: 390 },
   "ktx2-texture-compression-threejs": { move: 230 },
 };
 const CARDS = [
