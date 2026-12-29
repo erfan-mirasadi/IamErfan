@@ -68,7 +68,6 @@ function PagesList() {
           {name}
         </a>
       ))}
-      <a href="/services/threejs-development/">Hire a Three.js developer</a>
       <a href="/about/">About Erfan Mirasadi</a>
     </nav>
   );

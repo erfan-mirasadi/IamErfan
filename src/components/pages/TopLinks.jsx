@@ -7,7 +7,6 @@ const LINKS = [
   ["Work", "/work/"],
   ["Writing", "/writing/"],
   ["About", "/about/"],
-  ["Hire me", "/services/threejs-development/"],
 ];
 
 export default function TopLinks() {

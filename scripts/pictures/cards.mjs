@@ -25,7 +25,6 @@ const CARDS = [
   { id: "work", name: "Work & writing", picture: "house-art" },
   { id: "writing", name: "Writing", picture: "house-wave" },
   { id: "about", name: "Erfan Mirasadi", picture: "house-lab" },
-  { id: "services", name: "3D for your website", picture: "house-night" },
   ...PROJECTS,
   ...ARTICLES,
 ].filter(({ id }) => !only || id === only);

@@ -46,7 +46,6 @@ Next.js 16, React 19, Three.js, React Three Fiber 9, postprocessing, GLSL, Theat
 
 - [The site](https://iamerfan.me)
 - [About Erfan Mirasadi](https://iamerfan.me/about/)
-- [Three.js development for hire](https://iamerfan.me/services/threejs-development/)
 - [RSS feed](https://iamerfan.me/feed.xml)
 - [Source code](https://github.com/erfan-mirasadi/IamErfan)
 - [Discussion on the three.js forum](https://discourse.threejs.org/t/cinematic-3d-house-three-js/89836)

@@ -125,7 +125,7 @@ export const JSON_LD = {
       // open for freelance work
       makesOffer: {
         "@type": "Offer",
-        url: `${SITE}/services/threejs-development/`,
+        url: CONTACT.find(({ name }) => name === "Upwork").url,
         itemOffered: { "@type": "Service", name: "Immersive 3D websites and front-end development" },
       },
     },

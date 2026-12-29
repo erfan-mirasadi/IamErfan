@@ -56,7 +56,6 @@ export default function PagesLayout({ children }) {
           </a>
           <Link href="/work/">Work</Link>
           <Link href="/writing/">Writing</Link>
-          <Link href="/services/threejs-development/">Three.js development</Link>
           <a href="https://github.com/erfan-mirasadi/IamErfan" target="_blank" rel="noopener noreferrer">
             Source of this site
           </a>
