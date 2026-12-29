@@ -30,8 +30,6 @@ function along(time) {
   const mix = (key) => a[key] + (b[key] - a[key]) * t;
   return { x: mix("x"), y: mix("y"), length: mix("length") };
 }
-// not in the drawing that loads: it only makes the first page heavier
-const BIRD = { small: plan.birdSmall, away: plan.birdSmall, large: plan.bird };
 const STOPS = PLACES.map((place) => ({ ...place, x: place.at[0], y: place.at[1] }));
 
 // real progress of the downloads, never slower than a gentle crawl
@@ -64,6 +62,7 @@ export default function Plan({ view, step, sizes, onGo }) {
   const wallsRef = useRef(null);
   const walkedRef = useRef(null);
   const youRef = useRef(null);
+  const birdRef = useRef(null);
   const percentRef = useRef(null);
 
   useEffect(() => {
@@ -82,6 +81,7 @@ export default function Plan({ view, step, sizes, onGo }) {
         percentRef.current.textContent = ""; // back on this screen later: nothing is downloading
       }
       if (wallsRef.current) wallsRef.current.style.strokeDashoffset = 1 - shown;
+      birdRef.current.style.fillOpacity = 0.32 + 0.68 * shown; // from pencil to ink with the download
       const time = look.scroll.at;
       const here = along(time);
       youRef.current.setAttribute(
@@ -109,8 +109,9 @@ export default function Plan({ view, step, sizes, onGo }) {
         <Cased className="bp-plan-rooms" d={plan.rooms} />
         <Cased className="bp-plan-car" d={plan.car} />
         <path className="bp-plan-car bp-plan-glass" d={plan.carLines} />
-        {/* the golden bird on its hood, simpler where it is only a few pixels wide */}
-        <path className="bp-plan-car bp-plan-bird" d={BIRD[view]} />
+        {/* the bird on its hood, simpler where it is only a few pixels wide */}
+        {(view === "small" || view === "away") && <path className="bp-plan-bird" d={plan.birdSmall} />}
+        <path ref={birdRef} className="bp-plan-bird bp-plan-bird-full" d={plan.bird} />
         <path className="bp-plan-things" d={plan.things} />
         <path className="bp-plan-route" d={ROUTE_LINE} />
         <path

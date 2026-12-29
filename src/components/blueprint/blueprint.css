@@ -411,7 +411,9 @@
 .bp-plan-car { stroke-width: calc(1.7px * var(--thin)); stroke-linejoin: round; }
 .bp-plan-car.bp-case { stroke-width: calc(4.8px * var(--thin)); }
 .bp-plan-car.bp-plan-glass { stroke-width: calc(0.9px * var(--thin)); }
-.bp-plan .bp-plan-bird { fill: var(--ink); fill-rule: evenodd; stroke: none; }
+.bp-plan-bird { fill: var(--ink); fill-rule: evenodd; stroke: none; }
+.bp-plan[data-view="loading"] .bp-plan-bird { fill-opacity: 0.32; }
+.bp-plan:is([data-view="small"], [data-view="away"]) .bp-plan-bird-full { opacity: 0; }
 .bp-plan-things { stroke-width: calc(1px * var(--thin)); opacity: 0.55; }
 .bp-plan[data-view="small"] :is(.bp-plan-things, .bp-plan-route) { opacity: 0; }
 .bp-plan-route { stroke-width: calc(1px * var(--thin)); opacity: 0.4; }
@@ -421,7 +423,7 @@
 .bp-plan-you path { fill: var(--ink); fill-opacity: 0.5; stroke: none; }
 .bp-plan-you circle { fill: var(--ink); stroke: var(--paper); stroke-width: calc(2px * var(--thin)); paint-order: stroke; }
 .bp-plan[data-view="loading"] :is(.bp-plan-rooms, .bp-plan-car, .bp-plan-things, .bp-plan-route, .bp-plan-walked, .bp-plan-stop, .bp-plan-you) { opacity: 0 !important; }
-.bp-plan :is(.bp-plan-rooms, .bp-plan-glass, .bp-plan-bird, .bp-plan-things, .bp-plan-route, .bp-plan-walked, .bp-plan-stop, .bp-plan-you) { transition: opacity 0.6s; }
+.bp-plan :is(.bp-plan-rooms, .bp-plan-glass, .bp-plan-bird-full, .bp-plan-things, .bp-plan-route, .bp-plan-walked, .bp-plan-stop, .bp-plan-you) { transition: opacity 0.6s; }
 .bp-plan-open {
   position: absolute;
   inset: 0 -6px -36px;
