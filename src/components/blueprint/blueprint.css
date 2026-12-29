@@ -399,6 +399,8 @@
   left: calc(50vw - var(--w) / 2);
   top: calc((var(--vh) - var(--h)) / 2 - var(--up));
 }
+/* the whole drawing with air around it, on every screen */
+.bp-plan[data-view="loading"] { --w: min(74vw, calc(var(--vh) * 0.36)); }
 /* leaves room for the button under it */
 .bp-plan[data-view="large"] { --w: min(78vw, 35vh); --up: 3.2vh; }
 .bp-plan[data-view="away"] {
@@ -457,13 +459,15 @@
   transition: font-stretch 0.5s var(--ease);
 }
 .bp-plan-open:hover { font-stretch: 140%; }
+/* the number stands in the middle of the largest room: x 10 to 131, y 8 to 268 in Plan.jsx */
 .bp-plan-percent {
   position: absolute;
-  left: 50%;
-  bottom: -52px;
-  translate: -50% 0;
-  font-weight: 600;
+  left: 32.9%;
+  top: 29%;
+  translate: -50% -50%;
+  font: 900 calc(min(74vw, var(--vh) * 0.36) * 0.15) / 1 "Anybody", "Arial Black", sans-serif;
   font-variant-numeric: tabular-nums;
+  pointer-events: none;
   transition: opacity 0.3s;
 }
 .bp-plan:not([data-view="loading"]) .bp-plan-percent { opacity: 0; }

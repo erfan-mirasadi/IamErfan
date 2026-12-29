@@ -15,10 +15,11 @@ export const ABOUT =
   "An immersive 3D portfolio website you walk through: one house, one scroll, day and night. Built in Three.js, React Three Fiber and WebGL. Web Design Awards winner 2025.";
 export const DESCRIPTION = `${SUBTITLE} ${ABOUT}`;
 export const PREVIEW = {
-  url: "/images/preview.jpg",
+  // chats and search engines keep a picture by its address: count v up whenever the file changes
+  url: "/images/preview.jpg?v=2",
   width: 1200,
   height: 630,
-  alt: "Inside the house, an immersive 3D portfolio in Three.js: a lab full of glowing screens, a round window, a setar and a book on the floor.",
+  alt: "The yard of the house at night, an immersive 3D portfolio in Three.js: a black Trans Am with its headlights on, in front of a glowing round window.",
 };
 
 export const KEYWORDS = [

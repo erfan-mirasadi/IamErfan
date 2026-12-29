@@ -15,6 +15,7 @@ const LOUD = 0.85;
 const PLAYER = new Vector3(-6.41, -2.58, 9.41); // the middle of its big cone, in the world
 const GLASS = 12.3; // z of the round window
 const OUTSIDE = 900; // Hz: what the glass lets through
+const NO_BASS = 400; // Hz: where the music begins while the woofer is switched off
 
 export const BANDS = 11; // from the bass to the cymbals
 /** What the house hears, 0..1 each. All of it 0 while nothing plays. */
@@ -39,6 +40,9 @@ let unlocked = false;
 let audio = null;
 let graph = null;
 let pausing = 0;
+let bassOff = false; // somebody touched the speaker (../portfolio3d/touch.js)
+export const isBassOff = () => bassOff;
+export const toggleBass = () => (bassOff = !bassOff);
 
 const remember = () => {
   try {
@@ -227,7 +231,7 @@ export function listen(camera, { drawn, hush }) {
   const open = MathUtils.lerp(4200, 19000, near);
   const tone = Math.exp(MathUtils.lerp(Math.log(OUTSIDE), Math.log(open), inside)); // the ear counts in octaves
   glide("low", graph.low.frequency, MathUtils.lerp(tone, Math.min(tone, 2600), drawn), 0.12);
-  glide("high", graph.high.frequency, 20 * 32 ** drawn, 0.12);
+  glide("high", graph.high.frequency, Math.max(20 * 32 ** drawn, bassOff ? NO_BASS : 0), 0.08);
   if (graph.side.pan) glide("side", graph.side.pan, MathUtils.clamp(aside * 0.6, -0.6, 0.6) * inside, 0.1);
   const quiet = 1 - 0.75 * hush;
   glide("dry", graph.dry.gain, MathUtils.lerp(0.62, 1, near) * MathUtils.lerp(1.25, 1, inside) * (1 + 0.5 * drawn) * quiet, 0.15);
