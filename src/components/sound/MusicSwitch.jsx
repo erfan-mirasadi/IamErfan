@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { daylight } from "../portfolio3d/daylight/daylight";
-import { getMusic, heard, subscribeMusic, toggleMusic, waitForClick } from "./sound";
+import { getMusic, heard, SONG, subscribeMusic, toggleMusic, waitForClick } from "./sound";
 
 const SIZE = 58; // of the canvas, the same as the clock on the other side
 const RADIUS = 21;
@@ -85,7 +85,8 @@ function drawNote(ctx, on, night, time) {
   ctx.restore();
 }
 
-/** Music on or off. The first click anywhere on the page starts it, this is where it can be stopped. */
+/** Music on or off. The first click anywhere on the page starts it, this is where it can be stopped.
+    As long as it plays, it says beside the button whose song it is. */
 export default function MusicSwitch({ dark }) {
   const { playing } = useSyncExternalStore(subscribeMusic, getMusic, () => SILENT);
   const canvasRef = useRef(null);
@@ -122,8 +123,13 @@ export default function MusicSwitch({ dark }) {
   }, []);
 
   return (
-    <button type="button" className="bp-light" data-ui data-music data-dark={dark && daylight.night > 0.5} role="switch" aria-checked={playing} aria-label="Music" onClick={toggleMusic}>
-      <canvas ref={canvasRef} width={SIZE} height={SIZE} aria-hidden="true" />
-    </button>
+    <>
+      <button type="button" className="bp-light" data-ui data-music data-dark={dark && daylight.night > 0.5} role="switch" aria-checked={playing} aria-label="Music" onClick={toggleMusic}>
+        <canvas ref={canvasRef} width={SIZE} height={SIZE} aria-hidden="true" />
+      </button>
+      <p className="bp-song" data-on={playing && dark}>
+        <b>{SONG.name}</b> by {SONG.by}
+      </p>
+    </>
   );
 }

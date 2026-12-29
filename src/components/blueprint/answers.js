@@ -28,7 +28,7 @@ function spotOf(sign, camera, { width, height }) {
   if (sign === STRINGS) return [left, top]; // the camera stands there for them, and the plan is away
   if (left < EDGE || left > width - EDGE - 50 || top < TOP || top > height - EDGE * 2) return null;
   if (left > width - CORNER && (top > height - CORNER * 1.3 || top < CORNER * 0.5)) return null;
-  if (left < CORNER * 0.6 && top < CORNER * 0.6) return null;
+  if (left < CORNER * 1.3 && top < CORNER * 0.6) return null; // the music and the name of the song
   if (look.lenses.some((lens, i) => i > 0 && lens.aim > 0 && Math.hypot(lens.x - left, lens.y - top) < APART)) return null;
   return [left, top];
 }
