@@ -308,6 +308,18 @@
   gap: 12px;
   margin-top: 26px;
 }
+.bp-story .bp-credits {
+  flex: 1 1 0;
+  align-self: center;
+  min-width: 130px;
+  max-width: 230px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+}
+.bp-credits a { display: block; text-decoration: none; opacity: 0.75; transition: opacity 0.2s; }
+.bp-credits a:hover, .bp-credits a:focus-visible { opacity: 1; text-decoration: underline; }
 .bp-solid,
 .bp-line {
   display: inline-flex;

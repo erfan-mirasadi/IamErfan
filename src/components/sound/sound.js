@@ -1,5 +1,5 @@
 import { MathUtils, Vector3 } from "three";
-import { SCALE, pluckString, tuneStrings } from "./strings";
+import { hertz, pluckString, tuneStrings } from "./strings";
 
 // The music plays inside the house, out of the old speaker in the workshop, and the visitor hears it
 // from where they stand: through the glass while they are still on the terrace, open once they climb in,
@@ -87,7 +87,7 @@ function room(context, seconds) {
 function build() {
   const Context = window.AudioContext || window.webkitAudioContext;
   if (!Context) return null;
-  const context = new Context({ latencyHint: "playback" });
+  const context = new Context({ latencyHint: "balanced" }); // the tar has to answer the hand
   const node = (name, values = {}) => {
     const made = context[`create${name}`]();
     for (const [key, value] of Object.entries(values)) {
@@ -296,10 +296,9 @@ export const tune = () => {
   if (graph && wanted) tuneStrings(graph.context);
 };
 
-/** One stroke on a string. step counts up the scale, 0 is the deepest. */
+/** One stroke on a string. step counts up the scale, 0 is the deepest. later: seconds from now. */
 export function pluck({ kind, string, step, loudness = 1, later = 0 }) {
   if (!graph || !wanted || graph.context.state !== "running") return false;
-  const frequency = SCALE[MathUtils.clamp(Math.round(step), 0, SCALE.length - 1)];
-  pluckString({ kind, string, frequency, loudness, later }, graph.context, graph.strings);
+  pluckString({ kind, string, frequency: hertz(step), loudness, later }, graph.context, graph.strings);
   return true;
 }

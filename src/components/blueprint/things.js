@@ -62,6 +62,11 @@ export const THINGS = {
         "Sometimes it repeats the melody. Sometimes it has something of its own to say.",
         "Try the strings. Slide across them to play.",
       ],
+      // the licence of its sound asks for this
+      credits: [
+        { name: "Tar played by Erfan Hessampour, Berklee BISA", url: "https://remix.berklee.edu/bisa-persian-tar/" },
+        { name: "CC BY 4.0, edited", url: "https://creativecommons.org/licenses/by/4.0/" },
+      ],
     },
     {
       node: "Book",

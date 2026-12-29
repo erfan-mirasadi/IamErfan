@@ -147,6 +147,15 @@ function Story({ thing }) {
           <button ref={back} type="button" className="bp-line" onClick={close}>
             Back to the house
           </button>
+          {thing.credits && (
+            <p className="bp-credits">
+              {thing.credits.map(({ name, url }) => (
+                <a key={name} href={url} target="_blank" rel="noopener noreferrer">
+                  {name}
+                </a>
+              ))}
+            </p>
+          )}
         </div>
       </div>
     </section>
