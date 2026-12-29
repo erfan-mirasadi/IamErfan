@@ -147,6 +147,7 @@ Then open `http://localhost:3000`. `yarn build` and `yarn start` show it the way
 
 ## Credits
 
+- Music: "Roscoe" by Midlake. The song is theirs and not part of the license below.
 - Car: doors, fenders, roof and windows come from ["1970 Pontiac Firebird Trans Am"](https://sketchfab.com/3d-models/1970-pontiac-firebird-trans-am-192ee303d279425b974ccfe4eb3edfff) by everhard, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), changed. Everything else on it is built in code.
 - Light on the car: ["Forest Slope"](https://polyhaven.com/a/forest_slope) by day and ["Empty Warehouse 01"](https://polyhaven.com/a/empty_warehouse_01) at night, both from Poly Haven, CC0.
 - Tar: single strokes from the [Persian Tar Sample Pack](https://remix.berklee.edu/bisa-persian-tar/) of the Berklee Intersectional Soundbox Archive, Berklee College of Music. Played by Erfan Hessampour, recorded by Yangyang Hua, edited by Shuyi Xiong, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: cut to the single stroke, cleaned of hum, brought to the same loudness and played faster or slower to reach other notes. Used are String #01, #02 and #03, Forte (C3), (Bb3), (Ab4) and (Db5), Down Motion (Eb4).
