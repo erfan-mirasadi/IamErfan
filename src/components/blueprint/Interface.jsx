@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CONTACT, PLACES, THINGS } from "./things";
 import { getUi, look, setUi, subscribeUi } from "./state";
 import { isWaiting, scrollFor } from "../portfolio3d/journey";
@@ -156,6 +156,8 @@ function Story({ thing }) {
 export default function Interface({ activeStep, ready, failed, sizes }) {
   const ui = useUi();
   const [arrived, setArrived] = useState(false);
+  const [drawn, setDrawn] = useState(false);
+  const finish = useCallback(() => setDrawn(true), []);
   const last = useRef(null);
   useEffect(() => {
     if (ui.open) last.current = ui.open;
@@ -225,7 +227,8 @@ export default function Interface({ activeStep, ready, failed, sizes }) {
       )}
       {open && <Story key={open.node} thing={open} />}
       {map && <button type="button" className="bp-line bp-close" data-ui onClick={() => setUi({ map: false })}>Close</button>}
-      <Plan view={loading ? "loading" : map ? "large" : open ? "away" : "small"} step={step} sizes={sizes} onGo={goTo} />
+      {/* the house starts behind it, but the plan only leaves the middle when its last line is drawn */}
+      <Plan onDrawn={finish} view={loading || !drawn ? "loading" : map ? "large" : open ? "away" : "small"} step={step} sizes={sizes} onGo={goTo} />
     </div>
   );
 }

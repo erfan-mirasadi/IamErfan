@@ -72,4 +72,5 @@ for (const file of SCENE_PRELOADS) file.fetchPriority = "low";
 export const TRACKED_ASSETS = {
   model: HOUSE_SHAPE.geometry,
   env: ENV_MAP_URL,
+  car: CAR_SHAPE.geometry,
 };

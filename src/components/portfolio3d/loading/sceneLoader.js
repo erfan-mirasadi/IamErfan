@@ -20,6 +20,7 @@ export const loadingProgress = {
   assets: {
     model: { loaded: 0, total: 0, parsed: false },
     env: { loaded: 0, total: 0, parsed: false },
+    car: { loaded: 0, total: 0, parsed: false },
   },
   warmup: 0, // 0..1 shaders compiled + textures uploaded to the GPU
   ready: false, // first frames are on screen (behind the loader)
@@ -267,18 +268,20 @@ export function loadCar() {
     loadHouseModel(); // makes the decoder
     carPromise = trackPromise(
       Promise.all([
-        downloadShape(CAR_SHAPE)
-          .catch(() => downloadShape(CAR_SHAPE))
+        downloadShape(CAR_SHAPE, trackDownload("car"))
+          .catch(() => downloadShape(CAR_SHAPE, trackDownload("car")))
           .then((files) => unpackShape(shapeLoader, files)),
         ...[CAR_GOLD_URL, CAR_LAMPS_URL].map((url) => new TextureLoader().loadAsync(url)),
       ]).then(
         ([gltf, gold, lamps]) => {
           gold.colorSpace = NoColorSpace; // distances
           forgetOriginals(gltf);
+          markParsed("car");
           return { scene: gltf.scene, gold, lamps };
         },
         (error) => {
           console.warn("[Loader] the yard stays empty", error);
+          markParsed("car");
           return null;
         },
       ),

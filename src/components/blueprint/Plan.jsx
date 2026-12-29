@@ -30,6 +30,30 @@ function along(time) {
   const mix = (key) => a[key] + (b[key] - a[key]) * t;
   return { x: mix("x"), y: mix("y"), length: mix("length") };
 }
+
+// While loading one pen draws the walls, then the yard, then the car, and it is at the end of the last
+// line when everything is there. [line, from, to] in parts of the whole way. The two mirrors of the car
+// are too small to wait for.
+const lengthOf = (line) => {
+  let length = 0;
+  let [x, y] = [0, 0];
+  let start = [0, 0];
+  for (const [, way, numbers] of line.matchAll(/([MLHVZ])([^MLHVZ]*)/g)) {
+    const [a, b] = numbers.trim().split(" ").map(Number);
+    const to = { H: [a, y], V: [x, a], Z: start }[way] ?? [a, b];
+    if (way === "M") start = to;
+    else length += Math.hypot(to[0] - x, to[1] - y);
+    [x, y] = to;
+  }
+  return length;
+};
+const INK = (() => {
+  const lines = [plan.walls, plan.yard, plan.car].map((line) => [line, lengthOf(line)]);
+  const whole = lines.reduce((sum, [, length]) => sum + length, 0);
+  let from = 0;
+  return lines.map(([line, length]) => [line, from, (from += length / whole)]);
+})();
+
 const STOPS = PLACES.map((place) => ({ ...place, x: place.at[0], y: place.at[1] }));
 
 // real progress of the downloads, never slower than a gentle crawl
@@ -47,6 +71,10 @@ function progressAt(seconds, sizes) {
   return Math.min(0.98, Math.max(real, 0.55 * (1 - Math.exp(-seconds / 3))));
 }
 
+const SMOOTH = 7.7; // per second: how fast the pen follows the downloads
+const FINISH = 1.2; // parts of the way per second, on top of that, when nothing is missing any more
+const STAY = 200; // ms: the finished drawing is seen, then it goes to its corner
+
 /** A line that reads on every background: matte black with paper white in the middle, like tape. */
 function Cased({ ref, className, ...line }) {
   return (
@@ -57,9 +85,12 @@ function Cased({ ref, className, ...line }) {
   );
 }
 
-/** One drawing for three jobs: it draws itself while loading, shows where you are, and is the menu. */
-export default function Plan({ view, step, sizes, onGo }) {
-  const wallsRef = useRef(null);
+/**
+ * One drawing for three jobs: it draws itself while loading, shows where you are, and is the menu.
+ * onDrawn: the pen has finished.
+ */
+export default function Plan({ view, step, sizes, onGo, onDrawn }) {
+  const inkRef = useRef(null);
   const walkedRef = useRef(null);
   const youRef = useRef(null);
   const birdRef = useRef(null);
@@ -69,18 +100,30 @@ export default function Plan({ view, step, sizes, onGo }) {
     let frame = 0;
     let shown = 0;
     let doneAt = 0;
+    let left = false;
     const startedAt = performance.now();
+    let before = startedAt;
     const tick = () => {
-      if (shown < 0.9995) {
-        const goal = progressAt((performance.now() - startedAt) / 1000, sizes);
-        shown += (goal - shown) * 0.12;
-        if (goal === 1 && shown > 0.995) shown = 1;
+      const now = performance.now();
+      const dt = Math.min((now - before) / 1000, 0.1);
+      before = now;
+      if (shown < 1) {
+        const goal = progressAt((now - startedAt) / 1000, sizes);
+        shown = goal - (goal - shown) * Math.exp(-dt * SMOOTH);
+        if (goal === 1) shown = Math.min(1, shown + dt * FINISH); // the house is there: what is missing in one stroke
         percentRef.current.textContent = `${Math.round(shown * 100)}%`;
-        doneAt = performance.now();
-      } else if (performance.now() - doneAt > 1500) {
+        doneAt = now;
+      } else if (now - doneAt > 1500) {
         percentRef.current.textContent = ""; // back on this screen later: nothing is downloading
       }
-      if (wallsRef.current) wallsRef.current.style.strokeDashoffset = 1 - shown;
+      if (shown === 1 && !left && now - doneAt >= STAY) {
+        left = true;
+        onDrawn();
+      }
+      for (const [i, line] of Array.from(inkRef.current?.children ?? []).entries()) {
+        const [, from, to] = INK[i];
+        line.style.strokeDashoffset = 1 - Math.min(Math.max((shown - from) / (to - from), 0), 1);
+      }
       birdRef.current.style.fillOpacity = 0.32 + 0.68 * shown; // from pencil to ink with the download
       const time = look.scroll.at;
       const here = along(time);
@@ -93,7 +136,7 @@ export default function Plan({ view, step, sizes, onGo }) {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [sizes]);
+  }, [sizes, onDrawn]);
 
   const place = PLACES.find(({ id }) => id === step) ?? PLACES[0];
   return (
@@ -102,7 +145,11 @@ export default function Plan({ view, step, sizes, onGo }) {
         {/* there from the first paint, before any script: the pencil lines under the ink */}
         {view === "loading" && <path className="bp-plan-pencil" d={plan.walls + plan.rooms + plan.yard + plan.car} />}
         {view === "loading" ? (
-          <path ref={wallsRef} className="bp-plan-walls" pathLength="1" d={plan.walls + plan.yard + plan.car} />
+          <g ref={inkRef}>
+            {INK.map(([line]) => (
+              <path key={line} className="bp-plan-walls" pathLength="1" d={line} />
+            ))}
+          </g>
         ) : (
           <Cased className="bp-plan-walls" d={plan.walls + plan.yard} />
         )}
