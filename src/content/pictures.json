@@ -35,8 +35,11 @@
   "paper-menu": [1800, 1125],
   "paper-table": [1800, 1125],
   "sably": [1800, 1125],
-  "voleryn-fire": [1800, 1125],
+  "voleryn-campfire": [1800, 900],
+  "voleryn-fireball": [1800, 1125],
   "voleryn-labs": [1800, 1125],
+  "voleryn-layers": [1800, 500],
+  "voleryn-moments": [1800, 600],
   "voleryn-smoke": [1800, 1125],
   "wave-26": [1800, 1125],
   "wave-38": [1800, 1125]

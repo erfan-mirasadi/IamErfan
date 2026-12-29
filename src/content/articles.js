@@ -56,8 +56,8 @@ export const ARTICLES = [
       "A real fluid solver in WebGPU compute shaders: staggered grid, MacCormack advection, multigrid pressure, blackbody fire, a domain that grows with the smoke, and multilayer EXR for Nuke.",
     short: "A real fluid solver in compute shaders: how air, heat and soot become a fire, and how it gets from a tab into Nuke.",
     published: "2026-12-30",
-    picture: "voleryn-fire",
-    alt: "Fire simulated in the browser by Voleryn Labs.",
+    picture: "voleryn-campfire",
+    alt: "The studio of Voleryn Labs in the browser: a burning campfire, and its controls beside it.",
     topics: ["WebGPU", "Fluid simulation", "Compute shaders", "WGSL", "VFX", "OpenEXR"],
   },
   {
