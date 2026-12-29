@@ -72,9 +72,8 @@ export default async function Article({ params }) {
             <Text components={PARTS} />
             <hr />
             <p>
-              I’m Erfan, a creative front-end developer, and I do this for other people too.{" "}
-              <Link href="/services/threejs-development/">Tell me what you want to build</Link>, or look at{" "}
-              <Link href="/work/">what I made so far</Link>.
+              I’m Erfan, a creative front-end developer. This comes out of <Link href="/work/">things I built</Link>, and{" "}
+              <Link href="/about/">this is me</Link>.
             </p>
           </div>
         </div>

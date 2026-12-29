@@ -64,11 +64,6 @@ export default function About() {
             My portfolio is <a href="/" data-house>a house you walk through</a>, and <Link href="/work/3d-house/">how it was made</Link>{" "}
             is written down here. There is a tar in it that you can play, and the bike on which I usually figure out what I couldn’t solve at my desk.
           </p>
-          <h2 id="work-with-me">Work with me</h2>
-          <p>
-            I take freelance work. <Link href="/services/threejs-development/">This is what I can do for you</Link>, and below are
-            four ways to say hello.
-          </p>
         </div>
       </div>
     </>

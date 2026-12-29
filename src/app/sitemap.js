@@ -15,7 +15,6 @@ export default function sitemap() {
     ...PROJECTS.map((project) => page(`/work/${project.id}/`, [picture(project.picture)])),
     page("/writing/", []),
     ...ARTICLES.map((article) => page(`/writing/${article.id}/`, [picture(article.picture)], article.updated ?? article.published)),
-    page("/services/threejs-development/", [picture("house-night")]),
     page("/about/", [picture("house-lab")]),
   ];
 }
