@@ -44,6 +44,10 @@ Everything that tells a story keeps a small hole in reality, where the drawing s
 
 Built with [Next.js](https://nextjs.org) 16, [React](https://react.dev) 19, [Three.js](https://threejs.org), [React Three Fiber](https://r3f.docs.pmnd.rs) 9, [postprocessing](https://github.com/pmndrs/postprocessing), GLSL, Tailwind CSS 4 and Blender.
 
+## The pages around it
+
+The house has a door to a quieter part: [the work](https://iamerfan.me/work/), a case study of every project, and [articles](https://iamerfan.me/writing/) about how all of this was made, for example [what a texture really costs in KTX2 and WebP](https://iamerfan.me/writing/ktx2-texture-compression-threejs/). They are plain, fast pages without Three.js. The floor plan in their corner is the way back: it stands up as a line drawing of the real models and lies down again where the house begins to draw itself.
+
 ## Run it
 
 ```bash
@@ -57,15 +61,27 @@ Then open `http://localhost:3000`. `yarn build` writes the static site.
 
 | Where | What |
 | :-- | :-- |
+| `src/app/(house)`, `src/app/(pages)` | the house, and the pages around it. Each has a layout of its own, so neither loads what the other needs |
 | `src/components/portfolio3d` | the house: loading, light, outdoors, camera |
 | `src/components/blueprint` | the drawing and everything written on top of it |
 | `src/components/blueprint/things.js` | the texts, the places and the projects |
 | `src/components/portfolio3d/journey.js` | how far to scroll for every part of the walk |
 | `src/components/sound` | the music, the strings and everything that moves with them |
+| `src/content` | the case studies and articles (MDX), and the lists they are in |
+| `src/components/pages` | what the pages are made of, `house` is the drawing that leads back |
+| `src/app/seo.js` | titles, descriptions, structured data, and the ids of Google Analytics and Search Console |
 | `scripts/bicycle`, `scripts/tar`, `scripts/speaker` | build the bicycle, the tar and the loudspeaker out of their outlines |
 | `scripts/pontiac` | builds the car: a 1977 nose, hood and wheels on a body from 1970, its shadow on the floor and what its paint mirrors |
 | `scripts/strings` | cuts the single notes of the tar out of the recording |
 | `scripts/lighting` | calculates the light again after the model changes |
+| `scripts/wireframe` | writes the lines of the house for the pages (`public/models/wire.bin`) |
+| `scripts/pictures` | makes the pictures of the pages, each with its drawing, and the preview cards for links |
+
+### A new article
+
+1. Write `src/content/writing/<id>.mdx`. The headings become the ruler at its side by themselves.
+2. Add it to `src/content/articles.js`. The list, the sitemap, the feed and the search data follow.
+3. Make its preview card: `node scripts/pictures/cards.mjs http://localhost:3000 <id>`.
 
 ## Credits
 

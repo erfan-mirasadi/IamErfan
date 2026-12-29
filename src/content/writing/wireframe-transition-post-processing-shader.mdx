@@ -1,0 +1,222 @@
+Click on something in [the house](/) and the room around it turns into a drawing. The lines run out from the thing you touched, over the floor, up the walls and into the next room. The thing itself stays real. Close it, and everything runs back.
+
+The scene is not rendered twice for that, and there is no second model made of lines. It is **one post-processing effect that reads the depth buffer**. Not a single extra draw call.
+
+This is how it works, from the first line to the wave. The code is the one that is running on this site, only shorter.
+
+<Figure size="wide" caption="The living room and its drawing. Pull the line.">
+  <Compare left="house-art" right="house-art-lines" names={["Real", "Drawn"]} alt="The living room of the 3D house, as it looks and as a drawing" />
+</Figure>
+
+## Why not a real wireframe
+
+`material.wireframe = true` shows triangles. That is honest and ugly: a flat wall gets a diagonal through it and a plant turns into a white blob, because that is where the triangles are.
+
+`EdgesGeometry` is better. It keeps only the edges where two faces meet at an angle. The line model that turns in the corner of [the work page](/work/) is made that way. But for a transition it has problems:
+
+- It is another set of geometry for the whole house, and it has to be downloaded or computed.
+- Lines in the scene have to be hidden behind walls, so they fight with the surfaces they lie on.
+- Lines in WebGL are one pixel wide, whatever you ask for.
+- And above all, I wanted the real room and the drawing to be the same picture. Half of the screen the one, half of it the other, with the border going through the middle of a chair.
+
+Working on the finished picture solves all of that at once. By then the card already knows how far away every pixel is.
+
+## A line is where depth breaks
+
+This is the depth buffer of that room:
+
+<Figure size="wide">
+  <Picture name="buffer-depth" alt="Depth of the living room: near things bright, far ones dark" />
+</Figure>
+
+The first idea is always the same: compare a pixel with its neighbour, and if the distance jumps, draw a line. It works for the outline of a chair in front of a wall. Then look at the floor. Towards the horizon the distance grows more and more from one pixel to the next, and the whole floor turns into ink.
+
+So don't look at the jump. Look at **how the jump changes**. On a flat surface something very handy is true: the distance itself is not linear across the screen, but **one divided by the distance is**. Go three pixels along any flat floor and `1 / distance` changes by the same step every time, however steep you look at it. And that is exactly what a depth buffer stores already.
+
+So take the pixel, its left and its right neighbour, and calculate this:
+
+```glsl
+float fold = abs( left + right - 2.0 * depth );
+```
+
+On every flat surface that is zero, at any angle. What is left over is a fold or an outline. Walls, floors and table tops stay clean without a threshold for every case.
+
+```glsl
+vec2 px = vec2( uPixel.x, 0.0 );
+vec2 py = vec2( 0.0, uPixel.y );
+float l = readDepth( uv - px ), r = readDepth( uv + px );
+float b = readDepth( uv - py ), t = readDepth( uv + py );
+
+float scale = uLinear * far / uPixelTan;
+float fold = max( abs( l + r - 2.0 * depth ), abs( b + t - 2.0 * depth ) ) * scale;
+float ink = smoothstep( 0.35, 1.1, fold );
+```
+
+`scale` makes the number mean the same everywhere. `uLinear` turns the values of the buffer back into 1 / metres, and dividing by the size of a pixel makes it an angle: how sharp is this fold? A corner three metres away and one at twenty metres then get the same line.
+
+<Figure size="wide" caption="The folds alone. No normals, no colours, only depth.">
+  <Picture name="buffer-folds" alt="Only the folds and outlines of the room, white on black" />
+</Figure>
+
+Four depth reads for the whole drawing. That is the reason it is cheap enough to be always there.
+
+## Normals for free
+
+A drawing that is only outlines looks flat. I wanted a hint of shade on the walls and thin measuring lines over the floor, and for that one has to know which way a surface looks.
+
+There is no normal buffer in this scene, and I did not want to render one. But if you know the position of a pixel and of its neighbours, the cross product between them is the normal. The one trick is at the edges. If the right neighbour already belongs to another object, the result is nonsense, so take the neighbour whose depth is closer to yours:
+
+```glsl
+vec3 dx = abs( l - depth ) < abs( r - depth )
+  ? view - viewAt( uv - px, l )
+  : viewAt( uv + px, r ) - view;
+vec3 dy = abs( b - depth ) < abs( t - depth )
+  ? view - viewAt( uv - py, b )
+  : viewAt( uv + py, t ) - view;
+vec3 normal = normalize( cross( dx, dy ) );
+```
+
+<Figure size="wide" caption="Which way every surface looks, put together from the depth alone.">
+  <Picture name="buffer-normals" alt="Normals of the living room in false colours" />
+</Figure>
+
+With that and the position in the room, the measuring lines are a few lines of code: every half metre on the floor, every quarter metre on the walls. They stay one pixel wide and fade before they can get so close to each other that they flicker:
+
+```glsl
+float ruler( float at, float every, float pixel ) {
+  float off = abs( fract( at / every - 0.5 ) - 0.5 ) * every;
+  return ( 1.0 - smoothstep( 0.4 * pixel, 1.6 * pixel, off ) )
+       * ( 1.0 - smoothstep( 0.05, 0.3, pixel / every ) );
+}
+```
+
+`pixel` is how many metres a pixel covers at this distance. Once you have that number, half of all shader problems with thin lines are gone.
+
+## What is only painted on
+
+The depth buffer does not know that there is a picture on the wall. To it, a poster and a bare wall are the same thing. So all screens and book pages in the house would be empty rectangles.
+
+For those I look at the colour after all, but in stops, like a camera does:
+
+```glsl
+float brightness( vec2 uv ) {
+  vec3 color = texture2D( inputBuffer, uv ).rgb;
+  return log2( 0.03 + min( dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ), 40.0 ) );
+}
+
+float paint = abs( brightness( uv - px ) - brightness( uv + px ) )
+            + abs( brightness( uv - py ) - brightness( uv + py ) );
+ink = max( ink, 0.42 * smoothstep( 0.9, 2.2, paint ) );
+```
+
+The logarithm matters. Without it, bright screens are full of lines and dark corners have none. And it is drawn at less than half the strength, so the eye still reads the shape of the room first.
+
+<Figure size="wide">
+  <Picture name="buffer-paint" alt="The contours that come from colour: screens, posters and pages" />
+</Figure>
+
+## The wave runs through the room, not over the screen
+
+Now there are two pictures, a real one and a drawn one, and the question is how to get from one to the other. A fade is boring. A circle that grows on the screen is a sticker on the glass.
+
+But we have the position of every pixel in the world. So the mask is a **ball in the room**. Everything closer to the starting point than `uWave` metres is drawn:
+
+```glsl
+vec3 place = ( uCameraWorld * vec4( view, 1.0 ) ).xyz;
+float fromStart = distance( place, uWaveFrom );
+
+// a perfect ball looks like a computer: let it lap a little
+fromStart += 0.05 * min( fromStart, 3.0 )
+  * ( sin( place.x * 2.1 + uTime ) + sin( place.y * 2.7 - uTime ) + sin( place.z * 1.9 ) );
+
+float front = uWave - fromStart;
+float mask = smoothstep( 0.0, max( 0.02, 0.012 * uWave ), front );
+float crest = exp( - abs( front ) / ( 0.03 + 0.02 * uWave ) );
+```
+
+That one line with `distance` is the whole effect. The front climbs over the edge of the table, falls to the floor behind it, and goes through the door into the next room, because it follows the room and not the screen. The bright `crest` right at the front makes the eye see it as something that moves.
+
+<Figure size="wide" caption="The same wave, a moment later.">
+  <Compare left="wave-26" right="wave-38" names={["2.6 m", "3.8 m"]} alt="A wave of drawing that spreads through a room of the 3D house" />
+</Figure>
+
+## Lenses that melt together
+
+While you look around, a round hole follows the cursor and shows the drawing under the house. Every thing that can be opened has such a hole too, and when two of them come close they flow into each other like drops.
+
+That needs no physics. Every lens has a distance to its rim, and instead of taking the smallest one, add them up as exponentials:
+
+```glsl
+float field = 0.0;
+for ( int i = 0; i < 7; i ++ ) {
+  if ( uLens[ i ].z < 0.5 ) continue;
+  field += exp( - ( length( at - uLens[ i ].xy ) - uLens[ i ].z ) / 16.0 );
+}
+float edge = field > 0.0 ? - 16.0 * log( field ) : 1e4;
+float lens = 1.0 - smoothstep( - 0.6, 0.6, edge );
+```
+
+It is called a smooth minimum. 16 is in pixels, and it says from how far away they start to reach for each other.
+
+## One thing stays real
+
+When you open a thing, everything becomes a drawing except the thing. The usual way is a second render pass with only that object as a mask. For a book on a table that is a lot of trouble.
+
+I had an unused channel. The alpha of the picture is always 1 in an opaque scene, nobody reads it. So the object that should stay real **writes 0 into it**, and the effect looks there:
+
+```glsl
+// at the end of the material of everything in the house
+gl_FragColor.a = uAlpha;
+
+// in the effect
+float kept = uKeep * ( 1.0 - texture2D( inputBuffer, uv ).a );
+mask *= 1.0 - kept;
+```
+
+No extra pass, no stencil, and it is right at every edge and behind every table leg, because it is drawn together with everything else. Two things to watch: transparent materials need their own blending for alpha, and anything that glows on top of the picture must leave that channel alone. In the house that is the sunbeam. It adds its light to the colour and keeps its hands off the rest.
+
+## Last in the pass, and why that matters
+
+The effect sits in one `EffectPass` of the [postprocessing](https://github.com/pmndrs/postprocessing) library, together with motion blur, focus, bloom and the film look. One pass means one shader for all of them.
+
+The order is a trap, though. The library sorts effects that announce that they read depth **to the front**. Then the film look goes over the drawing, and the paper is no longer the colour I picked. The fix is a small lie. Say nothing in the options, and answer only when asked:
+
+```js
+class BlueprintEffect extends Effect {
+  constructor() {
+    super("BlueprintEffect", fragmentShader, { blendFunction: BlendFunction.SRC });
+  }
+
+  // Effects that announce DEPTH in their options are moved to the front of the pass.
+  // This one has to come last, so tone mapping leaves its colour alone.
+  getAttributes() {
+    return EffectAttribute.DEPTH;
+  }
+}
+```
+
+I would not do that in a library. In a portfolio I sleep fine with it.
+
+## The loading screen for free
+
+At some point I noticed that I could limit the drawing by its distance to the camera. One more line, `uDrawn`, in metres:
+
+```glsl
+float pen = distance( place, eye ) - uDrawn;
+ink *= 1.0 - smoothstep( - 0.12 * uDrawn, 0.0, pen );
+```
+
+A drawing needs no textures and no light, only shapes. So the house can be shown long before its pictures are there. While they load, a pen draws the house from your feet to the horizon, as far as the loading has come. Then a wave turns it real. There is no loading bar any more, the house itself is it. How that works on a phone is [another article](/writing/optimize-threejs-scene-for-mobile/).
+
+<Figure size="wide" caption="Everything together: folds, shade, measuring lines and what is painted on.">
+  <Picture name="buffer-drawn" alt="The finished drawing of the living room" />
+</Figure>
+
+## What to take with you
+
+- **Second derivative, not first.** `left + right - 2 × middle` of the raw depth is zero on every flat surface. Nearly all noise in edge shaders comes from ignoring that.
+- **Know the size of a pixel in metres.** Thin lines, fading and thresholds all hang on it.
+- **Do transitions in the world.** Getting the position back from depth is one matrix. A mask made of real distances looks like it belongs there.
+- **Look for a channel nobody uses** before you add a pass.
+
+The whole shader is about 150 lines and [open on GitHub](https://github.com/erfan-mirasadi/IamErfan/blob/main/src/components/blueprint/BlueprintEffect.js). If you build something with it, show me.

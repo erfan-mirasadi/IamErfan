@@ -1,14 +1,16 @@
 "use client";
+/* eslint-disable @next/next/no-html-link-for-pages -- the house and the pages around it are a document of their own each */
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CONTACT, PLACES, THINGS } from "./things";
-import { getUi, look, setUi, subscribeUi } from "./state";
+import { getUi, look, setUi, subscribeUi, UNDRAWING } from "./state";
 import { isWaiting, scrollFor } from "../portfolio3d/journey";
 import { loadingProgress } from "../portfolio3d/loading/sceneLoader";
 import { paintProgress } from "../portfolio3d/loading/pictures";
 import DayNight from "./DayNight";
 import MusicSwitch from "../sound/MusicSwitch";
 import Plan from "./Plan";
+import { track } from "@/lib/track";
 import { INK, PAPER } from "./colors";
 import "./blueprint.css";
 
@@ -89,6 +91,24 @@ function Onward() {
       <span>Scroll to contact me</span>
       <span aria-hidden="true">Scroll to contact me</span>
     </button>
+  );
+}
+
+/** The way to the pages around the house: the pen takes the house back, line by line, and only its
+    plan stays in the corner. There it stands up again (components/pages/house). */
+function PagesLink() {
+  const leave = (e) => {
+    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    e.preventDefault();
+    const { href } = e.currentTarget;
+    setUi({ leaving: true });
+    setTimeout(() => window.location.assign(href), UNDRAWING * 1000 + 60);
+  };
+  return (
+    <a className="bp-line bp-pages" data-ui href="/work/" onClick={leave}>
+      Work &amp; writing
+    </a>
   );
 }
 
@@ -182,11 +202,31 @@ export default function Interface({ activeStep, ready, failed, sizes }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [ui.map]);
 
-  const { phase, step, open, map } = ui;
+  // back with the back button: the browser may show the house exactly as it was left
+  useEffect(() => {
+    const onShow = (e) => e.persisted && setUi({ leaving: false });
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
+
+  const { phase, step, open, map, leaving } = ui;
   const loading = phase === "loading";
   const contact = phase === "real" && step === "contact" && arrived && !map && !open;
+
+  // for the statistics
+  const inside = phase === "real" && step !== "intro";
+  useEffect(() => {
+    if (inside) track("house_enter");
+  }, [inside]);
+  useEffect(() => {
+    if (contact) track("contact_view");
+  }, [contact]);
+  useEffect(() => {
+    if (open?.link) track("project_open", { project: open.title });
+  }, [open]);
+
   return (
-    <div className="bp" data-phase={phase} style={COLORS} onWheel={open || map ? undefined : scrollOn}>
+    <div className="bp" data-phase={phase} data-leaving={leaving} style={COLORS} onWheel={open || map ? undefined : scrollOn}>
       <div className="bp-cover" aria-hidden="true" />
       {!loading && (
         <div className="bp-head" data-away={Boolean(open || map)}>
@@ -199,9 +239,14 @@ export default function Interface({ activeStep, ready, failed, sizes }) {
         </div>
       )}
       {(ui.stuck || failed) && (
-        <button type="button" className="bp-line bp-close" data-ui onClick={() => window.location.reload()}>
-          Load the house again
-        </button>
+        <div className="bp-close bp-stuck" data-ui>
+          <button type="button" className="bp-line" onClick={() => window.location.reload()}>
+            Load the house again
+          </button>
+          <a className="bp-line" href="/work/">
+            Work &amp; writing
+          </a>
+        </div>
       )}
       {phase === "real" && !open && !map && <Things step={step} last={last} />}
       {phase === "real" && !open && !map && (
@@ -217,7 +262,10 @@ export default function Interface({ activeStep, ready, failed, sizes }) {
       {phase === "real" && step === LAST_ROOM.id && arrived && !open && !map && <Onward />}
       {contact && (
         <section className="bp-contact" aria-label="Contact">
-          <p>Erfan Mirasadi</p>
+          <div>
+            <p>Erfan Mirasadi</p>
+            <PagesLink />
+          </div>
           {CONTACT.map(({ name, url }) => (
             <a key={name} data-ui href={url} target="_blank" rel="noopener noreferrer">
               {name}

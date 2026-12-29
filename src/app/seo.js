@@ -66,68 +66,77 @@ const TECHNIQUES = [
   "Blender",
 ];
 
+// Google wants a ProfilePage to hold one whole Person, and nothing else may call it its page
+// (Search Console: invalid object type for "<parent_node>"). So the profile is /about/, and the
+// house is an ordinary page about one work.
+export const PERSON = {
+  "@type": "Person",
+  "@id": `${SITE}/#erfan`,
+  name: "Erfan Mirasadi",
+  url: `${SITE}/about/`,
+  image: `${SITE}${PREVIEW.url}`,
+  jobTitle: "Creative Front-end Developer",
+  description:
+    "Creative front-end developer for immersive 3D web experiences, with four years in visual effects as a compositor and project manager.",
+  knowsAbout: [
+    "Three.js",
+    "React Three Fiber",
+    "WebGL",
+    "GLSL",
+    "WebGPU",
+    "Next.js",
+    "React",
+    "JavaScript",
+    "Blender",
+    "Visual effects",
+    "Compositing",
+    "Nuke",
+    "Autodesk Maya",
+  ],
+  sameAs: CONTACT.filter(({ url }) => url.startsWith("https")).map(({ url }) => url),
+};
+
+export const WEBSITE = {
+  "@type": "WebSite",
+  "@id": `${SITE}/#site`,
+  name: "Erfan Mirasadi",
+  alternateName: "iamerfan.me",
+  url: `${SITE}/`,
+  inLanguage: "en",
+  publisher: { "@id": PERSON["@id"] },
+};
+
 const projects = THINGS.Workshop.filter(({ link }) => link && !link.unlisted).map(({ title, text, link }) => ({
   "@type": "WebSite",
   name: title,
   url: link.url,
   description: text.join(" "),
-  creator: { "@id": `${SITE}/#erfan` },
+  creator: { "@id": PERSON["@id"] },
 }));
 
 export const JSON_LD = {
   "@context": "https://schema.org",
   "@graph": [
     {
-      "@type": "Person",
-      "@id": `${SITE}/#erfan`,
-      name: "Erfan Mirasadi",
-      url: SITE,
-      image: `${SITE}${PREVIEW.url}`,
-      jobTitle: "Creative Front-end Developer",
+      ...PERSON,
       // open for freelance work
       makesOffer: {
         "@type": "Offer",
-        url: CONTACT.find(({ name }) => name === "Upwork").url,
+        url: `${SITE}/services/threejs-development/`,
         itemOffered: { "@type": "Service", name: "Immersive 3D websites and front-end development" },
       },
-      description:
-        "Creative front-end developer for immersive 3D web experiences, with four years in visual effects as a compositor and project manager.",
-      knowsAbout: [
-        "Three.js",
-        "React Three Fiber",
-        "WebGL",
-        "GLSL",
-        "WebGPU",
-        "Next.js",
-        "React",
-        "JavaScript",
-        "Blender",
-        "Visual effects",
-        "Compositing",
-        "Nuke",
-        "Autodesk Maya",
-      ],
-      sameAs: CONTACT.filter(({ url }) => url.startsWith("https")).map(({ url }) => url),
     },
+    WEBSITE,
     {
-      "@type": "WebSite",
-      "@id": `${SITE}/#site`,
-      name: "Erfan Mirasadi",
-      alternateName: "iamerfan.me",
-      url: SITE,
-      inLanguage: "en",
-      publisher: { "@id": `${SITE}/#erfan` },
-    },
-    {
-      "@type": "ProfilePage",
+      "@type": "WebPage",
       "@id": `${SITE}/#page`,
-      url: SITE,
+      url: `${SITE}/`,
       name: TITLE,
       description: DESCRIPTION,
       inLanguage: "en",
-      isPartOf: { "@id": `${SITE}/#site` },
+      isPartOf: { "@id": WEBSITE["@id"] },
       primaryImageOfPage: { "@type": "ImageObject", url: `${SITE}${PREVIEW.url}`, width: 1200, height: 630 },
-      mainEntity: { "@id": `${SITE}/#erfan` },
+      about: { "@id": `${SITE}/#house` },
     },
     {
       "@type": "CreativeWork",
@@ -145,8 +154,7 @@ export const JSON_LD = {
       })),
       keywords: TECHNIQUES.join(", "),
       isAccessibleForFree: true,
-      creator: { "@id": `${SITE}/#erfan` },
-      mainEntityOfPage: { "@id": `${SITE}/#page` },
+      creator: { "@id": PERSON["@id"] },
       mentions: projects,
       discussionUrl: "https://discourse.threejs.org/t/cinematic-3d-house-three-js/89836",
       // the code is open, so it can be recommended as something to learn from
@@ -156,11 +164,16 @@ export const JSON_LD = {
         codeRepository: "https://github.com/erfan-mirasadi/IamErfan",
         programmingLanguage: ["JavaScript", "GLSL"],
         runtimePlatform: "WebGL",
-        author: { "@id": `${SITE}/#erfan` },
+        author: { "@id": PERSON["@id"] },
       },
       award: "Web Design Awards winner 2025, Portfolio",
       // what others wrote about it
       subjectOf: [
+        {
+          "@type": "WebPage",
+          name: "The 3D house: how it was made",
+          url: `${SITE}/work/3d-house/`,
+        },
         {
           "@type": "WebPage",
           name: "Erfan Mirasadi's Three.js and Theatre.js portfolio in the WebGPU.com showcase",
@@ -180,3 +193,64 @@ export const JSON_LD = {
     },
   ],
 };
+
+// what the house and the pages around it have in common
+export const BASICS = {
+  metadataBase: new URL(SITE),
+  applicationName: "Erfan Mirasadi",
+  authors: [{ name: "Erfan Mirasadi", url: `${SITE}/about/` }],
+  creator: "Erfan Mirasadi",
+  publisher: "Erfan Mirasadi",
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-video-preview": -1,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon.svg", type: "image/svg+xml" },
+      { url: "/icons/icon-48.png", sizes: "48x48", type: "image/png" },
+    ],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+  manifest: "/site.webmanifest",
+  ...(GOOGLE.verification && { verification: { google: GOOGLE.verification } }),
+  category: "technology",
+};
+
+/**
+ * Title, description, link and preview picture of one page.
+ * card: its picture in public/images/cards, made by scripts/pictures/cards.mjs
+ */
+export function pageMetadata({ path, title, description, card, keywords, article }) {
+  const url = `${SITE}${path}`;
+  const image = { url: `/images/cards/${card}.jpg`, width: 1200, height: 630, alt: title };
+  return {
+    title,
+    description,
+    ...(keywords && { keywords }),
+    alternates: { canonical: url, types: { "application/rss+xml": `${SITE}/feed.xml` } },
+    openGraph: {
+      title,
+      description,
+      url,
+      siteName: "Erfan Mirasadi",
+      locale: "en_US",
+      images: [image],
+      ...(article ? { type: "article", publishedTime: article.published, authors: [`${SITE}/about/`], tags: article.topics } : { type: "website" }),
+    },
+    twitter: { card: "summary_large_image", title, description, images: [image] },
+  };
+}
+
+/** Where a page is on the site: crumbs = [[name, path], ...] */
+export const breadcrumb = (crumbs) => ({
+  "@type": "BreadcrumbList",
+  itemListElement: crumbs.map(([name, path], i) => ({ "@type": "ListItem", position: i + 1, name, item: `${SITE}${path}` })),
+});

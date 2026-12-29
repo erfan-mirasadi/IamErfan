@@ -1,0 +1,53 @@
+Most portfolios are a list. You scroll past eight rectangles and forget them. I wanted one place that you remember, and that shows what I do by being it.
+
+So there is a house at the sea. You start in the yard at sunset, beside a black Trans Am. You scroll, the camera walks. Through the round window into the living room, on to the gym, the lab and the workshop, where my projects run on real screens. Everything in it can be looked at from close up, and every thing has a small story.
+
+<Figure size="wide" caption="It starts in the yard. The round window is the front door.">
+  <Compare left="house-yard-lines" right="house-yard" names={["Drawn", "Real"]} alt="The yard of the house at sunset, with a black car in front of a round window" start={35} />
+</Figure>
+
+## The idea
+
+I came to the web from visual effects. There, a set is built so that it works from one camera. Here, somebody walks around in it, on a phone, and expects it to answer when they touch something.
+
+Two rules came out of that. **It has to look like a photo**, with real light and not with a game look. And **it has to be light**, because nobody waits for a portfolio. Most of the work happened where these two pull in different directions.
+
+## What was difficult
+
+### Light without the price of light
+
+The rooms are lit by path traced light with all its bounces. It is calculated once, on my computer, and stored in two pictures, 336 and 141 KB. The site mixes them: one is the day, the other is every lamp and screen in the house. That is how the sun can go down when you touch the switch, and it costs almost nothing.
+
+<Figure size="wide">
+  <Compare left="art-day" right="art-night" names={["Day", "Night"]} alt="The living room of the house by day and by night" />
+</Figure>
+
+How it is baked, and why it is stored in logarithms, is in [Day and night in two small pictures](/writing/baked-lighting-day-and-night-threejs/).
+
+### A house that becomes its own plan
+
+Touch something, and the whole house around it turns into a drawing while the thing stays real. The lines come from the depth of the finished picture, nothing is rendered twice. The same drawing is the loading screen, the cursor and, as a small floor plan in the corner, the navigation.
+
+<Figure size="wide" caption="The gym, and what the shader sees in it.">
+  <Drawn name="house-gym" alt="The gym of the house with a white road bike" />
+</Figure>
+
+The whole shader is taken apart in [A house that turns into its own drawing](/writing/wireframe-transition-post-processing-shader/).
+
+### A phone has to carry it
+
+When you arrive, only the yard and what one can see through the window is loaded. The rooms come while you look at the car. Shaders are compiled before their shapes are there, large textures are handed over in strips, and the resolution follows what the device can do. The details are in [A whole house on a phone](/writing/optimize-threejs-scene-for-mobile/).
+
+### Things that answer
+
+You can run over the strings of the tar with your finger and it plays, tuned like a real one. The bicycle, the tar and the old loudspeaker are not from a library. They are built out of outlines by scripts, so that every spoke is in the right place and nothing is heavier than it has to be. In the workshop music comes out of the speaker, its cone moves, and the edges of the drawing swing along.
+
+<Figure size="wide">
+  <Drawn name="house-workshop" alt="The workshop with a loudspeaker and screens that show the projects" />
+</Figure>
+
+## What came out of it
+
+For me the house is still the place where I try things first. When something works here, on a phone, in one frame, it works in a project for somebody else.
+
+The code is [open](https://github.com/erfan-mirasadi/IamErfan). Take what you need.

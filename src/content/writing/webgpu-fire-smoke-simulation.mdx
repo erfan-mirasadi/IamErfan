@@ -1,0 +1,163 @@
+In visual effects, where I come from, fire is a job of its own. Somebody simulates it over night, in Houdini most of the time, and in the morning the compositor gets a folder of EXR files.
+
+[Voleryn Labs](/work/voleryn-labs/) is my attempt to put that into a browser tab. You choose an explosion, pull a few sliders, watch it burn in real 3D, and take it home as multilayer EXR for Nuke. No installation and no server that renders. It is a real fluid solver that runs in compute shaders on your own graphics card.
+
+This is how air, heat and soot become a fire, and where I had to cheat.
+
+<Figure size="wide" caption="A simulated fireball, and the same picture as height lines of its light.">
+  <Drawn name="voleryn-labs" alt="A burning fireball with dark smoke, rendered by Voleryn Labs" />
+</Figure>
+
+## Why WebGL was not enough
+
+One can simulate fluids in WebGL, and people have done beautiful things with it. But WebGL can only draw. To calculate something in 3D you cut the volume into slices, lay them out on a flat texture and draw a rectangle over it, for each step.
+
+WebGPU has **compute shaders**. They are not drawing anything. They read a 3D texture and write a 3D texture, wherever they like:
+
+```wgsl
+@group(0) @binding(1) var vel: texture_3d<f32>;
+@group(0) @binding(2) var src: texture_3d<f32>;
+@group(0) @binding(3) var dst: texture_storage_3d<rgba16float, write>;
+
+@compute @workgroup_size(4, 4, 4)
+fn main(@builtin(global_invocation_id) id: vec3<u32>) {
+  // one cell of the air
+}
+```
+
+A group is 4 × 4 × 4 cells. A small draft grid has 128 × 192 × 128 of them, over three million, and the final one 256 × 384 × 256, which is 25 million. Every one goes through dozens of such steps for each moment of the simulation.
+
+## Four numbers in every cell
+
+There are two volumes. One holds the speed of the air. The other one holds everything that the air carries, and four channels are exactly enough:
+
+| Channel | |
+| --- | --- |
+| `x` | soot, this is what one sees as smoke |
+| `y` | heat |
+| `z` | fuel that has not burnt yet |
+| `w` | how fast it is burning right now |
+
+The speed is not stored in the middle of a cell but on its **faces**: how much flows through the left wall, through the floor, through the back. That is called a staggered grid. It looks like a complication and saves you from a nasty problem. With everything in the middle, the pressure can form a chessboard that the solver does not see, and it stays in the smoke forever.
+
+## Step one: carry everything along
+
+The question is not "where does this cell go", because then some cells get two answers and others none. It is the other way round: **where did the air that is here now come from?** Go back along the speed and read what was there.
+
+```wgsl
+fn trace(p: vec3<f32>, dt: f32) -> vec3<f32> {
+  let mid = p - 0.5 * dt * velocityAt(p);
+  return p - dt * velocityAt(mid);
+}
+```
+
+First half a step back, look at the speed there, and take that for the whole step. This way curves stay curves.
+
+It is stable and it is soft. Every reading is a mix of eight neighbours, so with each step the picture gets a little blurrier, and after two seconds the explosion is a cloud of cotton wool.
+
+The answer is called **MacCormack**. Carry everything forward, carry the result back again, and compare it with what you had. In a perfect world both would be the same. The difference is the error, so take away half of it:
+
+```wgsl
+let q = predicted + 0.5 * (was - ahead);
+```
+
+Now the edges are sharp, and sometimes too sharp: the correction can shoot over and invent smoke that was never there. So the result has to stay between the smallest and the largest of the eight cells it came from. That clamp is six lines, and without them the solver explodes, in the wrong sense.
+
+## Step two: burn
+
+Fuel burns where it is hot enough. Burning turns fuel into heat and soot, and heat goes away again. In code that is nearly as short as in words:
+
+```wgsl
+let rate = P.burn * mixing * smoothstep(P.ignite, P.ignite + 0.25, q.y);
+let burned = q.z * (1.0 - exp(-rate * P.dt));
+
+q.z -= burned;                    // fuel
+q.w = burned / P.dt;              // how fast, for the pressure
+let hot = q.y + burned * P.heat;  // heat
+```
+
+The `exp` is worth a look. `fuel * rate * dt` would be easier, but with a large step it burns more fuel than there is, and then you have negative fuel. With the exponential it can never go below zero, however large the step is. Nearly every line in the solver has this form. It is the difference between a demo that works on your machine and a tool where people pull sliders.
+
+What makes it look like fire is the **cooling**. Real flames lose heat quickly while they glow and slowly once they are dark. With one single rate you get either a flame without smoke or smoke that falls down.
+
+And soot burns, too. In the hot core it disappears again, so the flame is clear there. At the tips, where cold air comes in, it survives and becomes smoke. Orange below and black above does not have to be painted, it comes out of that rule.
+
+## Step three: air has to go somewhere
+
+After the first steps the air does things that air does not do. It piles up in one cell and leaves a hole in another one. So you look for a pressure that pushes it apart until everything is right again. This is the most expensive part of any solver.
+
+The simple way is to let every cell ask its neighbours, again and again. News travels one cell per round. On a grid that is 384 cells high, the floor hears about the ceiling after hundreds of rounds.
+
+**Multigrid** does something clever. It solves the problem roughly on a grid of half the size, where news travels twice as far, and before that on one of a quarter, and so on, down to a handful of cells. Then it goes back up and only polishes on every level:
+
+```ts
+function cycle(pass, level) {
+  smooth(level);              // two rounds
+  if (isCoarsest(level)) return;
+  restrict(level);            // what is still wrong, on half the grid
+  cycle(pass, level + 1);
+  prolongate(level);          // the correction, back on the fine grid
+  smooth(level);
+}
+```
+
+Two of those cycles for each step are enough, on any size of grid.
+
+There is a twist for fire. For smoke you want what flows in to be exactly what flows out. But gas that burns **expands**. So the target is not zero, it is the burning rate from the fourth channel. That is what makes an explosion push outward and not only glow.
+
+If you write your own, watch the ceiling. Set the open top to zero in the obvious way and it sits half a cell too high on each coarser grid. One level does not mind. With seven levels the corrections overshoot and the whole thing blows apart. The fix is one sign and one factor of two.
+
+## Step four: colour is temperature
+
+I did not want to pick an orange. Hot things have a colour that physics decides: 1000 Kelvin is a dull red, 2000 a warm orange, 4000 is on its way to white. When the module loads, it calculates the spectrum of a glowing body from 800 to 4000 Kelvin, in steps of 100, puts it through the curves of the human eye, and leaves a small table for the shader:
+
+```wgsl
+fn blackbodyKelvin(kelvin: f32) -> vec3<f32> {
+  let at = (clamp(kelvin, 800.0, 4000.0) - 800.0) / 100.0;
+  let low = min(u32(at), 31u);
+  return mix(TABLE[low], TABLE[low + 1u], at - f32(low));
+}
+```
+
+The important part is that the table keeps the **brightness** and not only the colour. Soot that cools down gets redder and much darker at the same time. If you only change the colour, dying flames look like red paint.
+
+Then a ray goes through the volume for every pixel. It collects light from the hot soot, loses some of it in the cold soot, and asks at each stop how much of the key light and of the fire itself arrives there.
+
+## A box that grows
+
+Every simulation lives in a box, and every beginner has seen smoke that stops at an invisible wall. A box large enough for everything is mostly empty air that you pay for.
+
+So the box in Voleryn grows. A small shader keeps looking where something is still going on, and adds a margin for how fast it is moving. If the smoke comes close to the wall, there is a new, larger box, and everything moves over. It grows in tiles of 16 cells, so old and new cells fit onto each other exactly and nothing gets blurred on the way.
+
+At some point the memory is full. Then the box still grows, but the cells get larger, and **the interface says so**. A tool that quietly cuts off your smoke or quietly gets coarser is a tool that you stop trusting.
+
+## Getting it out
+
+For a website a video would do. For a shot it is useless, because a compositor wants to decide things later. So Voleryn writes EXR sequences with the parts in separate layers:
+
+- `fire`: the light of the flames
+- `firelight`: what the flames throw onto the smoke
+- `smoke`: the smoke in the light of the scene
+- depth, motion and temperature
+
+The first three added together are the picture. Everything is linear and premultiplied, as Nuke expects it. If the fire is too bright, you grade the fire and not the shot.
+
+There are also MP4, WebM and PNG with 16 bit, and flipbooks for games.
+
+<Figure size="wide">
+  <Drawn name="voleryn-smoke" alt="Dark smoke rising from a fire, rendered by Voleryn Labs" />
+</Figure>
+
+## What it is not
+
+It is not Houdini. Oxygen is not simulated, there is only a guess at how well fuel and air are mixed. The shock wave of an explosion is not there. Temperatures are calibrated until they look right, not until they are right. All of that is written down in the documentation of the project, because I would want to know it.
+
+And it is not fast in the way a video is fast. Five seconds in full HD on the large grid took a little over five minutes on my test. In a browser tab, without a render farm.
+
+## If you want to start
+
+- Begin in **2D**, with only speed and one colour. All the ideas above are the same there, and you can see every mistake.
+- Do the **pressure** properly before you touch the look. Most of what looks like a bad shader is air that goes nowhere.
+- Use `exp(-rate * dt)` for everything that decays.
+- Clamp MacCormack.
+- Read [chapter 30 of GPU Gems 3](https://developer.nvidia.com/gpugems/gpugems3/part-v-physics-simulation/chapter-30-real-time-simulation-and-rendering-3d-fluids). It is from 2007 and it is still the best start.

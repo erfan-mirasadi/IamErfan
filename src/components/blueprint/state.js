@@ -2,6 +2,7 @@ import { Vector3 } from "three";
 
 // Everything the picture reads every frame. React never re-renders for it.
 export const MAX_LENSES = 7;
+export const UNDRAWING = 0.9; // seconds: on the way to the other pages the pen takes its lines back
 export const look = {
   pointer: { x: -999, y: -999, movedAt: -1e9, inside: false },
   // holes in the picture, in CSS pixels: [0] follows the pointer, the rest sit on the things
@@ -17,7 +18,7 @@ export const look = {
 };
 
 // ---------- what the interface shows ----------
-let ui = { phase: "loading", step: "intro", open: null, map: false };
+let ui = { phase: "loading", step: "intro", open: null, map: false, leaving: false };
 const listeners = new Set();
 export const getUi = () => ui;
 export const subscribeUi = (listener) => {

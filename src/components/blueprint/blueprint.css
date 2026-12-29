@@ -1,16 +1,4 @@
-@font-face {
-  font-family: "Anybody";
-  src: url("/fonts/anybody-latin.woff2") format("woff2");
-  font-weight: 600 900;
-  font-stretch: 70% 150%;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Hanken Grotesk";
-  src: url("/fonts/hanken-latin.woff2") format("woff2");
-  font-weight: 400 700;
-  font-display: swap;
-}
+@import "./fonts.css";
 
 .bp {
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -329,14 +317,26 @@
   align-items: flex-start;
   padding: 0 calc(var(--edge) * 1.6) calc(var(--edge) * 1.2);
 }
+.bp-contact > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  margin-bottom: clamp(14px, 1.6vw, 24px);
+  animation: bp-in 0.9s var(--ease) both;
+}
 .bp-contact p {
-  margin: 0 0 0.7em;
+  margin: 0;
   font-size: clamp(20px, 2.2vw, 34px);
   font-weight: 600;
   line-height: 1;
-  animation: bp-in 0.9s var(--ease) both;
 }
-.bp-contact a {
+/* small: the four links are what this page is for */
+.bp .bp-pages { min-height: 44px; padding: 0 18px; border-radius: 22px; font-size: 17px; }
+/* on the way out everything goes but the plan: it is in the same corner of the next page */
+.bp-contact { transition: opacity 0.35s; }
+.bp[data-leaving="true"] :is(.bp-contact, .bp-head) { opacity: 0; transition: opacity 0.35s; pointer-events: none; }
+.bp-contact > a {
   --wide: 84%;
   font-family: "Anybody", "Arial Black", sans-serif;
   font-size: min(12.6vw, 17.6vh);
@@ -348,11 +348,11 @@
   transition: font-stretch 0.55s var(--ease);
   animation: bp-in 0.9s var(--ease) both;
 }
-.bp-contact a:nth-of-type(2) { animation-delay: 0.08s; }
-.bp-contact a:nth-of-type(3) { animation-delay: 0.16s; }
-.bp-contact a:nth-of-type(4) { animation-delay: 0.24s; }
-.bp-contact a:hover,
-.bp-contact a:focus-visible {
+.bp-contact > a:nth-of-type(2) { animation-delay: 0.08s; }
+.bp-contact > a:nth-of-type(3) { animation-delay: 0.16s; }
+.bp-contact > a:nth-of-type(4) { animation-delay: 0.24s; }
+.bp-contact > a:hover,
+.bp-contact > a:focus-visible {
   --wide: 146%;
 }
 
@@ -474,6 +474,7 @@
   translate: -50% 0;
   z-index: 2;
 }
+.bp-stuck { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: max-content; max-width: calc(100vw - 2 * var(--edge)); }
 
 @keyframes bp-in { from { opacity: 0; transform: translateY(28px); } }
 @keyframes bp-fade { from { opacity: 0; } }
@@ -487,14 +488,14 @@
 
 @media (max-aspect-ratio: 1) {
   .bp-contact { justify-content: center; }
-  .bp-contact a { font-size: 21vw; line-height: 1.06; }
+  .bp-contact > a { font-size: 21vw; line-height: 1.06; }
   .bp-story { padding: var(--edge) var(--edge) calc(var(--edge) * 1.5); }
   .bp-story > div { width: 100%; }
   .bp-story h2 { font-size: min(150px, calc(88vw / (var(--letters) * var(--em)))); }
 }
 /* a phone on its side */
 @media (max-height: 500px) and (min-aspect-ratio: 1) {
-  .bp-contact a { font-size: 15.5vh; }
+  .bp-contact > a { font-size: 15.5vh; }
   .bp-story { padding: var(--edge); }
   .bp-story > div { width: 50vw; }
   .bp-story h2 { font-size: min(21vh, calc(41vw / (var(--letters) * var(--em)))); }
@@ -511,5 +512,5 @@
   .bp *, .bp-plan { animation: none !important; transition-duration: 0.01s !important; }
 }
 @media (hover: none) {
-  .bp-contact a:hover { --wide: 84%; }
+  .bp-contact > a:hover { --wide: 84%; }
 }

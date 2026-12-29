@@ -19,3 +19,26 @@ body {
 *::-webkit-scrollbar {
   display: none;
 }
+
+/* the pages around the house, for the keyboard and for search engines */
+.pages-list {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  left: 0;
+  display: grid;
+  gap: 2px;
+  padding: 24px 30px;
+  max-height: 100%;
+  overflow: auto;
+  background: #38373a;
+}
+.pages-list:not(:focus-within) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.pages-list a { padding: 5px 0; }

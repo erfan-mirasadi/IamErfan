@@ -1,7 +1,11 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // every page is a folder with an index.html, that is how GitHub Pages finds it
+  trailingSlash: true,
   experimental: {
+    // the house and the pages have a layout of their own each, so the 404 needs one too
+    globalNotFound: true,
     // Reduce bundle size by optimizing common libs
     optimizePackageImports: [
       "three",

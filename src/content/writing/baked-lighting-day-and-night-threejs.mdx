@@ -1,0 +1,144 @@
+There is a switch in [the house](/) for the time of the day. Click it and the sun goes down. The light strips come up, the screens start to colour the wall behind them, and a bit of blue comes in through the round window.
+
+All of that is path traced light, with bounces, soft shadows in the corners and colour that spills from the floor onto the wall. For the whole house, day and night together, it is **two pictures of 336 and 141 KB**. The phone calculates none of it. It looks it up.
+
+Baking light is old. What I had to work out was how to bake it once and still have a sunset, and how to keep the files that small without stripes on every wall.
+
+<Figure size="wide" caption="The same two files, mixed in two different ways.">
+  <Compare left="art-day" right="art-night" names={["Day", "Night"]} alt="The living room of the 3D house by day and by night" />
+</Figure>
+
+## Why bake at all
+
+A room looks real because of the light that arrives late. The sun hits the floor, the floor lights the ceiling, the ceiling lights the corner under the shelf. Three.js does the first step of that very well and the others not at all.
+
+The usual replacement is an ambient light and a few lamps without shadows. Then every corner is equally bright, everything seems to float, and each of those lamps still costs something for every pixel in every frame.
+
+The things in my rooms do not move. So the light on them does not change either, and there is no reason to work it out sixty times a second.
+
+## Five lights, one at a time
+
+If you bake "the room by day" and "the room by night", you get two finished pictures, and in between there is nothing but a cross fade. Every change of taste means baking again. That takes half an hour here.
+
+But light adds up. The light of two lamps is the light of the one plus the light of the other, with all bounces. So I bake every source **alone**:
+
+| | What it is |
+| --- | --- |
+| `sky` | the evening sky, as it comes in through the windows |
+| `sun` | what the sun outside throws back from the ground and the walls |
+| `patch` | what the sunny spot under the round window gives back to the room |
+| `lamps` | everything that glows: light strips, screens, cables |
+| `plant` | the small lamp over the kitchen plants |
+
+Blender does this without a window, as a Python module, on an ordinary processor:
+
+```bash
+pip install bpy
+python 2-bake.py $WORK venice_sunset_1k.hdr
+```
+
+After that there are five sets of numbers on the disk, and mixing them takes seconds. Too dark in the rooms? Change one number and pack again. The sky a bit warmer, the screens a bit calmer? The same. That was the part that made it fun, because I could look at it like a colourist and did not have to wait like a renderer.
+
+## Two layers for the browser
+
+Five pictures would be too many to download. What the site really needs is two states, so the five get mixed into two layers:
+
+- **day**: the sky, the sun outside and the sunny spot
+- **lamp**: everything that glows inside
+
+And in the shader, any time of the day is nothing but a mix of the two:
+
+```glsl
+vec3 readBakedLight() {
+  return decodeLight( texture2D( uDayMap, at ).rgb ) * uDayLight
+       + decodeLight( texture2D( uLampMap, at ).rgb ) * uLampLight;
+}
+```
+
+`uDayLight` and `uLampLight` are colours. This is all that happens when somebody flips the switch:
+
+```js
+export const BAKED = {
+  // the sky by day, a faint blue moonlight at night
+  dayLayer: { day: [1.85, 1.58, 1.5], night: [0.07, 0.11, 0.3] },
+  // light strips and screens: washed out by the sun, they light the rooms at night
+  lampLayer: { day: [0.6, 0.58, 0.55], night: [0.98, 0.74, 0.68] },
+};
+```
+
+Look at the night value of the day layer. The moonlight in my house is the daylight, turned far down and tinted blue. It is an old trick from film, they call it day for night. The shadows are in the right places because they are the same shadows.
+
+## Store stops, not brightness
+
+A spot in the sun is hundreds of times brighter than the corner behind the cabinet. A normal 8 bit picture has 256 steps, and they are spread for a photo that is finished. Put light into it as it is, and either the window is burnt out or the dark corner consists of four grey stripes.
+
+The proper answer is a format with floating point numbers, like EXR. For two 2048² maps that is many megabytes.
+
+The other answer comes from cameras. A camera does not think in brightness but in stops, every stop is twice the light of the one before. If one stores the **logarithm** of the light, the steps are just as fine in the dark corner as beside the window:
+
+```glsl
+// 10 stops, the darkest one is 2^-7
+vec3 decodeLight( vec3 stored ) {
+  return exp2( stored * 10.0 - 7.0 ) - exp2( - 7.0 );
+}
+```
+
+256 steps over ten stops make every step 2.8% more light than the last. That is about the smallest difference one can see at all, and it is the same everywhere. The second term is there so that zero is really zero.
+
+And because it is an ordinary picture now, ordinary WebP can compress it. That gives 336 KB for the day and 141 KB for the lamps, which are softer and fit into 1024². The sky that everything mirrors is stored the same way. It used to be an `.hdr` file of 1.4 MB and it is 70 KB today.
+
+One warning: treat such a file like data and not like a photo. No sRGB, no mipmaps so that the islands in the map never run into each other, and no format that thinks in blocks. I [measured what KTX2 does to it](/writing/ktx2-texture-compression-threejs/), and it is not pretty.
+
+<Figure size="wide" caption="The terrace in front of the house. The yard has its own part of the map, because it is the first thing one sees.">
+  <Compare left="garden-day" right="garden-night" names={["Day", "Night"]} alt="The yard with a round window and a black car, by day and by night" start={42} />
+</Figure>
+
+## Small things get no lightmap
+
+A lightmap needs every surface laid out flat, side by side, without overlaps. For a wall that is perfect. For the spokes of a bicycle or the leaves of a plant it is a disaster: thousands of tiny islands, and between them more empty border than picture.
+
+But small, detailed things have something else, lots of vertices. A leaf that is two centimetres wide does not need a picture, its light fits onto its corners. So the script sorts everything into two groups:
+
+- Large and simple, like walls, floors and cabinets: **lightmap**
+- Small and detailed, like cables, plants and the bike: **colour on the vertices**, in the same logarithm
+
+Both go through one shader. A second shader would have to be compiled before the first picture, and [that is time a visitor waits for](/writing/optimize-threejs-scene-for-mobile/).
+
+## One light stays alive
+
+The direct sun is not baked. A hard shadow edge in a lightmap would need a resolution that nobody wants to download, and the sun has to shine on the things that really move, too.
+
+So there is exactly one real light in the scene. Its shadow map is drawn **once**, on the first frame, because nothing that throws a shadow ever moves:
+
+```js
+gl.shadowMap.autoUpdate = false;
+gl.shadowMap.needsUpdate = true;
+```
+
+That was about 480 draw calls in every frame, for the same picture each time.
+
+It has one catch. The baked light has to know that the sun is there without containing it. That is why the sunny spot on the floor is a light source of its own in the bake: `patch` holds only what it gives back to the room, and the spot itself is painted by the live sun. If you bake both, you get the sun twice, and one of them never moves.
+
+## What light needs to look real
+
+With only the baked light the rooms were correct and still a bit dead. Three things helped.
+
+**Reflections.** Baked light is the same from everywhere, but a glossy table is not. So there are two small panoramas of the living room, one for each layer, and they get mixed in the same way and used as the environment map. The table mirrors the screens at night and the window by day.
+
+**An eye that gets used to it.** When you walk in from a bright terrace, a room is dark for a moment. In the house the live sun and the sky behind the window get stronger while the camera goes through the round window, as if a pupil opened. Nobody notices it, and everybody notices when it is missing.
+
+**Grain on the surfaces.** The textures of the model are 512 pixels wide and look soft from close up. One shared tile of 80 KB with fine grain and hairline scratches lies on everything, and it bends the light just a little. From far away the mipmaps average it to nothing.
+
+## Would I do it again
+
+Yes, and earlier. Baking looks like a lot of work because of the tools around it: the second set of UVs, the noise, the leaks of light in a corner where two walls do not quite meet. The scripts that do it are many times longer than the shader, which is ten lines.
+
+But then something nice happens. The light, the most expensive part of the picture, becomes the cheapest one. The house has the light of a film set and pays for two texture reads.
+
+If you want to try it, start with three rules:
+
+1. **Bake lights, not moods.** One file per source, mix later.
+2. **Store logarithms.** Eight bits are enough for ten stops.
+3. **Keep the direct sun live**, and draw its shadow once.
+
+The whole bake is [in the repository](https://github.com/erfan-mirasadi/IamErfan/tree/main/scripts/lighting), with a readme that explains every step.

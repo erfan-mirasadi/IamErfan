@@ -1,0 +1,136 @@
+I worked in visual effects for four years, as a compositor and as a project manager. Compositing is the last desk before the cinema. You get a photographed background, a rendered car, some smoke, and you have to make somebody believe that all of it stood in front of the same camera.
+
+Today I build 3D for the browser, and it is less of a change than it sounds. A fragment shader is a Nuke script without the boxes. Numbers for every pixel go in, numbers for every pixel come out, and the order decides everything.
+
+This is a map from the one to the other: which node becomes which shader, with the real ones from [my house](/).
+
+<Figure size="wide" caption="The workshop in the house. What is on the way from the renderer to your screen is a comp.">
+  <Drawn name="house-workshop" alt="The workshop of the 3D house with a loudspeaker and four screens" />
+</Figure>
+
+## The node graph is still there
+
+In Nuke, everything after the render is a tree of small steps. In the house it is one list:
+
+```js
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(
+  new EffectPass(camera, motionBlur, focus, haze, bloom, look, blueprint),
+);
+```
+
+It is the order of a comp, and for the same reasons. First what the **shutter** does, then what the **lens** does, then the **air**, then the light that glows inside the lens, and at the very end the **film**. Grain before the blur is wrong, because the grain sits on the film and not in the room. Every compositor knows that, and it is one of the most common mistakes in WebGL.
+
+The difference is the budget. A Nuke node may take a second. All of these together get a few milliseconds, on a phone. So the library melts them into a single shader, and every one has to be happy with what the others leave.
+
+## Linear or nothing
+
+The first thing one learns in compositing is to work in linear light: twice the number is twice the light. Only then does adding two lights look like two lights.
+
+In Three.js it is the same, and it is the same trap. Colour textures are sRGB and have to be marked as such, data like normals and roughness must not be. The scene is rendered into a **half float** buffer, so that the sun may be 40 times as bright as white:
+
+```js
+new EffectComposer(gl, { multisampling: 4, frameBufferType: HalfFloatType });
+```
+
+With 8 bits the glow around a lamp is grey soup, because everything above white was cut off before the bloom had seen it. In Nuke this would have been a wrong Read node.
+
+And one sick pixel kills the frame here as well. The sun hits polished metal at just the right angle, the shader returns infinity, the bloom spreads it, and the screen is black. Compositors have a node for that. Here it is one line:
+
+```glsl
+texel.rgb = mix( vec3( 0.0 ), min( texel.rgb, vec3( 1000.0 ) ),
+  greaterThanEqual( texel.rgb, vec3( 0.0 ) ) );
+```
+
+It reads strangely because "not a number" is neither larger nor smaller than anything. So you ask for what is healthy, and not for what is sick.
+
+## ZDefocus: a lens has to decide
+
+At the beginning of the walk the camera looks at the nose of the car, and the house behind it is a little soft. While you walk past, the focus moves to the round window.
+
+In Nuke that is ZDefocus, and it needs a depth pass. In WebGL the depth pass is free. The graphics card had to make one anyway to know what is in front.
+
+The formula is the same as in a real lens. How far a point is spread depends on its distance compared with the focus, and not on the difference in metres:
+
+```glsl
+float circle( float away ) {
+  float off = 1.0 - uFocus.x / away;
+  return uFocus.y * ( off < 0.0 ? min( - off, 0.7 ) : off );
+}
+```
+
+What one also takes along from compositing is the ugly edge: a sharp thing in front of a blurred background gets a halo of its own colour, because the blur reads across the edge. The cure is the one from the good nodes. A neighbour may only contribute if **its own** spread reaches this far:
+
+```glsl
+float reaches = clamp( ( circle( away ) - far * uFocus.y ) * uShape.y + 1.0, 0.0, 1.0 );
+```
+
+So the sharp car never bleeds into the soft wall. It is nine readings per pixel, at half the resolution, and only where something is really soft.
+
+## VectorBlur: where was this pixel a moment ago
+
+For motion blur, a render farm writes motion vectors: for each pixel, how far it has moved. Here there is no such pass. But when only the camera moves, one can work it out. The depth says where the point is in the room, and the camera of the last frame says where that point was on the screen:
+
+```glsl
+vec4 before = uBefore * vec4( vec3( uv, depth ) * 2.0 - 1.0, 1.0 );
+vec2 way = uv - ( before.xy / before.w * 0.5 + 0.5 );
+```
+
+Then the picture is smeared along `way`, as long as a shutter would have been open. When you scroll through the house, the walls at the edge of the picture rush past while the middle stays calm. That is what makes it feel like walking, and not like a zoom.
+
+## Depth fog is a grade
+
+Every outdoor shot gets a bit of air: the further away, the more of the light in between lies over it. In Nuke you take the depth pass, a curve and a colour. In a shader it is one line, with a curve that is right by nature:
+
+```glsl
+color = mix( color, air, 1.0 - exp( - max( far - start, 0.0 ) * thickness ) );
+```
+
+My yard has it, very thin. Without it the sea looks like a blue floor that begins behind the fence.
+
+## The film look, and why orange turns yellow
+
+The last effect is the one that is closest to my old job. Its order is the one of a real negative:
+
+1. **Exposure and white balance**, as a multiplication in linear light.
+2. **The lens** gets darker towards the corners.
+3. **The curve.** I use AgX. Very bright things lose their colour on their way to white, like on film and in the eye. Without it, a sunset turns into flat yellow plastic.
+4. **The grade**, after the curve, where the steps are as even as the eye sees them. Contrast, saturation, one colour for shadows and another one for lights.
+5. **Grain**, and only in the middle tones. Black and white stay clean.
+
+```glsl
+color += noise * uGrain * ( 0.25 + 3.0 * bright * max( 1.0 - bright, 0.0 ) );
+```
+
+That small bump over the brightness is the difference between film grain and a dirty screen.
+
+The day and the night of the house are two sets of numbers for this shader, and in between it blends. In a colour session one would call it two looks.
+
+<Figure size="wide">
+  <Compare left="art-day" right="art-night" names={["Day", "Night"]} alt="The same room of the 3D house with its day look and its night look" />
+</Figure>
+
+## Premultiplied alpha, the old enemy
+
+Dark edges around cut out things. Every compositor has fought them: a colour is already multiplied with its alpha, and then somebody does it again.
+
+They are waiting for you in WebGL, at the edges of leaves, of text and of video with transparency. The question is the one you know: is this premultiplied or not? Three.js has `premultipliedAlpha` for it, the browser has its own opinion when it unpacks a picture, and the canvas lies over the page and is composited once more.
+
+And alpha is a channel like any other. In the house it carries [which object stays real](/writing/wireframe-transition-post-processing-shader/) while everything else turns into a drawing. A free channel as a matte: that is pure compositing.
+
+## What was really new
+
+It would not be honest to say that it was all the same.
+
+- **There is no second take.** A comp has to look right on frame 1047, from one camera. A website has to look right from everywhere, on a screen you have never seen, while somebody drags on it.
+- **Time runs differently.** In a studio the question is whether it is ready tomorrow. Here it is whether it is ready in 16 milliseconds, and before that in three seconds on a phone. [That became its own craft.](/writing/optimize-threejs-scene-for-mobile/)
+- **You are the pipeline.** Nobody hands you a finished render. You bake the light, cut the model, write the interface and fix the button on Safari.
+- **People touch it.** That is the best part. A shot is watched, a room gets explored.
+
+What came along was not a tool, it was an eye. You stop at a picture and know that something is wrong, before you can say what it is. The black is not the black of the background. The light comes from the left and the shadow does too. In the end that is the whole job, in Nuke and in a shader.
+
+## If you are at that desk now
+
+Open a full screen shader and rebuild one of your nodes. Take Grade: gain, lift, gamma, that is three lines. Then Merge, then a blur. In a week you will have the ones you use every day, and you will understand them better than before.
+
+You already know the difficult part. The rest is syntax.

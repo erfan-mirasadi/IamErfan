@@ -20,7 +20,7 @@ import {
 } from "three";
 import { BlueprintEffect } from "./BlueprintEffect";
 import { THINGS } from "./things";
-import { getUi, look, setUi, subscribeUi } from "./state";
+import { getUi, look, setUi, subscribeUi, UNDRAWING } from "./state";
 import { showAnswers } from "./answers";
 import { isWaiting, placeNow } from "../portfolio3d/journey";
 import { paintProgress } from "../portfolio3d/loading/pictures";
@@ -215,7 +215,7 @@ export default function Blueprint({ effect }) {
         firstPictureIsDone();
         sendWave(ahead(4.6), 0, 2.4); // the drawing pours back into the car at the gate: all of it is real
       }
-      look.calm.aim = ui.open || ui.map || (ui.step === "contact" && look.scroll.goal === null) ? 1 : 0;
+      look.calm.aim = !ui.leaving && (ui.open || ui.map || (ui.step === "contact" && look.scroll.goal === null)) ? 1 : 0;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene, camera]);
@@ -427,6 +427,8 @@ export default function Blueprint({ effect }) {
     if (ui.phase === "lines") {
       look.drawn = Math.min(look.drawn + dt / DRAWING, 0.3 + 0.7 * paintProgress());
       if (look.drawn >= 1) setUi({ phase: "real" });
+    } else if (ui.phase === "real") {
+      look.drawn = MathUtils.clamp(look.drawn + (ui.leaving ? -dt : dt) / UNDRAWING, 0, 1);
     }
     u("uDrawn").value = look.drawn < 1 ? 0.8 * 90 ** look.drawn : 1e4;
 

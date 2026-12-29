@@ -1,0 +1,59 @@
+You sit in a restaurant and look at a QR menu. It is a PDF, you zoom in with two fingers, and there is a photo of a pizza that was taken somewhere else.
+
+Menu 3D shows you **the plate itself**. The dishes are scanned, so what turns under your finger is the real thing, with every leaf where it was. You can set it on your own table through the camera and see how large it is. Then you order it, in the same place.
+
+<Figure size="wide" caption="One tap opens the camera and sets the plate down in front of you, in its real size.">
+  <Drawn name="menu-3d-table" alt="A pizza on a terrazzo table with a ruler that says 30 centimetres" />
+</Figure>
+
+## More than a pretty menu
+
+A 3D dish is a nice trick for ten seconds. It becomes a product when the order behind it works. So there is a whole restaurant behind the plate:
+
+- **Guests** at the same table share one cart. What one of them adds shows up on the phones of the others.
+- **The waiter** sees every table, confirms orders, and can move or merge tables.
+- **The kitchen** has live tickets with a clock, and a running total of every dish that still has to be made.
+- **The cashier** sees the restaurant from above, in 3D, and splits a bill by person, by dish or by amount.
+- **The owner** changes dishes, prices, tables and the look of the menu.
+
+<Figure size="wide" caption="The cashier has the floor plan of the restaurant in 3D. Colours say what every table is waiting for.">
+  <Picture name="menu-3d-cashier" alt="The cashier screen of Menu 3D with a 3D floor plan of the tables" />
+</Figure>
+
+An order goes through fixed steps: draft, pending, confirmed, preparing, served. Every screen shows the same step at the same moment, because all of them listen to the same row in the database. And if somebody takes a dish off a bill, it is written down who it was and why.
+
+<Figure size="pair" caption="Two phones at the same moment: the guest who chooses, and the waiter who sees all tables.">
+  <Picture name="menu-3d-menu" alt="A pizza in the Menu 3D menu on a phone" sizes="(max-width: 600px) 45vw, 340px" />
+  <Picture name="menu-3d-waiter" alt="The waiter app of Menu 3D with the state of every table" sizes="(max-width: 600px) 45vw, 340px" />
+</Figure>
+
+## What was difficult
+
+### A dozen scans on one phone
+
+A scan comes with far too many triangles and a huge photo wrapped around it. A guest has an old phone and the wifi of the restaurant. Every dish gets thinned out, its shape is compressed with Meshopt or Draco, and its texture becomes KTX2, which stays compressed even on the graphics chip. A mixed kebab is under a megabyte that way, all in.
+
+| | File | Triangles | Texture |
+| --- | --- | --- | --- |
+| Pizza | 600 KB | 22,400 | 512², KTX2 |
+| Mixed kebab | 976 KB | 32,500 | 2048², KTX2 |
+| Steak | 501 KB | 42,600 | 1024², KTX2 |
+| Cappuccino | 425 KB | 2,500 | 1024², KTX2 |
+
+Why it is KTX2 here and WebP in my portfolio is a story of its own: [KTX2 or WebP](/writing/ktx2-texture-compression-threejs/).
+
+### AR on an iPhone
+
+Android opens the same file that is in the menu. An iPhone wants a USDZ file, and the exporter for it can handle neither KTX2 nor materials without light. Scans are made of exactly these two. So in the moment in which somebody taps on AR, textures and materials are converted, the file is built on the phone, and afterwards everything is put back. The guest only sees a plate on the table.
+
+### Six languages, two directions
+
+English, Turkish, Persian, Arabic, German and Russian. In two of them everything is mirrored, from the arrows to the swipe. Each restaurant chooses its languages, its colours and one of five designs, and all of them run on one installation.
+
+<Figure size="wide" caption="A phone, a QR code and nothing to install.">
+  <Drawn name="menu-3d-phone" alt="The menu of Menu 3D on a phone, the pizza is larger than the screen" />
+</Figure>
+
+## Try it
+
+There is a [live demo](https://www.menu-3d.com/liman-coast/T-01) that behaves like a table in a restaurant. Open it on two phones at once, that is the best part.

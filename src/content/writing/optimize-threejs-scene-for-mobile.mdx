@@ -1,0 +1,155 @@
+[My portfolio](/) is a whole house, with a yard, a car and the sea behind it. It has 91 textures, about 540 meshes and six post-processing effects. People open it in the subway, on a phone, from a link in a chat.
+
+They give it a few seconds. So the question was never "how do I make this scene small". It was: **what is the least a visitor needs to see something good, and how does the rest arrive without them noticing?**
+
+This is everything that helped, in the order in which it matters.
+
+## The first picture needs almost nothing
+
+You start in the yard. There is a car, a wall with a round window, the sea. Through the window one sees a bit of the living room, small and far away.
+
+When I looked at what was loading at that moment, it was everything. The gym at the other end, the coffee machine, the back of the bookshelf. So a script now walks along the first part of the camera path, looks from everywhere one can stand, and writes down which triangles and textures are ever visible. The model is cut along that line:
+
+<Figure size="wide" caption="The shapes, one file after the other. Only the first two have to be there before you see the house.">
+  <Bars
+    chosen={0}
+    rows={[
+      ["What the yard shows", 474, "474 KB"],
+      ["The car", 306, "306 KB"],
+      ["All the rooms", 1303, "1.3 MB"],
+      ["The bicycle", 461, "461 KB"],
+    ]}
+  />
+</Figure>
+
+The rooms and the bicycle arrive while you look at the car. The door stays closed until they are there: if somebody scrolls very fast, the camera waits at the window for a moment. An empty room would be worse than a short wait.
+
+The textures are cut the same way. 57 of them can be seen from the yard and 34 cannot. And those 57 are behind a window, so the first picture does not wait for them either. Every texture has a **tiny copy**, 8 to 64 pixels wide, that travels inside the model. It hangs on the wall until the real one replaces it.
+
+## Compile shaders before their shapes exist
+
+This was the biggest surprise. On a phone the download was not the problem, the shaders were. The first time a material is used, the driver compiles its shader. For a scene with many materials that takes seconds, and by default all of it happens in the first frame. The page freezes just when it should show off.
+
+Three.js has `compileAsync()`, which lets the driver work beside the page. The usual advice is to call it when the model is loaded. But then the phone does two things after each other that could happen at the same time: first it waits for the network with an idle graphics chip, then it compiles with an idle network.
+
+A model is two files, though. The large one has the geometry. The small one, the JSON, says which materials there are, and it arrives almost at once. That is enough:
+
+```js
+// no corners, but three.js wants to know that there will be normals
+const nothing = new BufferGeometry()
+  .setAttribute("normal", new BufferAttribute(new Float32Array(3), 3));
+
+const world = new Scene();
+for (const material of materialsFrom(description)) {
+  world.add(new Mesh(nothing, material));
+}
+
+await gl.compileAsync(world, camera, scene);
+```
+
+A stage full of things without a shape. All shaders get compiled on that, while the real shapes are still in the air. Three.js keeps one copy of every shader, so the real things find theirs ready.
+
+The trap is that the shader must be **exactly** the same one. Three.js puts the output format, the fog, the number of lights and much more into it. The scene is drawn into a half float buffer and not onto the screen, so the same kind of target has to be bound while compiling, otherwise you make a complete set of shaders that nobody ever uses:
+
+```js
+const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
+gl.setRenderTarget(target);
+const compiling = gl.compileAsync(world, camera, scene);
+gl.setRenderTarget(null);
+await compiling;
+```
+
+If you do that, check it. `renderer.info.programs.length` must not grow when the real scene comes in.
+
+## Never hand over a whole texture
+
+Then the house was there, and it stuttered beside the car. Always at the same place, only once.
+
+It was a texture. An unpacked 2048² picture is 16 MB. `texImage2D` hands it over in one go, on the main thread, and one of those took 60 ms. That is four frames, gone.
+
+So large pictures get cut into strips. The memory is made first, empty, and then one strip per frame is filled in:
+
+```js
+fresh.source.dataReady = false; // only the memory for now
+gl.initTexture(fresh);
+
+// one strip per frame
+const strip = await createImageBitmap(image, 0, row, image.width, rows);
+context.texSubImage2D(TEXTURE_2D, 0, 0, row, RGBA, UNSIGNED_BYTE, strip);
+```
+
+How large a strip may be depends on what is going on. While the drawing covers everything nobody sees a dropped frame, so it takes eight million pixels at once. Later it is half a million, an eighth of a 2048² picture:
+
+```js
+const PIXELS_PER_FRAME = { loading: 8e6, lines: 2e6, real: 512 * 1024 };
+```
+
+When the last strip is in, the surface switches from its tiny copy to the real one. The same idea holds for geometry: rooms that have just arrived are drawn once into a picture of 4 × 4 pixels, one triangle of each, spread over a few frames. The driver has everything in place then, and the frame in which you walk past is an ordinary one.
+
+## Fewer draw calls, and no pixel twice
+
+A model out of Blender has an object for every thing. Mine had about 540, but only some 80 materials. In every frame that was 540 times "take this, now that". Everything that does not move and is opaque is merged into one mesh per material when it loads.
+
+That creates a new problem. Merged meshes reach through the whole house, so Three.js can no longer sort them from front to back. Walls get shaded with everything they have and are then painted over by the bookshelf in front of them.
+
+The cure is one more draw call. First the shape of the whole house is drawn into the depth buffer only, without colour. After that every pixel is shaded about once. It saves roughly a quarter of the frame.
+
+Two smaller ones in the same family:
+
+- The shadow map is drawn once and then never again. That was 480 draw calls a frame. [Everything else about light is baked anyway.](/writing/baked-lighting-day-and-night-threejs/)
+- From the yard, the pieces of the rooms that no line of sight can reach are not drawn at all. That list comes from the same script as the first download.
+
+## Let the resolution follow the device
+
+There are phones that draw this at full resolution without getting warm, and laptops that cannot. A list of devices is always out of date. So the house measures.
+
+It starts with one pixel per pixel, on every device. If the frames come easily and nobody is moving, it tries more. If they do not, it goes down:
+
+```js
+const LEVELS = [2, 1.4, 1, 0.8, 0.62];
+const START = 2;
+const SLOW = 48; // pictures a second
+```
+
+It sounds simple, and written like this it would be terrible. These are the rules that make it work:
+
+- **Change only when nobody moves.** A new resolution needs new memory and the picture stops for a moment. One sees that while scrolling, and never while reading.
+- **Up is a trial.** If more pixels cost anything at all, they are gone for good. Otherwise it swings up and down forever.
+- **Down has to help.** If fewer pixels do not make it faster, the graphics chip was not the problem. Maybe the phone saves its battery and shows 30 pictures a second whatever you do. Then it goes back up and stays there.
+- **Wait until loading is over.** While textures arrive, slow frames say nothing about the device.
+
+I never switch effects off for slow devices. That compiles new shaders at the very moment in which the device is struggling, and it changes the look. Fewer pixels keep the picture the same, only a little softer. On a small screen that is hard to notice.
+
+<Figure size="wide" caption="What one sees first, and what the pen makes of it.">
+  <Compare left="house-yard-lines" right="house-yard" names={["Lines", "Real"]} alt="The yard of the 3D house, first as a drawing and then real" start={38} />
+</Figure>
+
+## A loading screen worth watching
+
+However much one optimises, somewhere there is a phone with a bad connection. What does it show?
+
+The house has [a shader that turns it into a drawing](/writing/wireframe-transition-post-processing-shader/), and that drawing needs no textures and no light, only shapes. So the moment the shapes are there, a pen starts to draw the house, from your feet to the horizon. How far it gets is the real progress of the pictures that are still loading. When they are there, a wave runs through and the drawing becomes the house.
+
+And before that, while there is nothing at all, a floor plan is drawn in plain SVG. It is part of the HTML, so it is there with the first bytes. The same plan stays in the corner later and becomes the navigation.
+
+There is no spinner anywhere, and no number that sticks at 99%.
+
+## The order of the files
+
+A detail that brought more than I thought: browsers do not know what matters to you. I had preload hints for the models, which is right, and because of them the JavaScript came **last**. Browsers put a file for `fetch()` before a script with low priority. So everything was there except for the code that could use it.
+
+Now the hints for the 3D files have `fetchPriority="low"` and stand behind the code in the HTML. That alone changed the order in which a phone sees things, without a single byte less.
+
+While you are at it, look at the code itself. A quarter of my JavaScript came from the React wrapper around the post-processing library, because it brings every effect there is. The forty lines that I needed are written by hand now.
+
+## What to do first
+
+If you have one afternoon for your own scene, this is the order I would take:
+
+1. **Throttle the network and watch the first ten seconds.** Write down what loads that nobody can see yet. Load that later.
+2. **Record one frame of the first interaction** in the performance panel. If it is long, it is either a shader or a texture. Now you know which of the two it is.
+3. **Count draw calls** with `renderer.info.render.calls`. Merge what does not move.
+4. **Cap the pixel ratio.** A phone with a ratio of 3 draws nine times as many pixels as one with 1.
+5. Only then compress textures. It is important, and it is what everybody starts with. [What format to take is its own story.](/writing/ktx2-texture-compression-threejs/)
+
+The code for all of this is [public](https://github.com/erfan-mirasadi/IamErfan/tree/main/src/components/portfolio3d/loading), with comments that say why.

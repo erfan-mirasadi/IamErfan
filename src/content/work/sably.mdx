@@ -1,0 +1,32 @@
+A subscription is one click away, as long as you pay in dollars. For somebody who pays in Toman, its price hangs on an exchange rate that can be another one in the afternoon.
+
+Sably is a shop for that. One place for digital subscriptions, in Persian, from right to left. You choose a plan, see **what it costs today in Toman**, and the checkout opens a chat on Telegram with the whole order already written.
+
+<Figure size="wide">
+  <Clip file="sably" width={720} height={432} label="The front page of Sably" />
+</Figure>
+
+## A price that keeps itself honest
+
+The part that I like most is the one that nobody sees. Prices in such a shop are usually kept in a spreadsheet. Somebody changes a hundred numbers whenever the dollar moves, and forgets three of them.
+
+In Sably nobody types a price. The database knows what the plan costs at the source, and everything else is a calculation:
+
+1. The official price in dollars or lira, whichever is cheaper that day
+2. times the rate of the free market, plus tax and the fee of the payment
+3. plus the margin, and a small buffer
+4. rounded to ten thousand Toman, because nobody pays 1,283,417
+
+The rate is read every thirty minutes. If it jumps, a second source has to confirm it first, so that one wrong number on one website does not empty the shop. And if there has been no trustworthy rate for too long, **the prices disappear** and the shop says that it is asking. Better to sell nothing for an hour than to sell at a price from yesterday.
+
+## Persian is not mirrored English
+
+A right to left interface is more than `dir="rtl"`. Numbers stay left to right inside of sentences that do not. Product names are Latin in the middle of Persian lines. Arrows turn around, but the play button of a video does not. A typeface that looks elegant in one alphabet needs another size and another line height in the other one.
+
+The design is dark and quiet, because the logos of all those services bring enough colour of their own.
+
+## The other half
+
+Behind the shop there is an admin panel, as an application of its own. That is where products, plans and margins are looked after. It reads its prices from the same calculation as the shop, so the two can never disagree.
+
+Both halves are built with Next.js, Supabase, TanStack Query and Tailwind CSS. The rules for prices live in the database and not in the interface, so there is only one place where they can be wrong.

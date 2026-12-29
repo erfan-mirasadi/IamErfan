@@ -1,0 +1,35 @@
+In visual effects, an explosion is an order. You describe it, somebody simulates it, a farm calculates it over night, and the next day you see whether it was what you meant.
+
+Voleryn Labs is the same thing without the night. Choose fire, smoke or an explosion, pull the sliders, and **the simulation runs while you look at it**, in a browser tab, on your own graphics card. When it is right, it leaves as EXR for Nuke.
+
+<Figure size="wide">
+  <Drawn name="voleryn-fire" alt="Fire simulated by Voleryn Labs" />
+</Figure>
+
+## Who it is for
+
+I was a compositor. I know the moment in which a shot needs a small fire in the background, and nobody has time to build one. Libraries of filmed fire always burn in the wrong direction. A simulation tool is a job of its own.
+
+Voleryn sits between the two. It has the controls that one really needs, named the way one speaks about them: how much fuel, how much wind and from where, how fast it cools down, how thick the smoke is. You can put your own footage behind it and match the camera and the light.
+
+## What is under it
+
+It is no effect that looks like fire, it is **a fluid solver**. The air is a grid of a few million cells. Each of them has a speed, heat, soot and fuel. In every step the air carries all of that along, the fuel burns, hot gas rises, and a pressure solver makes sure that air does not disappear. The flame gets its colour from its temperature, like a glowing piece of iron does.
+
+All of it is written in WebGPU compute shaders. How they work, step by step, is in [Setting fire to a browser tab](/writing/webgpu-fire-smoke-simulation/).
+
+<Figure size="wide" caption="Smoke is what is left of the fire where it was too cold to burn.">
+  <Drawn name="voleryn-smoke" alt="Smoke simulated by Voleryn Labs" />
+</Figure>
+
+## What was difficult
+
+**A box that nobody notices.** Every simulation happens in a box, and the smoke must never touch its wall. So the box looks for the smoke and grows with it. When memory runs out, the grid gets coarser and the interface tells you so. It never cuts anything off in secret.
+
+**The same result twice.** If you like a picture, you must be able to get it again tomorrow, larger. So the preview and the final render go through the same solver with the same seed. One is a draft of 128 × 192 × 128 cells, the other one has 256 × 384 × 256.
+
+**Files a compositor wants.** The EXR has layers: fire, the light that the fire throws on the smoke, the smoke itself, depth, motion and temperature. Linear, premultiplied, in half or full float. If only the fire is too bright, you grade only the fire. There are also MP4, WebM with transparency, 16 bit PNG, and flipbooks for games.
+
+## What it does not do
+
+It is not calibrated against real fuels, it knows nothing about shock waves, and Houdini can do a hundred things that it cannot. I wrote that into its documentation as well. For a fire in the background of a shot, or an explosion in a game, one does not need them.

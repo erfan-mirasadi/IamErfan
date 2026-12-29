@@ -1,0 +1,368 @@
+@import "../../components/blueprint/fonts.css";
+
+/* The pages around the house: the same matte black, the same pen, the same two typefaces.
+   Colours come from components/blueprint/colors.js, see layout.js */
+*,
+*::before,
+*::after { box-sizing: border-box; }
+html {
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --edge: clamp(16px, 2.2vw, 32px);
+  --side: clamp(20px, 5vw, 88px);
+  --instrument: 104px;
+  --vh: 100vh;
+  --quiet: #c3bdb4;
+  --deep: #2d2c2f; /* the paper under code */
+  --lamp: #ffc98a; /* the light in the windows at night */
+  background: var(--paper);
+  color: var(--ink);
+  scroll-behavior: smooth;
+  scroll-padding-top: 32px;
+  scrollbar-color: #77747a var(--paper);
+  -webkit-text-size-adjust: 100%;
+}
+@supports (height: 100dvh) {
+  html { --vh: 100dvh; }
+}
+body {
+  margin: 0;
+  overflow-x: clip;
+  font: 400 19px/1.62 "Hanken Grotesk", "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+img, video, svg { display: block; max-width: 100%; }
+a { color: inherit; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+::selection { background: var(--ink); color: var(--paper); }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.skip { position: absolute; left: var(--side); top: -80px; z-index: 50; padding: 10px 18px; background: var(--ink); color: var(--paper); }
+.skip:focus { top: 12px; }
+
+.big, .prose h2, .prose h3 {
+  margin: 0;
+  font-family: "Anybody", "Arial Black", sans-serif;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 0.92;
+  text-wrap: balance;
+}
+.outline, .solid {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 22px;
+  border: 2px solid var(--ink);
+  border-radius: 24px;
+  background: none;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+.solid, .outline:hover { background: var(--ink); color: var(--paper); }
+.solid:hover { background: none; color: var(--ink); }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; }
+
+/* the top of every page */
+.top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 28px;
+  padding: calc(var(--edge) - 4px) var(--side);
+  font-weight: 600;
+}
+.top a { display: inline-block; padding: 8px 0; text-decoration: none; }
+.top nav { display: flex; gap: clamp(16px, 2.4vw, 32px); }
+.top nav a, .below a { background: linear-gradient(currentColor, currentColor) 0 calc(100% - 6px) / 0 2px no-repeat; transition: background-size 0.4s var(--ease); }
+.top nav a:hover, .top nav a[aria-current], .below a:hover { background-size: 100% 2px; }
+
+/* the paper lifts a little when a page arrives */
+.arrive { position: relative; z-index: 1; animation: rise 0.7s var(--ease) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } }
+@keyframes stretch { from { font-stretch: 70%; } }
+
+/* ---------- the way back into the house ---------- */
+.house {
+  --w: calc(var(--instrument) * 0.86);
+  --h: calc(var(--w) * 476 / 214);
+  position: fixed; /* where the small plan stands in the house (blueprint.css, .bp-plan) */
+  left: calc(100vw - var(--w) - var(--edge) - 10px);
+  top: calc(var(--vh) - var(--h) - var(--edge) - 44px);
+  z-index: 45;
+  width: var(--w);
+  height: calc(var(--h) + 36px);
+  text-align: center;
+  text-decoration: none;
+  transition: translate 0.5s var(--ease), opacity 0.4s;
+}
+.house::before {
+  content: "";
+  position: absolute;
+  inset: -34px -40px -26px;
+  background: var(--paper);
+  opacity: calc(0.88 * var(--here, 1));
+  mask: radial-gradient(closest-side, #000 52%, transparent);
+}
+.house svg { position: relative; width: var(--w); height: var(--h); overflow: visible; fill: none; stroke: var(--ink); opacity: var(--plan, 1); }
+.house-name {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  translate: -50% 0;
+  font: 900 16px/28px "Anybody", "Arial Black", sans-serif;
+  font-stretch: 100%;
+  white-space: nowrap;
+  text-shadow: 0 0 3px var(--paper), 0 0 5px var(--paper), 0 0 8px var(--paper);
+  opacity: var(--here, 1); /* 0 while the house stands on its stage */
+  transition: font-stretch 0.5s var(--ease);
+}
+.house:focus-visible .house-name { opacity: 1; }
+.house:hover .house-name, .house:focus-visible .house-name { font-stretch: 140%; }
+.plan-case { stroke: var(--paper); }
+.plan-walls { stroke-width: 4.8px; stroke-linejoin: round; stroke-linecap: round; }
+.plan-walls.plan-case { stroke-width: 12.8px; }
+.plan-rooms { stroke-width: 2.8px; }
+.plan-car { stroke-width: 3.4px; stroke-linejoin: round; }
+.plan-glass { stroke-width: 1.8px; }
+.plan-bird { fill: var(--ink); fill-rule: evenodd; stroke: none; }
+.house-wire { position: fixed; inset: 0; z-index: 0; width: 100vw; height: var(--vh); visibility: hidden; pointer-events: none; }
+.house-cover { position: fixed; inset: 0; z-index: 60; background: var(--paper); opacity: 0; visibility: hidden; transition: opacity 0.5s, visibility 0s 0.5s; }
+.house-cover[data-on="true"] { opacity: 1; visibility: visible; transition: opacity 0.5s; }
+/* the pencil plan the house starts with (blueprint.css, .bp-plan-pencil), on the same spot */
+.house-landing { position: fixed; z-index: 62; left: calc(50vw - min(78vw, 38vh) / 2); top: calc((var(--vh) - min(78vw, 38vh) * 476 / 214) / 2); width: min(78vw, 38vh); opacity: 0; pointer-events: none; }
+.house-landing svg { width: 100%; overflow: visible; fill: none; stroke: var(--ink); stroke-width: 0.744px; opacity: 0.32; }
+
+/* ---------- pictures ---------- */
+figure { margin: 0; }
+figcaption { margin-top: 12px; color: var(--quiet); font-size: 16px; line-height: 1.45; text-wrap: pretty; }
+.drawn { position: relative; overflow: hidden; border-radius: 4px; background: var(--paper); }
+.drawn img { width: 100%; height: 100%; object-fit: cover; }
+.drawn-lines, .drawn-rim { position: absolute; inset: 0; pointer-events: none; }
+.drawn-lines { visibility: hidden; }
+html.js .drawn[data-state="wait"] .drawn-lines, .drawn[data-state="wave"] .drawn-lines, .drawn[data-state="lens"] .drawn-lines { visibility: visible; }
+.drawn-rim { width: 100%; height: 100%; fill: none; stroke: var(--ink); stroke-width: 2.5px; visibility: hidden; }
+.drawn[data-state="wave"] .drawn-rim, .drawn[data-state="lens"] .drawn-rim { visibility: visible; }
+.clip { width: 100%; border-radius: 4px; background: var(--deep); }
+
+.compare { position: relative; overflow: hidden; border-radius: 4px; --at: 50%; }
+.compare img { width: 100%; height: 100%; object-fit: cover; }
+.compare img + img { position: absolute; inset: 0; clip-path: inset(0 0 0 var(--at)); }
+.compare.pixels img { image-rendering: pixelated; }
+.compare::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc(var(--at) - 1px); width: 2px; background: var(--ink); pointer-events: none; }
+.compare i {
+  position: absolute;
+  left: var(--at);
+  top: 50%;
+  z-index: 1;
+  width: 44px;
+  height: 44px;
+  margin: -22px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper) linear-gradient(var(--ink), var(--ink)) center / 16px 2px no-repeat;
+  pointer-events: none;
+}
+.compare input { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+.compare:has(:focus-visible) i { outline: 2px solid var(--ink); outline-offset: 4px; }
+.compare span { position: absolute; bottom: 12px; padding: 3px 12px; border-radius: 16px; background: var(--paper); font-size: 15px; font-weight: 600; line-height: 1.5; pointer-events: none; }
+.compare span:first-of-type { left: 12px; }
+.compare span:last-of-type { right: 12px; }
+
+/* ---------- work & writing ---------- */
+.stage { position: relative; overflow-x: clip; display: flex; flex-direction: column; justify-content: flex-end; min-height: calc(var(--vh) - 74px); padding: 0 var(--side) clamp(32px, 6vh, 72px); }
+.stage-house { position: absolute; inset: -56px -2% 22% 34%; pointer-events: none; }
+.stage h1 { -webkit-text-stroke: clamp(8px, 1vw, 18px) var(--paper); paint-order: stroke fill; font-size: clamp(52px, 12.4vw, 220px); line-height: 0.84; animation: stretch 1.2s var(--ease) both; }
+.stage p { max-width: 37ch; margin: 26px 0 28px; font-size: clamp(19px, 1.6vw, 25px); line-height: 1.42; text-wrap: pretty; }
+
+.projects { display: grid; grid-template-columns: repeat(12, 1fr); gap: clamp(72px, 13vw, 190px) clamp(16px, 2vw, 32px); padding: clamp(40px, 8vw, 110px) var(--side); }
+.project { grid-column: span 12; position: relative; }
+.project:nth-child(5n + 2) { grid-column: 1 / span 8; }
+.project:nth-child(5n + 3) { grid-column: 5 / span 8; }
+.project:nth-child(5n + 4) { grid-column: 1 / span 6; }
+.project:nth-child(5n + 5) { grid-column: 8 / span 5; margin-top: clamp(0px, 14vw, 220px); }
+.project > a { display: block; text-decoration: none; }
+.project > a::after { content: ""; position: absolute; inset: 0; } /* the whole project is the link */
+.project h2 { --wide: 88%; margin-top: 22px; font-size: clamp(44px, 7.4vw, 130px); font-stretch: var(--wide); white-space: nowrap; transition: font-stretch 0.55s var(--ease); }
+.project:nth-child(n + 4) h2 { font-size: clamp(44px, 5.4vw, 96px); }
+.project p { max-width: 44ch; margin: 12px 0 0; line-height: 1.5; text-wrap: pretty; }
+
+.articles { padding: clamp(24px, 5vw, 80px) var(--side); }
+.articles > h2, .contact > h2 { font-size: clamp(36px, 5vw, 84px); margin-bottom: clamp(20px, 3vw, 44px); }
+.articles ol { margin: 0; padding: 0; list-style: none; }
+.article { position: relative; display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 8px clamp(24px, 4vw, 72px); align-items: end; padding: 26px 0 24px; border-top: 2px solid var(--ink); }
+.article::before { /* a ruler: one mark for every minute it takes to read */
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(var(--minutes) * 18px);
+  height: 11px;
+  background: repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 18px);
+  transform-origin: 0 0;
+  transition: width 0.6s var(--ease);
+}
+.article:hover::before { width: 100%; }
+.articles .article { padding-right: clamp(0px, 9vw, 150px); } /* the way into the house stands there */
+.article h2, .article h3 { font-size: clamp(27px, 3.3vw, 56px); font-stretch: 84%; line-height: 0.98; transition: font-stretch 0.5s var(--ease); }
+.article a { text-decoration: none; }
+.article a::after { content: ""; position: absolute; inset: 0; }
+.article p { margin: 0; line-height: 1.48; text-wrap: pretty; }
+.article small { display: block; margin-top: 6px; color: var(--quiet); font-size: 16px; }
+.articles .actions { margin-top: 32px; }
+
+/* the last lines of every page: the same four links as in the last room */
+.contact { padding: clamp(64px, 11vw, 160px) var(--side) 28px; }
+.contact > p { margin: 0 0 0.7em; font-size: clamp(20px, 2.2vw, 34px); font-weight: 600; line-height: 1.2; }
+.contact > a {
+  --wide: 84%;
+  display: block;
+  width: fit-content;
+  font-family: "Anybody", "Arial Black", sans-serif;
+  font-size: clamp(56px, 11.4vw, 200px);
+  font-weight: 900;
+  font-stretch: var(--wide);
+  line-height: 0.94;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+  transition: font-stretch 0.55s var(--ease);
+}
+.below { display: flex; flex-wrap: wrap; gap: 4px 28px; padding: 40px calc(var(--instrument) + var(--edge) + 40px) calc(var(--edge) + 6px) var(--side); font-size: 16px; }
+.below a { display: inline-block; padding: 8px 0; text-decoration: none; }
+
+/* ---------- one project, one article ---------- */
+.head { padding: clamp(28px, 6vw, 96px) var(--side) clamp(28px, 4vw, 60px); }
+.head h1 { font-size: clamp(38px, 6.6vw, 118px); max-width: 17ch; font-stretch: 100%; animation: stretch 1.1s var(--ease) both; }
+.head h1.name { max-width: none; font-size: clamp(56px, 13vw, 240px); }
+.head > p { max-width: 46ch; margin: clamp(20px, 2.6vw, 36px) 0 0; font-size: clamp(20px, 1.75vw, 28px); line-height: 1.4; text-wrap: pretty; }
+.head small { display: block; margin-top: 18px; color: var(--quiet); font-size: 16px; }
+.head .actions { margin-top: 28px; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 20px 40px; margin: clamp(28px, 4vw, 56px) 0 0; }
+.facts dt { font-weight: 700; }
+.facts dd { margin: 2px 0 0; line-height: 1.5; text-wrap: pretty; }
+.cover { padding: 0 var(--side); }
+
+.reading { display: grid; grid-template-columns: [full-start] minmax(var(--side), 1fr) [wide-start] minmax(0, 200px) [text-start] min(700px, 100% - 2 * var(--side)) [text-end] minmax(0, 200px) [wide-end] minmax(var(--side), 1fr) [full-end]; padding: clamp(36px, 6vw, 88px) 0 clamp(40px, 6vw, 90px); }
+.prose { display: contents; }
+.prose > * { grid-column: text; margin: 0 0 1.15em; min-width: 0; }
+.prose > p, .prose li { text-wrap: pretty; }
+.prose h2 { margin: 1.5em 0 0.55em; font-size: clamp(31px, 3.5vw, 54px); font-stretch: 92%; line-height: 0.98; }
+.prose > h2:first-child { margin-top: 0; }
+.prose h3 { margin: 1.3em 0 0.5em; font-size: clamp(22px, 1.9vw, 29px); font-stretch: 92%; line-height: 1.08; letter-spacing: -0.01em; }
+.prose :is(h2, h3) a { text-decoration: none; }
+.prose :is(p, li, td, figcaption, dd) a { text-decoration-thickness: 2px; text-underline-offset: 3px; transition: color 0.2s; }
+.prose :is(p, li, td, figcaption, dd) a:hover { color: var(--lamp); }
+.prose ul, .prose ol { padding-left: 1.25em; }
+.prose li { margin-bottom: 0.45em; }
+.prose li::marker { font-weight: 700; }
+.prose strong { font-weight: 700; }
+.prose blockquote { padding-left: 24px; border-left: 2px solid var(--ink); font-size: clamp(21px, 1.7vw, 26px); line-height: 1.4; }
+.prose blockquote p { margin: 0; }
+.prose hr { width: 100%; height: 11px; border: 0; border-top: 2px solid var(--ink); background: repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 18px); margin: 2em 0; }
+.prose > figure { margin: 1.6em 0 2em; }
+.prose > .wide { grid-column: wide; }
+.prose > .facts { margin-bottom: clamp(36px, 4vw, 60px); }
+.prose > .full { grid-column: full; padding: 0 var(--side); }
+.prose .pair figcaption { grid-column: 1 / -1; }
+.prose .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; }
+.prose code { padding: 0.1em 0.34em; border-radius: 4px; background: var(--deep); font: 0.86em/1.5 ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace; overflow-wrap: break-word; }
+.prose pre { position: relative; margin: 1.5em 0 1.8em; padding: 22px 24px; border-radius: 4px; background: var(--deep); overflow-x: auto; font-size: 17px; scrollbar-width: thin; }
+.prose pre code { padding: 0; background: none; overflow-wrap: normal; line-height: 1.6; }
+.prose table { width: 100%; border-collapse: collapse; font-size: 17px; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.prose .table { margin: 1.6em 0 2em; overflow-x: auto; scrollbar-width: thin; }
+.prose :is(th, td) { padding: 10px 18px 10px 0; text-align: left; vertical-align: top; border-bottom: 1px solid #6a676c; }
+.prose thead th { border-bottom: 2px solid var(--ink); font-weight: 700; vertical-align: bottom; }
+.prose :is(th, td):last-child { padding-right: 0; }
+
+/* the ruler beside an article: where one is, and what comes */
+.ruler { position: sticky; top: 40px; grid-column: ruler; grid-row: 1 / span 400; align-self: start; max-height: calc(100vh - 80px); padding: 2px 32px 0 0; font-size: 15.5px; line-height: 1.3; }
+.ruler ol { position: relative; margin: 0; padding: 0 0 0 26px; list-style: none; }
+.ruler ol::before, .ruler ol::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--ink); opacity: 0.3; }
+.ruler ol::after { opacity: 1; transform-origin: 0 0; scale: 1 var(--read, 0); }
+.ruler li { position: relative; padding: 9px 0; }
+.ruler li::before { content: ""; position: absolute; left: -26px; top: 18px; width: 12px; height: 2px; background: var(--ink); opacity: 0.5; transition: width 0.4s var(--ease), opacity 0.3s; }
+.ruler li:has([aria-current])::before { width: 20px; opacity: 1; }
+.ruler a { color: var(--quiet); text-decoration: none; transition: color 0.2s; }
+.ruler a:hover, .ruler a[aria-current] { color: var(--ink); }
+
+.next { padding: clamp(24px, 4vw, 60px) var(--side); }
+.next a { display: block; text-decoration: none; }
+.next span { font-size: clamp(19px, 1.7vw, 26px); font-weight: 600; }
+.next strong { --wide: 84%; display: block; margin-top: 10px; font-size: clamp(34px, 7vw, 124px); font-stretch: var(--wide); transition: font-stretch 0.55s var(--ease); }
+.next.is-article strong { font-size: clamp(30px, 4.6vw, 80px); max-width: 20ch; }
+
+/* numbers in the articles */
+.bars { display: grid; gap: 16px; }
+.bars h3 { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.35; }
+.bars + .bars { margin-top: 30px; }
+.bars dl { display: grid; grid-template-columns: fit-content(48%) minmax(0, 1fr); gap: 7px 16px; margin: 0 0 10px; font-size: 17px; line-height: 1.3; align-items: center; }
+.bars dl > div { display: contents; }
+.bars dd { display: flex; align-items: center; gap: 10px; margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bars dd::before { content: ""; flex: 0 1 calc(var(--part) * (100% - 84px)); min-width: 2px; height: 18px; border-radius: 0 3px 3px 0; background: var(--line); }
+.bars [data-chosen]::before { background: var(--lamp); }
+.memory { padding: clamp(20px, 3vw, 34px); border-radius: 4px; background: var(--deep); }
+.memory fieldset { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; padding: 0; border: 0; }
+.memory legend { float: left; width: 100%; margin-bottom: 8px; font-weight: 700; }
+.memory label { position: relative; }
+.memory input[type="radio"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.memory label span { display: block; padding: 7px 15px; border: 2px solid var(--ink); border-radius: 20px; font-size: 16px; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; transition: background 0.2s, color 0.2s; }
+.memory :checked + span { background: var(--ink); color: var(--deep); }
+.memory :focus-visible + span { outline: 2px solid var(--ink); outline-offset: 3px; }
+.memory .count { display: block; margin-bottom: 26px; font-weight: 700; }
+.memory input[type="range"] { display: block; width: 100%; height: 32px; margin: 4px 0 0; accent-color: var(--ink); cursor: ew-resize; }
+
+/* plain pages */
+.plain { padding: clamp(28px, 6vw, 96px) var(--side) 0; }
+.plain h1 { font-size: clamp(44px, 9.4vw, 170px); line-height: 0.88; max-width: 12ch; animation: stretch 1.1s var(--ease) both; }
+
+@media (min-width: 1240px) {
+  /* beside the ruler the pictures only go over the right edge of the text */
+  .reading:has(.ruler) { grid-template-columns: [full-start] var(--side) [ruler] 236px [text-start wide-start] 700px [text-end] minmax(0, 400px) [wide-end] minmax(var(--side), 1fr) [full-end]; }
+}
+@media (max-width: 1239px) {
+  .ruler { display: none; }
+}
+@media (max-width: 999px) {
+  .house[data-aside="true"]:not(:focus-visible) { translate: calc(100% + var(--edge) + 60px) 0; opacity: 0; }
+  .house { transition-duration: 0.4s; }
+}
+@media (max-width: 700px), (max-aspect-ratio: 1), (max-height: 500px) {
+  html { --instrument: 64px; }
+  .house-name { font-size: 14px; }
+}
+@media (max-width: 800px) {
+  body { font-size: 18px; }
+  .project:nth-child(n) { grid-column: span 12; margin-top: 0; }
+  .project:nth-child(n) h2 { font-size: clamp(40px, 13.4vw, 96px); }
+  .articles .article { grid-template-columns: minmax(0, 1fr); padding-right: 0; }
+  .stage-house { inset: -20px 0 38% 0; }
+  .prose pre { margin-inline: calc(var(--side) * -1); padding: 18px var(--side); border-radius: 0; font-size: 15.5px; }
+  .contact > a { font-size: 19vw; line-height: 1.02; }
+}
+@media (hover: none) {
+  .contact > a:hover, .project:hover h2, .next a:hover strong { --wide: 84%; }
+}
+@media (hover: hover) {
+  .contact > a:hover, .contact > a:focus-visible { --wide: 146%; }
+  .project:hover h2, .next a:hover strong { --wide: 122%; }
+  .article:hover :is(h2, h3) { font-stretch: 104%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition-duration: 0.01s !important; }
+}
+@media print {
+  .house, .house-wire, .house-cover, .house-landing, .top nav, .ruler, .contact, .next { display: none; }
+}

@@ -4,7 +4,7 @@
 
 ## What it is an example of
 
-- An immersive 3D portfolio: the whole site is one continuous 3D place, there are no separate pages
+- An immersive 3D portfolio: the front page is one continuous 3D place, the pages around it explain how it was made
 - Scroll-driven storytelling with Three.js: a camera path made in Theatre.js, with its own scroll distance for every room
 - Baked light on the web: path traced light for day and for night in small textures, mixed in the shader
 - A custom post-processing pass that turns the real house into an architect's line drawing and back
@@ -20,6 +20,23 @@
 
 Next.js 16, React 19, Three.js, React Three Fiber 9, postprocessing, GLSL, Theatre.js, Blender, Draco, WebP. Static export on GitHub Pages.
 
+## Case studies
+
+- [The 3D house](https://iamerfan.me/work/3d-house/): light, drawing shader, camera path, interface and loading of the portfolio itself
+- [Menu 3D](https://iamerfan.me/work/menu-3d/): a QR menu with scanned 3D dishes, AR and orders, up to the kitchen screen
+- [Voleryn Labs](https://iamerfan.me/work/voleryn-labs/): fire, smoke and explosions simulated in WebGPU compute shaders, with multilayer EXR export for Nuke
+- [Sably](https://iamerfan.me/work/sably/): a Persian shop for digital subscriptions with prices that follow the exchange rate
+- [Paper Menu](https://iamerfan.me/work/paper-menu/): a scroll story on paper that behaves like paper, in React Three Fiber
+
+## Articles
+
+- [KTX2 vs WebP in Three.js: what a texture really costs](https://iamerfan.me/writing/ktx2-texture-compression-threejs/): 92 real textures measured in WebP, ETC1S and UASTC, file size against GPU memory, quality and speed
+- [Real-time wireframe transition in Three.js with one shader](https://iamerfan.me/writing/wireframe-transition-post-processing-shader/): outlines from the depth buffer, a wave through real space, lenses
+- [Baked lighting for day and night in Three.js](https://iamerfan.me/writing/baked-lighting-day-and-night-threejs/): five lights in two small lightmaps, stored as logarithms
+- [How I optimized a heavy Three.js scene for mobile](https://iamerfan.me/writing/optimize-threejs-scene-for-mobile/): what the first picture needs, shader warm-up, texture upload, adaptive resolution
+- [Simulating fire and smoke in the browser with WebGPU](https://iamerfan.me/writing/webgpu-fire-smoke-simulation/): grid, advection, pressure, blackbody fire, EXR
+- [From VFX compositing to creative web development](https://iamerfan.me/writing/from-vfx-compositing-to-webgl/): what Nuke and WebGL post-processing have in common
+
 ## Recognition
 
 - [Showcase on WebGPU.com](https://webgpu.com/showcase/erfan-mirasadis-three-js-theatre-js-portfolio/)
@@ -28,6 +45,9 @@ Next.js 16, React 19, Three.js, React Three Fiber 9, postprocessing, GLSL, Theat
 ## Links
 
 - [The site](https://iamerfan.me)
+- [About Erfan Mirasadi](https://iamerfan.me/about/)
+- [Three.js development for hire](https://iamerfan.me/services/threejs-development/)
+- [RSS feed](https://iamerfan.me/feed.xml)
 - [Source code](https://github.com/erfan-mirasadi/IamErfan)
 - [Discussion on the three.js forum](https://discourse.threejs.org/t/cinematic-3d-house-three-js/89836)
 - [Hire Erfan Mirasadi on Upwork](https://www.upwork.com/freelancers/erfanmirasadi/)

@@ -1,0 +1,212 @@
+Two of my projects show 3D in the browser. [Menu 3D](/work/menu-3d/) puts scanned dishes on a phone, and every dish is a KTX2 file. The [3D house](/work/3d-house/) had 92 textures when I started this, and not one of them is KTX2. They are WebP and JPEG.
+
+That looks like somebody could not make up their mind. So I took all 92 textures of the house, put them through KTX2 in three different ways, and measured what comes out: bytes, memory, errors, time. The picture above is all of them on one sheet, in the same scale.
+
+The short version: **WebP makes a file small. KTX2 makes a texture small.** Those are two different things, and which one you need depends on where your scene hurts.
+
+## A file is not a texture
+
+A graphics card cannot read a WebP. It cannot read a JPEG or a PNG either. It needs to jump to any pixel at any time, and in those formats the pixel in the middle only exists after everything before it has been unpacked.
+
+So the browser unpacks the picture first, and what goes to the card is plain RGBA: four bytes for every pixel, however small the file was. Mipmaps, the smaller copies for things that are far away, add another third.
+
+```js
+const bytesOnTheCard = width * height * 4 * (4 / 3);
+```
+
+For one 2048² texture that is 22.4 MB. It does not matter if the file had 800 KB or 98 KB. Both are in my house, and on the card they weigh the same.
+
+<Figure caption="The same pictures, once in WebP and JPEG and once in KTX2. Pull the slider to your own scene. The KTX2 numbers are what Three.js picks on each kind of device.">
+  <Memory />
+</Figure>
+
+A desktop card shrugs at 300 MB. A phone shares its memory between the page, the system and everything else that is open, and when it runs out the browser does not become slow. It drops the WebGL context or closes the tab.
+
+## What KTX2 does instead
+
+There are formats that a card can read without unpacking them: BC7 on desktops, ETC2 and ASTC on phones. They cut the picture into blocks of 4 × 4 pixels, and every block has the same number of bytes. That is why the card can jump to any of them. The catch is that every kind of device speaks another dialect.
+
+KTX2 is a container, and with Basis Universal inside it holds a texture in an intermediate form that can be turned into all of those dialects quickly. Three.js does this in a worker, with a small WebAssembly transcoder. There are two intermediate forms:
+
+- **ETC1S** is the small one. It builds one palette of colours and patterns for the whole picture, and every block points into it.
+- **UASTC** is the good one. Every block has its own 16 bytes, close to what ASTC or BC7 can do. It gets its file size back from Zstandard compression on top, a little.
+
+What comes out depends on the device. This is the order in which `KTX2Loader` tries them, as of Three.js r183:
+
+| | First choice | If that is missing |
+| --- | --- | --- |
+| ETC1S | ETC2, 4 bits a pixel (8 with alpha) | ETC1, then BC7, then DXT |
+| UASTC | ASTC 4×4, 8 bits a pixel | BC7, then ETC2 |
+
+If none of them is there, it falls back to plain RGBA. Then you have paid for the transcoder and saved nothing.
+
+## The measurement
+
+I used `ktx` from KTX-Software 4.4.2. These are the three commands, for a colour texture:
+
+```bash
+# ETC1S, normal quality
+ktx create --format R8G8B8_SRGB --assign-tf srgb --generate-mipmap \
+  --encode basis-lz --clevel 2 --qlevel 128 in.png out.ktx2
+
+# ETC1S, as good as it gets
+ktx create --format R8G8B8_SRGB --assign-tf srgb --generate-mipmap \
+  --encode basis-lz --clevel 2 --qlevel 255 in.png out.ktx2
+
+# UASTC, with rate distortion optimisation and Zstandard
+ktx create --format R8G8B8_SRGB --assign-tf srgb --generate-mipmap \
+  --encode uastc --uastc-quality 2 --uastc-rdo --uastc-rdo-l 1.0 --zstd 18 in.png out.ktx2
+```
+
+Normal maps and metal/rough maps are data and not colours, so they go in as `R8G8B8_UNORM` with `--assign-tf linear`.
+
+<Figure size="wide" caption="All 92 textures of the house. The KTX2 files include their mipmaps, the card builds those of the WebP files itself.">
+  <Bars
+    title="What a visitor downloads"
+    chosen={0}
+    rows={[
+      ["WebP and JPEG", 4.39, "4.4 MB"],
+      ["KTX2, ETC1S 128", 5.82, "5.8 MB"],
+      ["KTX2, ETC1S 255", 8.04, "8.0 MB"],
+      ["KTX2, UASTC", 28.66, "28.7 MB"],
+    ]}
+  />
+  <Bars
+    title="What it takes on the graphics card"
+    chosen={0}
+    rows={[
+      ["WebP and JPEG", 304.7, "305 MB"],
+      ["ETC1S on a phone", 44.4, "44 MB"],
+      ["ETC1S on a desktop", 76.2, "76 MB"],
+      ["UASTC", 76.2, "76 MB"],
+    ]}
+  />
+</Figure>
+
+There it is in one picture. In the first group my choice is the shortest bar. In the second group it is four to seven times as long as everything else.
+
+People often say that KTX2 files are smaller. Against PNG, yes. Against a WebP that somebody has looked after, no: only 16 of my 92 textures got smaller as ETC1S, and none as UASTC. UASTC took six and a half times as many bytes.
+
+## Three kinds of textures, three answers
+
+The totals hide something. I compared every texture with the file that ships today and sorted them by their job. PSNR is a rough measure of the error, higher is better, and from about 40 dB on it is hard to see anything.
+
+| | WebP and JPEG | ETC1S 255 | UASTC | ETC1S error | UASTC error |
+| --- | --- | --- | --- | --- | --- |
+| 35 colour maps | 2.25 MB | 4.44 MB | 15.21 MB | 40.8 dB | 47.8 dB |
+| 29 normal maps | 0.79 MB | 2.02 MB | 8.05 MB | 38.2 dB | 47.1 dB |
+| 28 metal and rough | 1.34 MB | 1.58 MB | 5.40 MB | 35.4 dB | 42.7 dB |
+
+Those are the medians. The worst metal and rough map fell to **21.9 dB**, and that is not a rounding error, that is damage:
+
+<Figure size="wide" caption="A metal and rough map, 208 × 130 pixels of it. On the right ETC1S at its best setting. The thin seam breaks and the stripes run into each other.">
+  <Compare left="metal-web" right="metal-etc255" names={["JPEG", "ETC1S 255"]} alt="A metal and rough texture, enlarged until one sees its pixels" isPixels />
+</Figure>
+
+It makes sense once you know what a block holds. ETC1S has one base colour for 4 × 4 pixels and moves it brighter or darker. That works for a photo, where red, green and blue go up and down together. A metal/rough map packs two unrelated pictures into green and blue. At a seam the one goes up while the other goes down, and there is no single colour that can do that.
+
+The other thing that suffers is lettering:
+
+<Figure size="wide" caption="A warning sign on one of the walls. Left ETC1S at quality 128, right UASTC.">
+  <Compare left="letters-etc128" right="letters-uastc" names={["ETC1S 128", "UASTC"]} alt="Small letters of a warning sign, enlarged until one sees their pixels" isPixels />
+</Figure>
+
+So the rule I use now:
+
+1. Colour without small letters: **ETC1S**, quality 128 first, and look at it.
+2. Normal maps on something large or shiny: **UASTC**.
+3. Metal and rough: **UASTC**, or two separate greyscale maps in ETC1S.
+4. Anything with letters: ETC1S 255 at least, and keep the original next to it while you decide.
+
+## Never compress a lightmap like a photo
+
+The light in the house is baked into two pictures, and [they store logarithms](/writing/baked-lighting-day-and-night-threejs/), not brightness. One step in the file is 2.8% more or less light. That is fine as long as the steps arrive as they left.
+
+| | File | Light is off by, on average | In the worst 1% of pixels |
+| --- | --- | --- | --- |
+| Day, WebP that ships | 336 KB | | |
+| Day, ETC1S 255 | 646 KB | 5.8% | 29% |
+| Day, UASTC | 2.8 MB | 2.4% | 15% |
+| Lamps, ETC1S 255 | 223 KB | 7.9% | 39% |
+| Lamps, UASTC | 911 KB | 3.3% | 25% |
+
+Twice the bytes for a worse picture, or eight times the bytes for almost the same one. And a lightmap is the one texture where everybody sees the blocks, because it lies soft and large over every wall. Those two files stay WebP, whatever happens to the rest.
+
+## The time nobody mentions
+
+A WebP has to be unpacked. A KTX2 has to be transcoded. I ran all 92 through Chromium on a 4 core machine without a real graphics card, so take the relation and not the numbers:
+
+| | All 92 textures |
+| --- | --- |
+| WebP and JPEG, `createImageBitmap` | 149 ms |
+| ETC1S to ETC2 | 64 ms |
+| ETC1S to BC7 | 99 ms |
+| UASTC to ASTC | 205 ms |
+| UASTC to BC7 | 339 ms |
+
+All of this happens beside the page, so nobody sees it. What one does see is the next step. An unpacked 2048² picture is 16 MB that have to go to the card, and then the card builds its mipmaps. In the house one of those held up a frame for 60 ms, right beside the car. I ended up cutting large pictures into strips and handing over one strip per frame:
+
+```js
+// One frame hands about this many pixels to the graphics card.
+const PIXELS_PER_FRAME = { loading: 8e6, lines: 2e6, real: 512 * 1024 };
+```
+
+With KTX2 I would not have needed that code. The same texture is 2.8 or 5.6 MB, and the mipmaps are already in the file.
+
+There is a price at the front, though. The transcoder is 527 KB of WebAssembly, about 245 KB on the wire, and it has to be there before the first texture. For a model with one texture that alone can eat what you wanted to save.
+
+## Why the two projects chose differently
+
+**Menu 3D is KTX2** because a guest swipes. Every dish is a scan with one large texture, often 2048². As RGBA each of them would take 22.4 MB, and after a dozen dishes a phone is in trouble. As ETC1S it is 2.8 MB. Scans are photos of food, soft and without letters, so ETC1S is at its best: the kebab is 976 KB in total, 32,500 triangles and its texture together. Where a dish has a normal map, like the croissant, that one map is UASTC.
+
+**The house is WebP** because the first seconds decide. One walks in after the first 57 pictures, that is 1.9 MB. In KTX2 it would have been more bytes, plus the transcoder, before anything is real. And 76 of the 92 textures are only 512², shared by many walls.
+
+That was the right choice for the download, and it is not free. 305 MB on the card is the largest number in this project.
+
+## What I would do today
+
+Sort by pixels and not by file size. Seven of my 92 textures are 2048², and those seven take **157 of the 305 MB**.
+
+If only those seven were ETC1S, the visitor would download 2 MB more and the card would hold 117 MB less. On a phone, where ETC1S becomes ETC2, it would be even more. That is a trade worth making, and it touches seven files and not ninety-two.
+
+And then there is the cheapest one. Look at the sheet at the top again: the cactus is on it twice. Two 2048² files, a WebP and a JPEG, from two plants that came with the same picture. Nobody had noticed, because the files were only 98 and 105 KB. On the card they were 22.4 MB each. I found it while I was making that picture for this article, and one of them is gone now. No format saves as much as a texture that is not there.
+
+So put your textures on one sheet, all in the same scale. It took me ten lines of Python and it was the best optimisation of the day.
+
+## How to load it
+
+In plain Three.js:
+
+```js
+import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+
+const ktx2 = new KTX2Loader()
+  .setTranscoderPath("/basis/") // copy it from three/examples/jsm/libs/basis
+  .detectSupport(renderer); // asks the card which dialects it speaks
+
+const loader = new GLTFLoader().setKTX2Loader(ktx2);
+```
+
+One loader for the whole page is enough. Every one of them starts its own workers.
+
+For a whole model there is `gltf-transform`, which can treat every kind of map differently:
+
+```bash
+gltf-transform uastc in.glb step.glb --slots "{normalTexture,metallicRoughnessTexture}" --level 2 --rdo --zstd 18
+gltf-transform etc1s step.glb out.glb --slots "baseColorTexture" --quality 128
+```
+
+And the things that are easy to trip over:
+
+- **Sizes have to be multiples of four.** Blocks are 4 × 4. Some devices take anything else as well, others show black.
+- **Mipmaps have to be in the file.** A card cannot build them for a compressed texture. Without them everything far away flickers.
+- **`flipY` does nothing.** A compressed texture cannot be turned over, so export with the UVs the glTF way.
+- **Colour or data, say it when you encode.** A normal map marked as sRGB looks almost right, and that is worse than wrong.
+- **iPhones open AR from a USDZ file**, and the exporter in Three.js cannot read KTX2 on its own. `setTextureUtils()` gives it a way to unpack them. It also skips unlit materials, with nothing but a line in the console, and scans are usually unlit. So both get converted right before the export runs.
+
+## So, which one?
+
+Take WebP if you have few or small textures and the first picture has to be there quickly. Take KTX2 if textures are large, if they pile up while somebody uses the page, or if it has to stay open on a phone for longer than a minute. Take both if you are honest about which seven files are the heavy ones.
+
+And measure the card, not the folder. Three.js counts the textures for you in `renderer.info.memory.textures`. How much they weigh you have to work out yourself, but now you know how.
