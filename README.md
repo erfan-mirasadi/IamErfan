@@ -127,7 +127,7 @@ The house has a door to a quieter part: plain, fast pages without Three.js.
   - [A whole house on a phone](https://iamerfan.me/writing/optimize-threejs-scene-for-mobile/)
   - [Setting fire to a browser tab](https://iamerfan.me/writing/webgpu-fire-smoke-simulation/)
   - [A shader is a Nuke script without the boxes](https://iamerfan.me/writing/from-vfx-compositing-to-webgl/)
-- [About](https://iamerfan.me/about/) and [Three.js development](https://iamerfan.me/services/threejs-development/)
+- [About](https://iamerfan.me/about/)
 
 The floor plan in their corner is the way back. It stands up as a line drawing of the real models and lies down again where the house begins to draw itself.
 
