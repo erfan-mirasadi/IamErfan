@@ -1,7 +1,7 @@
 {
-  "name": "Erfan Mirasadi: immersive 3D portfolio",
+  "name": "The House I Built. Immersive 3D portfolio by Erfan Mirasadi",
   "short_name": "Erfan Mirasadi",
-  "description": "An immersive 3D portfolio website you walk through: one house, one scroll, day and night. Built in Three.js, React Three Fiber and WebGL. Web Design Awards winner 2025.",
+  "description": "An interactive autobiography by Erfan Mirasadi. An immersive 3D portfolio website you walk through: one house, one scroll, day and night. Built in Three.js, React Three Fiber and WebGL. Web Design Awards winner 2025.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#38373a",

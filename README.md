@@ -2,7 +2,8 @@
   <a href="https://iamerfan.me"><img src="docs/house.jpg" width="100%" alt="Inside the house: a lab full of glowing screens, a round window with the sea behind it, a book and a setar on the floor" /></a>
   <br /><br />
   <img src="public/icons/icon.svg" width="64" alt="" />
-  <h1>Erfan Mirasadi, the house</h1>
+  <h1>The House I Built.</h1>
+  <p>An interactive autobiography by Erfan Mirasadi.</p>
   <p><strong>An immersive 3D portfolio in Three.js and WebGL that you walk through. One house, one scroll, everything in it is real 3D.</strong></p>
   <p>
     <a href="https://iamerfan.me"><strong>Visit iamerfan.me</strong></a> ·
@@ -13,7 +14,7 @@
 
 ## The idea
 
-The house starts as an architect's drawing: thin lines on matte black. Once it is drawn, a wave of light gives everything its colours: a black Trans Am stands in front of the house, and the camera walks past it and climbs in through the round window.
+The house starts as an architect's drawing: thin lines on matte black. Once it is drawn, a wave of light gives everything its colours: a black Trans Am stands in front of the house, and the camera walks past it and into the house.
 
 Everything that tells a story keeps a small hole in reality, where the drawing shows through. Press one and the house turns back into lines, while the thing you pressed stays real.
 
@@ -38,7 +39,7 @@ Everything that tells a story keeps a small hole in reality, where the drawing s
 | **Drawing** | One post-processing pass finds the edges of the scene from its depth and colours, and decides for every pixel whether it is drawn or real. |
 | **Camera** | A path made in Theatre.js, played back by a few lines of code of its own. Every part of it has its own scroll distance, so there is time where there is something to see. |
 | **Screens** | Short films as video textures. They load late and only play while someone is looking. |
-| **Sound** | The music plays out of an old studio loudspeaker in the workshop, its white cone swings with the bass: dull through the wall on the terrace, open once you climb in, and thin like a radio while the house is a drawing. The light behind the front wall, the string lights and the rims of the small holes move with it, the light in the rooms stays calm. The strings of the tar can be plucked, every note comes from a recording of a real one. |
+| **Sound** | The music plays out of an old studio loudspeaker in the workshop, its white cone swings with the bass: dull through the wall on the terrace, open once you are inside, and thin like a radio while the house is a drawing. The light behind the front wall, the string lights and the rims of the small holes move with it, the light in the rooms stays calm. The strings of the tar can be plucked, every note comes from a recording of a real one. |
 | **Loading** | The drawing of the house needs only its shape, so that comes first and the house draws itself while the pictures on its walls arrive. How far the pen has come is the loading bar. It starts with only what one sees from the yard: the rooms follow while the visitor is still in front of the window. |
 | **Weight** | About 540 meshes become one mesh per material while loading. Geometry is compressed with Draco, pictures with WebP. |
 

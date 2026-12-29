@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, CustomBlending, Mesh, OneFactor, ShaderMaterial, SrcAlphaFactor, Vector3, ZeroFactor } from "three";
 import { look } from "../blueprint/state";
+import { known } from "../portfolio3d/touch";
 import { pluck } from "./sound";
 
 // The tar can be played: moving over its strings plucks them. On the body the
@@ -127,6 +128,7 @@ export function createInstrument(kind) {
       const t = ((x - _a.x) * sx + (y - _a.y) * sy) / long; // where on the string
       if (t < -0.04 || t > 1.02) return;
       const step = t < body ? 0 : 1 + Math.round(((1 - t) / (1 - body)) * (steps - 1));
+      known.add(kind); // the visitor has found out, the mark around the strings stays away
       const when = Math.abs(was) / (Math.abs(was) + Math.abs(side)); // strings follow each other, also within one frame
       strike(s, step, Math.min(0.4 + speed * 0.35, 1), when * Math.min(dt, 0.05));
     });

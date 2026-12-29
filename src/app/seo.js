@@ -7,10 +7,13 @@ export const GOOGLE = {
   verification: "", // Search Console > HTML tag, only the text in content="..."
   analytics: "", // Analytics > Data stream > Measurement ID, "G-..."
 };
+export const HOUSE = "The House I Built.";
+export const SUBTITLE = "An interactive autobiography by Erfan Mirasadi.";
 // what it is comes before whose it is: people ask for "a 3D portfolio in Three.js", not for a name
-export const TITLE = "Immersive 3D Portfolio in Three.js & WebGL | Erfan Mirasadi";
-export const DESCRIPTION =
+export const TITLE = `${HOUSE} Immersive 3D Portfolio in Three.js & WebGL | Erfan Mirasadi`;
+export const ABOUT =
   "An immersive 3D portfolio website you walk through: one house, one scroll, day and night. Built in Three.js, React Three Fiber and WebGL. Web Design Awards winner 2025.";
+export const DESCRIPTION = `${SUBTITLE} ${ABOUT}`;
 export const PREVIEW = {
   url: "/images/preview.jpg",
   width: 1200,
@@ -70,7 +73,7 @@ const projects = THINGS.Workshop.filter(({ link }) => link && !link.unlisted).ma
   "@type": "WebSite",
   name: title,
   url: link.url,
-  description: text.join(" "),
+  description: text.join(" ").replaceAll("\n", " "),
   creator: { "@id": `${SITE}/#erfan` },
 }));
 
@@ -132,12 +135,12 @@ export const JSON_LD = {
     {
       "@type": "CreativeWork",
       "@id": `${SITE}/#house`,
-      name: "The house: an immersive 3D portfolio in Three.js and WebGL",
-      alternateName: "Erfan Mirasadi's 3D portfolio",
+      name: HOUSE,
+      alternateName: ["The house: an immersive 3D portfolio in Three.js and WebGL", "Erfan Mirasadi's 3D portfolio"],
       url: SITE,
       image: `${SITE}${PREVIEW.url}`,
       description:
-        "An interactive 3D house on the web. The camera passes a black 1977 Trans Am and climbs in through a round window. The visitor scrolls through the rooms, opens the things in them, watches projects play on the screens, plucks the strings of a Persian tar and switches between day and night.",
+        `${SUBTITLE} An interactive 3D house on the web. The camera passes a black 1977 Trans Am and goes into the house. The visitor scrolls through the rooms, opens the things in them, watches projects play on the screens, plucks the strings of a Persian tar and switches between day and night.`,
       genre: ["Immersive 3D website", "Interactive 3D experience", "Portfolio"],
       about: ["3D portfolio", "Three.js", "React Three Fiber", "WebGL", "Scroll-driven storytelling"].map((name) => ({
         "@type": "Thing",

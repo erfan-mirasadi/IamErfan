@@ -7,7 +7,7 @@ import {
   SCENE_PRELOADS,
   TRACKED_ASSETS,
 } from "@/components/portfolio3d/loading/sceneAssets";
-import { DESCRIPTION } from "./seo";
+import { ABOUT, HOUSE, SUBTITLE } from "./seo";
 
 // Real file sizes, read at build time, so the loading bar can follow the actual
 // download even when the server sends no Content-Length (or a compressed one).
@@ -27,8 +27,9 @@ function getAssetBytes() {
 function TextVersion() {
   return (
     <div className="sr-only">
-      <h1>An immersive 3D portfolio in Three.js and WebGL, by Erfan Mirasadi, creative front-end developer</h1>
-      <p>{DESCRIPTION}</p>
+      <h1>{HOUSE}</h1>
+      <p>{SUBTITLE}</p>
+      <p>{ABOUT}</p>
       {PLACES.filter(({ id }) => THINGS[id]).map(({ id, name }) => (
         <section key={id}>
           <h2>{name}</h2>

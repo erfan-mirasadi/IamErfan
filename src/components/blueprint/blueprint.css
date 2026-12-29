@@ -218,6 +218,7 @@
 
 /* something here answers to a touch: three strokes of the pen, they come and go (answers.js) */
 .bp-answers {
+  --far: 0px;
   position: absolute;
   left: 0;
   top: 0;
@@ -239,10 +240,21 @@
   background: var(--ink);
   box-shadow: 0 0 0 1px var(--paper);
   transform-origin: 0 50%;
-  transform: rotate(var(--turn)) translateX(15px);
+  transform: rotate(var(--turn)) translateX(calc(15px + var(--far)));
 }
 .bp-answers i:nth-child(1) { --turn: -84deg; --late: 0s; width: 8px; }
 .bp-answers i:nth-child(3) { --turn: -6deg; --late: 0.18s; width: 8px; }
+.bp-answers i:nth-child(n + 4) { display: none; }
+/* around the strings of the tar: above them, then below, the way a hand goes over them. As far away as the tar is big */
+.bp-answers[data-around="true"] { --far: max(9px, 5.5vmin - 12px); }
+.bp-answers[data-around="true"] i { display: block; width: calc(7px + 1vmin); }
+.bp-answers[data-around="true"] i:nth-child(1) { --turn: -118deg; --late: 0s; }
+.bp-answers[data-around="true"] i:nth-child(2) { --turn: -90deg; --late: 0.06s; width: calc(10px + 1.3vmin); }
+.bp-answers[data-around="true"] i:nth-child(3) { --turn: -62deg; --late: 0.12s; }
+.bp-answers[data-around="true"] i:nth-child(4) { --turn: 118deg; --late: 0.3s; }
+.bp-answers[data-around="true"] i:nth-child(5) { --turn: 90deg; --late: 0.36s; width: calc(10px + 1.3vmin); }
+.bp-answers[data-around="true"] i:nth-child(6) { --turn: 62deg; --late: 0.42s; }
+.bp-answers[data-around="true"] span { left: auto; right: calc(24px + var(--far) * 0.6); bottom: calc(18px + var(--far) * 0.9); font-size: max(14px, 1.9vmin); }
 .bp-answers span {
   position: absolute;
   left: 25px;
@@ -256,9 +268,9 @@
 .bp-answers[data-on="true"] i { animation: bp-tink 3s var(--late) var(--ease) both; }
 .bp-answers[data-on="true"] span { animation: bp-word 3s 0.2s ease both; }
 @keyframes bp-tink {
-  0% { transform: rotate(var(--turn)) translateX(11px) scaleX(0); opacity: 0; }
-  14%, 72% { transform: rotate(var(--turn)) translateX(15px); opacity: 1; }
-  88%, 100% { transform: rotate(var(--turn)) translateX(26px) scaleX(0); opacity: 0; }
+  0% { transform: rotate(var(--turn)) translateX(calc(11px + var(--far))) scaleX(0); opacity: 0; }
+  14%, 72% { transform: rotate(var(--turn)) translateX(calc(15px + var(--far))); opacity: 1; }
+  88%, 100% { transform: rotate(var(--turn)) translateX(calc(26px + var(--far))) scaleX(0); opacity: 0; }
 }
 @keyframes bp-word { 0%, 88%, 100% { opacity: 0; } 14%, 72% { opacity: 0.85; } }
 
@@ -288,6 +300,7 @@
   font-size: clamp(18px, 1.65vw, 25px);
   line-height: 1.36;
   text-wrap: pretty;
+  white-space: pre-line; /* a \n in a text is a new line */
 }
 .bp-story-actions {
   display: flex;
@@ -492,13 +505,24 @@
   .bp-story > div { width: 100%; }
   .bp-story h2 { font-size: min(150px, calc(88vw / (var(--letters) * var(--em)))); }
 }
+/* a short phone, or one whose browser takes a part of the page: the story leaves the thing above it free */
+@media (max-aspect-ratio: 1) and (max-height: 740px) {
+  .bp-story h2 { font-size: calc(64vw / (var(--letters) * var(--em))); text-wrap: balance; }
+  .bp-story p { max-width: none; margin-bottom: 0.55em; font-size: 17px; line-height: 1.32; }
+  .bp-story-actions { gap: 10px; margin-top: 16px; }
+  .bp-solid, .bp-line { min-height: 44px; padding: 0 15px; font-size: 15px; }
+}
+/* a low window: the longest story still ends below the music button */
+@media (max-height: 760px) and (min-aspect-ratio: 1) {
+  .bp-story p { font-size: max(18px, min(1.65vw, 2.9vh)); }
+}
 /* a phone on its side */
 @media (max-height: 500px) and (min-aspect-ratio: 1) {
   .bp-contact a { font-size: 15.5vh; }
   .bp-story { padding: var(--edge); }
   .bp-story > div { width: 50vw; }
-  .bp-story h2 { font-size: min(21vh, calc(41vw / (var(--letters) * var(--em)))); }
-  .bp-story p { max-width: 48ch; margin-bottom: 0.5em; font-size: 15px; }
+  .bp-story h2 { font-size: min(13vh, calc(41vw / (var(--letters) * var(--em)))); }
+  .bp-story p { max-width: 48ch; margin-bottom: 0.5em; font-size: min(15px, 4vh); }
   .bp-story-actions { flex-wrap: nowrap; gap: 10px; margin-top: 14px; white-space: nowrap; }
   .bp-solid, .bp-line { min-height: 44px; padding: 0 16px; font-size: 15px; }
 }
