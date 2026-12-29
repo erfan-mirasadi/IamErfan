@@ -1,4 +1,4 @@
-import { Color, ShaderChunk, Vector3 } from "three";
+import { ShaderChunk, Vector3 } from "three";
 import { carUniforms } from "../scene/car/carUniforms";
 import { theLook } from "../scene/looks";
 
@@ -72,4 +72,3 @@ export function inYardLight(shader, place, sun = `yardSun( ${place} )`) {
     .replace("#include <lights_fragment_begin>", lights(place, sun))
     .replace("#include <lights_fragment_maps>", maps);
 }
-export const colorOf = ([r, g, b]) => new Color().setRGB(r, g, b);

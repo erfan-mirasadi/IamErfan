@@ -10,6 +10,7 @@ import { inYardLight, ONE_LIGHT } from "../../daylight/yardLight";
 // textures or shaders and no work per frame.
 const CURB_MATERIAL = "KB3D_CPI_ConcreteWhiteTrim";
 const RAIL_MATERIAL = "KB3D_CPI_MetalsTrimA";
+const CURB_COLOR = "#3a3838"; // as dark as the metal of the walls (daylight/facade.js)
 const TEXTURE_REPEAT = 5.77; // world units per texture repeat on the house walls
 
 // house model coordinates (same space as the GLB)
@@ -85,6 +86,26 @@ function findMaterial(house, name) {
   return found;
 }
 
+function inTheYard(material) {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vHousePlace;")
+      .replace("#include <project_vertex>", "#include <project_vertex>\nvHousePlace = transformed;");
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vHousePlace;");
+    inYardLight(shader, "vHousePlace");
+  };
+  material.customProgramCacheKey = () => "yard-light";
+  return material;
+}
+
+/** Curb and rail when the yard has only one light: concrete and black paint. Asked for early too (loading/earlyStart.js). */
+export function yardLightMaterials(named) {
+  const curbMaterial = named(CURB_MATERIAL)?.clone() ?? new THREE.MeshStandardMaterial({ roughness: 0.9 });
+  curbMaterial.color.set(CURB_COLOR);
+  const railMaterial = new THREE.MeshStandardMaterial({ color: "#1d1c1b", metalness: 0.35, roughness: 0.5, envMapIntensity: 0.7 });
+  return [curbMaterial, railMaterial].map(inTheYard);
+}
+
 export function createTerraceRail(house) {
   // right edge runs from just behind the house corner to the front curb's inner face, the front
   // edge to the yard, and from there it follows the yard to its end
@@ -131,25 +152,18 @@ export function createTerraceRail(house) {
     ownMaterials.push(material);
     return material;
   };
-  const concrete = findMaterial(house, CURB_MATERIAL);
-  const curbMaterial = concrete?.clone() ?? standIn({ roughness: 0.9 });
-  curbMaterial.color.set("#3a3838"); // as dark as the metal of the walls (daylight/facade.js)
-  if (concrete) ownMaterials.push(curbMaterial);
-  let railMaterial =
-    findMaterial(house, RAIL_MATERIAL) ??
-    standIn({ color: "#c9cdd1", metalness: 1, roughness: 0.3 });
+  let curbMaterial, railMaterial;
   if (ONE_LIGHT) {
-    railMaterial = standIn({ color: "#1d1c1b", metalness: 0.35, roughness: 0.5, envMapIntensity: 0.7 }); // painted black
-    for (const material of [railMaterial, curbMaterial]) {
-      material.onBeforeCompile = (shader) => {
-        shader.vertexShader = shader.vertexShader
-          .replace("#include <common>", "#include <common>\nvarying vec3 vHousePlace;")
-          .replace("#include <project_vertex>", "#include <project_vertex>\nvHousePlace = transformed;");
-        shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vHousePlace;");
-        inYardLight(shader, "vHousePlace");
-      };
-      material.customProgramCacheKey = () => "yard-light";
-    }
+    [curbMaterial, railMaterial] = yardLightMaterials((name) => findMaterial(house, name));
+    ownMaterials.push(curbMaterial, railMaterial);
+  } else {
+    const concrete = findMaterial(house, CURB_MATERIAL);
+    curbMaterial = concrete?.clone() ?? standIn({ roughness: 0.9 });
+    curbMaterial.color.set(CURB_COLOR);
+    if (concrete) ownMaterials.push(curbMaterial);
+    railMaterial =
+      findMaterial(house, RAIL_MATERIAL) ??
+      standIn({ color: "#c9cdd1", metalness: 1, roughness: 0.3 });
   }
 
   const group = new THREE.Group();

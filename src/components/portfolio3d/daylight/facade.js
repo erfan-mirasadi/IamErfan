@@ -213,7 +213,7 @@ export const facadeHead = /* glsl */ `
   // the palms keep a part of the sun: a round crown and the pot under it
   float palmSun( vec3 p ) {
     float light = 1.0;
-    if ( p.x < - 1.5 || p.z > 18.0 ) return light;
+    if ( p.x < - 1.5 || p.z > 18.0 || uFacadeNight > 0.99 ) return light; // the moon is too weak for that
     for ( int i = 0; i < ${POTS.length}; i ++ ) {
       float size = POTS[ i ].z;
       vec3 to = vec3( POTS[ i ].x, YARD_FLOOR + 1.95 * size, POTS[ i ].y ) - p;
@@ -226,7 +226,7 @@ export const facadeHead = /* glsl */ `
       float pot = 0.95 * smoothstep( 0.52 * size, 0.40 * size, length( low - OUTSIDE_SUN * along ) );
       light *= ( 1.0 - leaves ) * ( 1.0 - pot );
     }
-    return light;
+    return mix( light, 1.0, uFacadeNight );
   }
   #else
   float wallSun( vec2 at ) { return 0.56 + 0.2 * smoothstep( 4.0, - 16.0, at.x ); }
@@ -353,9 +353,9 @@ export const facadeSurface = /* glsl */ `
         // brown and blue grey, rain that ran down from the roof, dust where the floor splashes
         metalnessFactor = 0.18;
         vec3 clouds = grainAt( q.xy * 0.045 + 0.17, 0.045, pixel );
-        vec3 spots = grainAt( q.xy * 0.19 + 0.4, 0.19, pixel );
         vec3 rough1 = grainAt( q.xy * 0.9, 0.9, pixel );
-        float ran = grainAt( vec2( q.x * 0.55, q.y * 0.028 ), 0.55, pixel ).z * 0.6 + grainAt( vec2( q.x * 1.7, q.y * 0.05 ), 1.7, pixel ).z * 0.4;
+        vec3 spots = vec3( rough1.xy * 0.5, clouds.x * 0.7 + rough1.y * 0.3 );
+        float ran = grainAt( vec2( q.x * 0.8, q.y * 0.034 ), 0.8, pixel ).z * 0.75;
         float from = smoothstep( - 1.5, 5.2, q.y );
         float rain = smoothstep( 0.05, 0.75, ran + 0.25 * from ) * ( 0.25 + 0.75 * from );
         float tone1 = clouds.z * 0.34 + spots.z * 0.24 + rough1.z * 0.16;
@@ -380,16 +380,16 @@ export const facadeSurface = /* glsl */ `
         Sheet s = sheetAt( p.xy );
         float tilt = hash1( vec2( s.number, 4.0 ) );
         // brushed from the portal outward, no sheet hangs quite like the next one
-        vec3 brush = grainAt( vec2( s.angle * SHEET * 6.0, r * 0.05 ), 1.2, pixel );
         float tone = tilt - 0.5;
         #ifdef ONE_LIGHT
-          diffuseColor.rgb *= 0.86 + 0.28 * tilt + brush.z * 0.10;
+          diffuseColor.rgb *= 0.86 + 0.28 * tilt;
           roughnessFactor += tone * 0.10;
           bump += vec2( tone, fract( tilt * 7.31 ) - 0.5 ) * 0.07;
           // no sheet is cut and hung to the hair: along a joint one stands out and the next one lies in its shade
           float lip = smoothstep( 0.05, 0.0, s.joint ) * step( RIM + 0.04, r );
           diffuseColor.rgb *= 1.0 - 0.30 * lip;
         #else
+          vec3 brush = grainAt( vec2( s.angle * SHEET * 6.0, r * 0.05 ), 1.2, pixel );
           diffuseColor.rgb *= 0.82 + 0.36 * tilt + brush.z * 0.12;
           roughnessFactor += tone * 0.12 + brush.z * 0.06;
           bump = vec2( tone, fract( tilt * 7.31 ) - 0.5 ) * 0.09;
@@ -419,9 +419,11 @@ export const facadeSurface = /* glsl */ `
         roughnessFactor = mix( roughnessFactor, 0.8, open );
         facadeSheet = 1.0 - open;
         #ifdef ONE_LIGHT
-          vec2 lampAt = vec2( s.angle * 1.4, r * 0.9 );
-          float hot = 0.45 + 1.1 * smoothstep( 0.2, 0.85, grainAt( lampAt * 0.13, 0.13, pixel ).z * 0.5 + 0.5 );
-          facadeGlow = lightBehind( r, s.number ) * hot * ( through + 0.30 * ( open - through ) + joint * 0.5 * uFacadeNight );
+          float shows = through + 0.30 * ( open - through ) + joint * 0.5 * uFacadeNight;
+          if ( shows > 0.001 ) {
+            float hot = 0.45 + 1.1 * smoothstep( 0.2, 0.85, grainAt( vec2( s.angle * 0.182, r * 0.117 ), 0.13, pixel ).z * 0.5 + 0.5 );
+            facadeGlow = lightBehind( r, s.number ) * hot * shows;
+          }
         #else
           facadeGlow = lightBehind( r, s.number ) * ( through + 0.30 * ( open - through ) + joint * 1.2 );
         #endif
@@ -461,7 +463,12 @@ export const facadeMirror = /* glsl */ `
       mirrorNormal = normalize( mix( geometryNormal, bent, 0.55 ) );
     }
     vec3 toMirror = inverseTransformDirection( normalize( mix( reflect( - geometryViewDir, mirrorNormal ), mirrorNormal, pow4( material.roughness ) ) ), viewMatrix );
-    vec3 seen = getIBLRadiance( geometryViewDir, mirrorNormal, material.roughness );
+    #ifdef ONE_LIGHT
+      // rough steel only sees that it is brighter above than below
+      vec3 seen = facadeSheet > 0.0 ? uYardSky * ( 0.75 + 0.45 * toMirror.y ) : getIBLRadiance( geometryViewDir, mirrorNormal, material.roughness );
+    #else
+      vec3 seen = getIBLRadiance( geometryViewDir, mirrorNormal, material.roughness );
+    #endif
     if ( facadeFloor ) seen = mix( vec3( luminance( seen ) ), seen, 0.6 );
     if ( facadeFloor && toMirror.z < -0.01 ) {
       // the wall stands in the floor: follow the ray to it

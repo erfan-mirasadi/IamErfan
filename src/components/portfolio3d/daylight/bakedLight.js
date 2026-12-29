@@ -215,14 +215,14 @@ const fragmentLight = /* glsl */ `
 `;
 
 const facadeLight = /* glsl */ `
-  vec3 bakedLight = max( readBakedLight(), 0.0 );
-  vec3 lightFrom = normalize( ( viewMatrix * vec4( 0.15, 0.9, 0.4, 0.0 ) ).xyz );
-  float relief = clamp( 1.0 + 0.9 * dot( normal - nonPerturbedNormal, lightFrom ), 0.35, 1.8 );
   #ifdef ONE_LIGHT
-    bakedLight = uYardSky * ( 0.62 + 0.38 * inverseTransformDirection( nonPerturbedNormal, viewMatrix ).y );
+    vec3 bakedLight = uYardSky * ( 0.62 + 0.38 * inverseTransformDirection( nonPerturbedNormal, viewMatrix ).y );
   #else
+    vec3 bakedLight = max( readBakedLight(), 0.0 );
     bakedLight *= mix( 0.36, 1.0, uFacadeNight ); // the sun carries the picture, not the sky
   #endif
+  vec3 lightFrom = normalize( ( viewMatrix * vec4( 0.15, 0.9, 0.4, 0.0 ) ).xyz );
+  float relief = clamp( 1.0 + 0.9 * dot( normal - nonPerturbedNormal, lightFrom ), 0.35, 1.8 );
   irradiance = ( bakedLight * relief * facadeShade + facadeHalo + facadeBeams ) * PI;
   ${facadeMirror}
 `;

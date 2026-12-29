@@ -22,6 +22,7 @@ import {
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { bakedVariant, createRoomReflections } from "../daylight/bakedLight";
 import { skyMaterial, starsMaterial } from "../daylight/createNightSky";
+import { ONE_LIGHT } from "../daylight/yardLight";
 import { createCarMaterials } from "../scene/car/carShader";
 import { flareMaterial } from "../scene/car/createFlare";
 import { LEAVES, repairPlant } from "../scene/model/leaves";
@@ -30,6 +31,7 @@ import { stonePlanter, windyLeaves } from "../scene/outdoor/createPierPlants";
 import { poolMaterial } from "../scene/outdoor/createPool";
 import { gullMaterial } from "../scene/outdoor/createSeagulls";
 import { bulbMaterial } from "../scene/outdoor/createStringLights";
+import { yardLightMaterials } from "../scene/outdoor/createTerraceRail";
 import { unpackPicturesWith } from "./pictures";
 import { loadDescription, loadEnvironmentMap, loadRoomViews } from "./sceneLoader";
 
@@ -99,7 +101,8 @@ async function prepare(gl, scene, camera, film) {
   if (leaves) add(windyLeaves(leaves).material, InstancedMesh);
   add(stonePlanter(), InstancedMesh);
   const rail = named("KB3D_CPI_MetalsTrimA");
-  if (rail) add(rail);
+  if (ONE_LIGHT) for (const material of yardLightMaterials(named)) add(material);
+  else if (rail) add(rail);
   add(bulbMaterial(), InstancedMesh);
   add(new LineBasicMaterial(), LineSegments);
   add(new MeshBasicMaterial());
