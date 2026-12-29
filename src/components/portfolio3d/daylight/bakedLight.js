@@ -18,7 +18,17 @@ const uniforms = {
   uLampLight: { value: new THREE.Vector3() },
   uHouseOrigin: { value: new THREE.Vector3() }, // place.js: it is moved, never turned
   uRoomLight: { value: 1 },
+  uSurface: { value: 1 },
+  uDepth: { value: 0 },
 };
+/**
+ * surface: how much of the fine grain and the scratches one sees on everything in the rooms.
+ * depth: how much darker a corner is than the light that was baked for it, 0 = not at all.
+ */
+export function setRooms({ surface, depth }) {
+  uniforms.uSurface.value = surface;
+  uniforms.uDepth.value = depth;
+}
 
 // stored as 8 bit logarithms: the same precision in a dark corner and next to a window
 const decode = /* glsl */ `
@@ -71,6 +81,8 @@ const fragmentHead = /* glsl */ `
     uniform float uRoomLight;
     uniform float uGrain; // 0: a mirror, a glass: nothing on it
     uniform float uGloss;
+    uniform float uSurface;
+    uniform float uDepth;
     uniform float uAlpha; // 0: this one stays real in the drawing, see Blueprint.jsx
   #endif
   uniform sampler2D uDetailMap;
@@ -88,7 +100,7 @@ const fragmentDetail = /* glsl */ `
     bool onX = facing.x > facing.y && facing.x > facing.z;
     bool onY = ! onX && facing.y > facing.z;
     vec2 at = onX ? vHousePlace.zy : ( onY ? vHousePlace.xz : vHousePlace.xy );
-    vec3 detail = texture2D( uDetailMap, at * 1.7 ).xyz * 2.0 - 1.0;
+    vec3 detail = ( texture2D( uDetailMap, at * 1.7 ).xyz * 2.0 - 1.0 ) * uSurface;
     vec3 slope = onX ? vec3( 0.0, detail.y, detail.x ) : ( onY ? vec3( detail.x, 0.0, detail.y ) : vec3( detail.xy, 0.0 ) );
     normal = normalize( normal + ( viewMatrix * vec4( slope, 0.0 ) ).xyz * 0.16 );
     roughnessFactor = clamp( roughnessFactor * ( 1.0 + detail.z * 0.55 ), 0.05, 1.0 );
@@ -152,6 +164,7 @@ const WINDOW = { at: [-3.65, 1.91, 12], r: 1.4, bright: 5 };
 const LACQUER = ["Bike", "tar"]; // materials that mirror it
 const fragmentLight = /* glsl */ `
   vec3 bakedLight = max( readBakedLight(), 0.0 ); // an edge pixel can read a little past its triangle
+  bakedLight *= pow( clamp( luminance( bakedLight ) / 0.8, 0.02, 2.5 ), uDepth );
 
   // the baked light only knows the flat surface: let the normal map catch it from above
   vec3 lightFrom = normalize( ( viewMatrix * vec4( 0.15, 0.9, 0.4, 0.0 ) ).xyz );
