@@ -5,17 +5,18 @@ import { HOUSE_AT } from "../place";
 import { LAMPS, fromCar } from "./car/place";
 
 // A real lens has to decide. At the start it looks at the nose of the car, and the house behind it
-// is a little soft. When the visitor has walked past the car the focus wanders to the round window,
-// and before they climb in the lens is closed: in the house everything is sharp, and it costs nothing.
+// is a little soft. While the visitor walks past the car the lens lets go of it and closes: the round
+// window and the rooms behind it get sharp together, never one after the other. Once the car is left
+// behind nothing is soft any more, and it costs nothing.
 const OPEN = 0.0046; // of the height of the picture: how far a point very far away is spread
 const NEAR = 0.7; // things in front of the focus never get softer than this part of it
-const WANDER = [0.1, 0.4]; // of the flight
-const CLOSE = [0.42, 0.72];
+const LET_GO = [0.1, 0.4]; // of the flight
 const SAMPLES = 14; // every one of them reads four pixels
 
 const place = (point) => new Vector3(...point).add(new Vector3(...HOUSE_AT));
 const NOSE = place(fromCar(...LAMPS[0]));
 const WINDOW = place([-3.77, 1.91, 12.1]);
+const INSIDE = place([0.9, 1.5, -10.2]); // the door at the end of what is seen through the window
 
 // how far a point is spread, in heights of the picture. uFocus: distance, opening
 const circle = /* glsl */ `
@@ -141,12 +142,13 @@ export class FocusEffect extends Effect {
     const { camera } = this;
     const focus = this.uniforms.get("uFocus").value;
     const t = opening.place / OPENING_END;
-    focus.y = camera ? OPEN * (1 - MathUtils.smootherstep(t, ...CLOSE)) : 0;
+    const gone = MathUtils.smootherstep(t, ...LET_GO);
+    focus.y = camera ? OPEN * (1 - gone) : 0;
     if (focus.y < 0.0004) return void (focus.y = 0);
     camera.getWorldDirection(_way);
-    const [nose, window] = [NOSE, WINDOW].map((point) => Math.max(_to.copy(point).sub(camera.position).dot(_way), 1));
-    const near = MathUtils.lerp(1 / nose, 1 / window, MathUtils.smootherstep(t, ...WANDER)); // the eye counts like that
-    focus.x = 1 / near;
+    // the eye counts in parts of one: halfway between window and door both are equally soft
+    const [nose, window, inside] = [NOSE, WINDOW, INSIDE].map((point) => 1 / Math.max(_to.copy(point).sub(camera.position).dot(_way), 1));
+    focus.x = 1 / MathUtils.lerp(nose, (window + inside) / 2, gone);
     this.material.uniforms.uFocus.value.copy(focus);
     this.material.uniforms.uNearFar.value.set(camera.near, camera.far);
     this.pass.render(renderer, inputBuffer, this.target);
