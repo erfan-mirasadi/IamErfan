@@ -1,5 +1,5 @@
 <div align="center">
-  <a href="https://iamerfan.me"><img src="docs/house.jpg" width="100%" alt="Inside the house: a lab full of glowing screens, a round window with the sea behind it, a book and a setar on the floor" /></a>
+  <a href="https://iamerfan.me"><img src="docs/house.jpg" width="100%" alt="The yard of the house at night: a black Trans Am with its headlights on, a glowing round window and the edge of a pool" /></a>
   <br /><br />
   <img src="public/icons/icon.svg" width="64" alt="" />
   <h1>The House I Built.</h1>
@@ -21,7 +21,7 @@ Everything that tells a story keeps a small hole in reality, where the drawing s
 <table>
   <tr>
     <td width="50%"><img src="docs/workshop.jpg" alt="The workshop: five screens, each plays its own project" /></td>
-    <td width="50%"><img src="docs/night.jpg" alt="The same house at night, with a book and a setar on the floor" /></td>
+    <td width="50%"><img src="docs/night.jpg" alt="The living room at night, with a book and a tar on the floor" /></td>
   </tr>
   <tr>
     <td><strong>Workshop.</strong> Every project plays a short film of itself. On the last screen the next one is being typed, live.</td>
@@ -29,7 +29,7 @@ Everything that tells a story keeps a small hole in reality, where the drawing s
   </tr>
 </table>
 
-<img src="docs/inside.jpg" width="100%" alt="Inside: the living room, the lab and the bike" />
+<img src="docs/inside.jpg" width="100%" alt="The same room by day: a round window, the lab, a book and a tar on the floor" />
 
 ## How it is made
 

@@ -1,9 +1,9 @@
-import { Box3, MathUtils, Matrix4, Ray, Sphere, Vector3, Vector4 } from "three";
+import { Box3, MathUtils, Matrix4, Quaternion, Ray, Sphere, Vector3, Vector4 } from "three";
 import { HOUSE_AT } from "./place";
 import { LAMPS, fromCar } from "./scene/car/place";
 import { DECK, RAIL_TOP, TERRACE_EDGE } from "./scene/outdoor/yard";
 import { CHAIR, DOOR_LEAF } from "./scene/model/houseNodes";
-import { slideSound, tickSound } from "../sound/sound";
+import { getMusic, slideSound, tickSound, toggleBass } from "../sound/sound";
 
 // Small things that answer when somebody touches them. A quiet mark on the page gives them away
 // (../blueprint/answers.js), nothing is downloaded for them, and as long as nobody touches one it
@@ -58,6 +58,14 @@ const SEAT = new Box3(new Vector3(1.5, -1, 6.9), new Vector3(3.05, 1.05, 8.55));
 const COLUMN = new Vector3(2.26, 0, 7.73); // it turns around this
 const chair = { t: 1, part: null, at: new Matrix4() };
 
+// ---------- the old speaker in the workshop ----------
+// A touch switches its woofer off: the cone stands still and the music loses its bass. In millimeters of
+// the speaker (scripts/speaker/shape.py), and where that stands in the house.
+const BOX = new Box3(new Vector3(-181, 0, -346), new Vector3(181, 597, 4));
+const SPEAKER = new Matrix4().compose(new Vector3(-7.56, -0.94, 9.1), new Quaternion(0, 0.98325, 0, -0.18224), new Vector3().setScalar(0.0025));
+const INTO_BOX = SPEAKER.clone().invert();
+const isLoud = () => getMusic().playing; // without music there is nothing to switch
+
 // the car hides what is behind it: all of it up to the hood, and the cabin on top
 const CAR_BODY = [
   new Box3(new Vector3(-11.6, -1, 14.8), new Vector3(-7, 1.3, 27)),
@@ -66,7 +74,8 @@ const CAR_BODY = [
 
 /** Those that were touched: nobody has to be told about them again. */
 export const known = new Set();
-/** Where the mark for each of them goes, and on which part of the way one sees it. `night`: only then, or only by day. */
+/** Where the mark for each of them goes, and on which part of the way one sees it. `night`: only then, or only by day.
+    `when`: only while this is true. */
 export const SIGNS = [
   { what: "lamps", at: new Vector3(...fromCar(LAMPS[1][0], LAMPS[1][1], LAMPS[1][2])), to: 0.1 },
   { what: "wall", at: new Vector3(WINDOW.x + 2.0, WINDOW.y + 1.55, WALL.z), to: 0.42 },
@@ -75,11 +84,13 @@ export const SIGNS = [
   { what: "sky", at: new Vector3(-9, 5.8, WALL.z), to: 0.3, night: true },
   { what: "door", at: new Vector3(0.9, 1.5, -10.2), from: 2.1, to: 2.5 },
   { what: "sky", at: new Vector3(WINDOW.x, WINDOW.y + 0.4, WALL.z), from: 3, to: 3.8, night: true },
+  { what: "speaker", at: new Vector3(0, 184, 0).applyMatrix4(SPEAKER), from: 2.9, to: 4.1, when: isLoud },
   { what: "chair", at: new Vector3(2.26, 0.4, 7.73), from: 2.9, to: 3.6 },
 ];
 for (const { at } of SIGNS) at.add(new Vector3(...HOUSE_AT));
 
 const _ray = new Ray();
+const _inBox = new Ray();
 const _hit = new Vector3();
 
 /** What is under this ray (from the camera, in the world)? */
@@ -93,6 +104,7 @@ function under(ray, place, night) {
     _ray.origin.z += door.at;
     if (hit) return "door";
   }
+  if (place > 2.7 && place < 4.2 && isLoud() && _inBox.copy(_ray).applyMatrix4(INTO_BOX).intersectsBox(BOX)) return "speaker";
   if (origin.z < WALL.z && place > 2.8 && place < 6.4 && _ray.intersectsBox(SEAT)) return "chair";
   if (origin.z > WALL.z && place < 0.5) {
     if (lamps.some((lamp) => _ray.intersectsSphere(lamp))) return "lamps";
@@ -133,6 +145,10 @@ export function touch(ray, place, night, time, house) {
     flash = 0;
     tickSound(0);
     tickSound(0.3);
+  }
+  if (what === "speaker") {
+    tickSound(0);
+    toggleBass();
   }
   if (what === "sky") wish.set(ray.direction.x, ray.direction.y, ray.direction.z, time);
   if (what === "wall") flare.value = time;

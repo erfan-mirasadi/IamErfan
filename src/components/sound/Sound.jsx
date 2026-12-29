@@ -5,7 +5,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { MathUtils } from "three";
 import { getUi, look, subscribeUi } from "../blueprint/state";
 import { facadeUniforms } from "../portfolio3d/daylight/facade";
-import { getMusic, hear, heard, houseIsReady, listen, tune } from "./sound";
+import { getMusic, hear, heard, houseIsReady, isBassOff, listen, tune } from "./sound";
 import { createInstrument } from "./createInstrument";
 import { createWoofer } from "./createWoofer";
 import { loadBicycle } from "../portfolio3d/loading/sceneLoader";
@@ -65,8 +65,9 @@ export default function Sound({ effect }) {
     facadeUniforms.uMusic.value = dance;
     facadeUniforms.uBands.value.set(heard.bands);
     const { bands, bass } = heard;
-    woofer.current?.(dt, bass, dance);
-    effect.uniforms.get("uSound").value.set(10 * bass, 8 * bands[5], 4 * bands[8]).multiplyScalar(dance);
+    const works = isBassOff() ? 0 : dance;
+    woofer.current?.(dt, bass, works);
+    effect.uniforms.get("uSound").value.set(10 * bass * works, 8 * bands[5] * dance, 4 * bands[8] * dance);
   });
 
   return null;
