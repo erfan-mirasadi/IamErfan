@@ -34,7 +34,7 @@ function spotOf(sign, camera, { width, height }) {
 }
 
 const suits = (sign, place, night) =>
-  !known.has(sign.what) && place >= (sign.from ?? 0) && place <= sign.to && (sign.night === undefined || (sign.night ? night > 0.6 : night < 0.4));
+  !known.has(sign.what) && (sign.when?.() ?? true) && place >= (sign.from ?? 0) && place <= sign.to && (sign.night === undefined || (sign.night ? night > 0.6 : night < 0.4));
 
 /** Every frame. `hovered`: what the pointer rests on, its mark comes at once and sits at the pointer.
     `play`: the strings of the tar while it is open, nothing else answers then. */
