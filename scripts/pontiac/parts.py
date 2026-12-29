@@ -1,13 +1,14 @@
 """What sits in and on the body: lights, grille, badge, scoop, stripes, wheels and the cabin."""
 import mapbox_earcut
 import numpy as np
+from scipy.interpolate import LinearNDInterpolator, RegularGridInterpolator
 from shapely.geometry import LineString, Polygon, box as block
 from shapely.ops import unary_union
 
 import solid
 from decals import word
 from rim import rim
-from skin import clip, fold, polygon_distance, soft_outline
+from skin import clip, polygon_distance, soft_outline
 
 SEAM = 704  # where the nose meets the fender
 AXLE, TIRE = 306, 350  # height of the axles, radius of the tires: tall and wide, like on every muscle car
@@ -67,24 +68,72 @@ def ribbons(quads, place):
     return solid.outward(v, np.broadcast_to(n, v.shape).copy(), f)
 
 
-def band(nose, *sides):
-    """A thin gold strip on the nose, where every side is positive (in millimeters)."""
-    v, n, f = nose.mesh()
-    sides = (*sides, v[:, 0] - SEAM - 2)
-    f = f[(np.min(sides, axis=0)[f] > -30).any(1)]
-    for k in range(len(sides)):
-        # the others are cut with it
-        more = np.c_[v, np.stack(sides[k:], 1)] if k == 0 else np.c_[v, rest]
-        w, m, f, _ = clip(more, n, f, more[:, 3])
-        v, rest, n = w[:, :3], w[:, 4:], m
-    return v + n * 0.35, n, f
+class Surface:
+    """The skin of the nose, asked from ahead: at (z, y) -> points and normals."""
+
+    def __init__(self, nose):
+        p, n, _ = nose.mesh()
+        on = (p[:, 0] > 715) & (np.abs(p[:, 1] - 480) < 222) & (p[:, 2] > -40) & (p[:, 2] < 800)
+        self.table = LinearNDInterpolator(p[on][:, [2, 1]], np.c_[p[on][:, 0], n[on]])
+
+    def __call__(self, zy):
+        q = self.table(zy)
+        return np.c_[q[:, 0], zy[:, 1], zy[:, 0]], q[:, 1:] / np.linalg.norm(q[:, 1:], axis=1, keepdims=True)
 
 
-def lights(add, nose, edge, LIGHTS):
-    p, m, e, _ = edge
-    # chrome around the hole, then the golden bucket
-    *chrome, line, e = fold(p, m, e, [(0.8, 0.2), (1.6, -2.4), (4.6, -3.8), (8.6, -2.6), (10.2, 0.6), (10.6, 9)], last=True)
-    add("steel", *chrome)
+def strip(r, k, closed_ring=False):
+    """The triangles between r rows of k points."""
+    i, j = np.meshgrid(np.arange(r - 1), np.arange(k if closed_ring else k - 1), indexing="ij")
+    a, b = (i * k + j).ravel(), (i * k + (j + 1) % k).ravel()
+    return np.concatenate([np.stack([a, b, b + k], 1), np.stack([a, b + k, a + k], 1)])
+
+
+def few(line, error, longest=60.0):
+    """Which points of a line in space are enough to draw it."""
+    kept, open_ones = {0, len(line) - 1}, [(0, len(line) - 1)]
+    while open_ones:
+        a, b = open_ones.pop()
+        if b - a < 2:
+            continue
+        w = line[b] - line[a]
+        t = np.clip((line[a:b] - line[a]) @ w / max(w @ w, 1e-9), 0, 1)
+        off = np.linalg.norm(line[a:b] - line[a] - t[:, None] * w, axis=1)
+        k = a + int(off.argmax())
+        if off.max() < error:
+            if np.linalg.norm(w) < longest:
+                continue
+            k = (a + b) // 2
+        kept.add(k)
+        open_ones += [(a, k), (k, b)]
+    return np.array(sorted(kept))
+
+
+def stripe(points, normals):
+    """A gold line: points[across][along]. The fourth number of a point runs from 0
+    on one side of it to 1 on the other: the fine lines in it are drawn by carShader.js."""
+    r, k = points.shape[:2]
+    v = np.c_[(points + normals * 0.7).reshape(-1, 3), np.repeat(np.linspace(0, 1, r), k)]
+    f = strip(r, k)
+    t = v[f][..., :3]
+    f = f[np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1) > 1e-3]
+    _, n, f = solid.outward(v[:, :3], normals.reshape(-1, 3), f)
+    return v, n, f
+
+
+def lights(add, skin, LIGHTS, WAY):
+    # chrome around the hole: half a pipe that follows the outline without any corner
+    p, m = skin(LIGHTS)
+    inward = np.c_[np.zeros(len(p)), -WAY[:, 1], -WAY[:, 0]]
+    inward -= m * (inward * m).sum(1, keepdims=True)
+    inward /= np.linalg.norm(inward, axis=1, keepdims=True)
+    k = len(p)
+    t = np.radians(np.linspace(-15, 180, 7))
+    v = np.concatenate([p + inward * (3.1 - 3.4 * np.cos(q)) + m * (3.6 * np.sin(q) - 0.2) for q in t] + [p + inward * 6.6 - m * 9])
+    n = np.concatenate([m * np.sin(q) * 3.4 - inward * np.cos(q) * 3.6 for q in t] + [inward])
+    add("chrome", *solid.outward(v, n / np.linalg.norm(n, axis=1, keepdims=True), strip(len(t) + 1, k, True)))
+    line = v[-k:]
+    e = np.stack([np.arange(k), (np.arange(k) + 1) % k], 1)
+    # then the black bucket
     deep = lambda z: np.interp(z, [50, 372, 382, 556, 568, 760], [932, 864, 858, 854, 822, 816])
     zy = line[:, [2, 1]]
     here = polygon_distance(zy, LIGHTS)
@@ -154,53 +203,92 @@ def lights(add, nose, edge, LIGHTS):
         add("lens", v, n / np.linalg.norm(n, axis=1, keepdims=True), f)
 
 
-def badge(add):
-    # the red arrowhead: it lies on the beak between the lights
-    slope = lambda q, more=0: np.interp(q[:, 1], [540, 552, 622, 692], [1053, 1048, 1018, 986]) + more - np.abs(q[:, 0]) * 0.1
-    outline = lambda g: np.array([(0, 548 + g * 3.4), (12 - g * 0.9, 600), (30 - g * 1.5, 664 - g * 1.2), (9, 652 - g * 0.9), (0, 646 - g * 0.6), (-9, 652 - g * 0.9), (-(30 - g * 1.5), 664 - g * 1.2), (-(12 - g * 0.9), 600)])
-    add("steel", *prism(outline(0), lambda q: slope(q, -8), lambda q: slope(q, 7), 1.2), mirror=False)
-    add("red", *prism(outline(4.2), lambda q: slope(q, 5), lambda q: slope(q, 8.4), 1.0), mirror=False)
-    # the name in the grille, on the left side only: thin wide capitals, 10 high
-    arc = lambda x, y, rx, ry, a, b, n=14: [(x + rx * np.cos(t), y + ry * np.sin(t)) for t in np.radians(np.linspace(a, b, n))]
-    letters = [  # how wide, and the strokes
-        (7.6, [[(0.6, 0), (0.6, 9.4), (4.4, 9.4), *arc(4.4, 7, 2.6, 2.4, 90, -90, 9), (0.6, 4.6)]]),
-        (11.0, [arc(5.5, 5, 4.9, 4.5, 0, 360, 28)]),
-        (9.6, [[(0.6, 0), (0.6, 9.2), (9, 0.8), (9, 10)]]),
-        (8.6, [[(0, 9.4), (8.6, 9.4)], [(4.3, 9.4), (4.3, 0)]]),
-        (1.2, [[(0.6, 0), (0.6, 10)]]),
-        (9.8, [[(0.4, 0), (4.9, 9.6), (9.4, 0)], [(2.2, 3.2), (7.6, 3.2)]]),
-        (9.4, [arc(5.4, 5, 4.9, 4.5, 42, 318, 22)]),
+def badge(add, skin):
+    """The red arrowhead. It is folded over the ridge of the nose like in the photos, its silver edges and
+    the star are drawn on it (carShader.js, which knows the same three corners)."""
+    notch, shoulder, tip = (0, 654), (36, 664), (0, 548)
+    x = lambda q: skin(np.array([q], float))[0][0, 0]
+    # as flat as it can be without the ridge coming through
+    top, low = x(notch) + 3.5, x(tip) + 3.5
+    side = x(shoulder) + 2.5
+    v = np.array([(top, notch[1], 0), (side, shoulder[1], shoulder[0]), (low, tip[1], 0)])
+    inside = np.random.default_rng(1).dirichlet((1, 1, 1), 400)
+    lift = (skin((inside @ v)[:, [2, 1]])[0][:, 0] - (inside @ v)[:, 0]).max() + 1.2
+    v[:, 0] += max(lift, 0)
+    k = 3
+    out = np.array([(0, 0.4, -0.6), (0, 0.5, 0.8), (0, -1.0, 0)]) * 1.2  # its edge leans outward a little
+    rings = np.vstack([v, v + out - [6, 0, 0]])
+    f = np.array([(0, 1, 2), *((a, b, b + k) for a, b in ((0, 1), (1, 2))), *((a, b + k, a + k) for a, b in ((0, 1), (1, 2)))])
+    w = rings[f]
+    face = np.cross(w[:, 1] - w[:, 0], w[:, 2] - w[:, 0])
+    away = w.mean(1) - np.array([v[:, 0].mean() - 40, 615, 8])
+    turn = (face * away).sum(1) < 0
+    f[turn] = f[turn][:, ::-1]
+    add("red", *solid.creased(rings, f, 20))
+    # the name in the grille, on the left side only: narrow round letters whose upright strokes are the strong ones
+    arc = lambda x, y, rx, ry, a, b, n=16: [(x + rx * np.cos(t), y + ry * np.sin(t)) for t in np.radians(np.linspace(a, b, n))]
+    moon = lambda x, y, rx, ry, dx, dy, a, b: Polygon([*arc(x, y, rx, ry, a, b, 26), *arc(x, y, rx - dx, ry - dy, b, a, 26)])
+    bar = lambda *q: Polygon(q)
+    U, W = 1.75, 1.25  # upright and level strokes of letters that are 10 high
+    letters = [  # how wide, and its shape
+        (6.9, [block(0, 0, U, 10), block(0, 10 - W, 3.9, 10), block(0, 4.1, 3.9, 4.1 + W), moon(3.8, 7.05, 3.1, 2.95, U, W, 90, -90)]),
+        (8.9, [Polygon(arc(4.45, 5, 4.45, 5.15, 0, 360, 34)[:-1]).difference(Polygon(arc(4.45, 5, 4.45 - U, 5.15 - W, 0, 360, 34)[:-1]))]),
+        (8.2, [block(0, 0, U * 0.86, 10), block(8.2 - U * 0.86, 0, 8.2, 10), bar((0, 10), (1.9, 10), (8.2, 0), (6.3, 0))]),
+        (8.0, [block(0, 10 - W, 8.0, 10), block(4 - U / 2, 0, 4 + U / 2, 10)]),
+        (U, [block(0, 0, U, 10)]),
+        (9.4, [bar((0, 0), (1.6, 0), (5.2, 10), (3.9, 10)), bar((9.4, 0), (7.5, 0), (3.9, 10), (5.6, 10)), block(2.0, 2.5, 7.4, 2.5 + W)]),
+        (8.0, [moon(4.75, 5, 4.75, 5.15, U, W, 46, 314)]),
     ]
-    start, k = 0.0, 96 / 71.2
+    gap = 1.55
+    start, k = 0.0, 94 / (sum(wide for wide, _ in letters) + gap * 6)
     for wide, strokes in letters:
-        shape = unary_union([LineString(line).buffer(0.66, cap_style="flat", join_style="mitre") for line in strokes])
+        shape = unary_union(strokes).simplify(0.02)
         rings = [np.array(q.coords)[:-1] for q in (shape.exterior, *shape.interiors)]
         q = np.vstack(rings) + [start, 0]
         f = mapbox_earcut.triangulate_float64(q, np.cumsum([len(r) for r in rings]).astype(np.uint32)).reshape(-1, 3).astype(int)
         z = -(258 + q[:, 0] * k)
-        v = np.c_[np.interp(-z, [50, 372], [932, 864]) + 29, 563 + q[:, 1] * k, z]
-        add("steel", *solid.outward(v, np.tile([1.0, 0, 0], (len(v), 1)), f), mirror=False)
-        start += wide + 2.33
+        v = np.c_[np.interp(-z, [50, 372], [932, 864]) + 29, 562 + q[:, 1] * k, z]
+        add("chrome", *solid.outward(v, np.tile([1.0, 0, 0], (len(v), 1)), f), mirror=False)
+        start += wide + gap
 
 
-def front(add, nose, LIGHTS):
+def front(add, nose, skin, LIGHTS, WAY):
     # a pocket below the bumper on each side, dark behind, and in its outer corner the parking light:
     # one flat box of glass, its frame and its cross are drawn on it (carShader.js)
     base = lambda z: np.interp(np.abs(z), [0, 110, 270, 430, 570], [1010, 993, 962, 937, 914])
     slot = np.array([(90, 300), (640, 300), (640, 452), (90, 452)], float)
     add("black", *flat(slot, lambda z: base(z) - 95))
     add("amber", *prism(box(362, 486, 349, 407, 3, 3), lambda q: base(q[:, 0]) - 60, lambda q: base(q[:, 0]) - 12, 1.4))
-    # gold lines: around the lights, on the edge of the bumper, along the bottom
-    v, _, _ = nose.mesh()
-    out = -polygon_distance(v[:, [2, 1]], LIGHTS)
-    # two of them around the lights, a wide and a fine one, that end where the chrome turns to run back below
-    for middle, wide in ((14.2, 2.5), (9.6, 0.7)):
-        add("line", *band(nose, wide - out + middle, wide + out - middle, v[:, 1] - 507, v[:, 1] - 470 - 0.2 * (v[:, 2] - 700), v[:, 0] - 720))
-    t = np.repeat(nose.t, len(nose.s))
+    # gold lines. Around the lights it follows the chrome, turns with it at both lower corners and ends
+    # there in a sharp point like the horn of a bull
+    first, last = 8.5, 17.0  # from here to there outside of the hole
+    turn = np.degrees(np.arctan2(WAY[:, 1], WAY[:, 0])) % 360
+    # from below the outer corner over the top to below the inner one
+    start = np.flatnonzero((turn > 295) & (turn < 359))[0]
+    k = (start + np.arange(len(LIGHTS))) % len(LIGHTS)
+    k = k[: np.flatnonzero((turn[k] > 233) & (turn[k] < 270))[0]]
+    middle = LIGHTS[k] + WAY[k] * (first + last) / 2
+    far = np.r_[0, np.cumsum(np.linalg.norm(np.diff(middle, axis=0), axis=1))]
+    # more points where it gets thin
+    at = np.unique(np.r_[far, np.linspace(0, 40, 14), far[-1] - np.linspace(0, 48, 16)])
+    middle, way = (np.c_[np.interp(at, far, q[:, 0]), np.interp(at, far, q[:, 1])] for q in (middle, WAY[k]))
+    way /= np.linalg.norm(way, axis=1, keepdims=True)
+    thin = np.clip(np.minimum(at / 36, (far[-1] - at) / 44), 0, 1)
+    half = (last - first) / 2 * (1 - (1 - thin) ** 1.9)
+    p, m = zip(*(skin(middle + way * (half * s)[:, None]) for s in (-1, 0, 1)))
+    add("stripe", *stripe(np.array(p), np.array(m)))
+    # on the edge of the bumper, and along the bottom: a wide one with a fine one above it
     long = np.linalg.norm(np.diff(nose.points[:, 40], axis=0), axis=1).sum()
-    for row, off, wide in ((10, 0, 2.5), (len(nose.v) - 4, 0, 4.2), (len(nose.v) - 4, 7, 0.8)):
-        d = (t - nose.v[row]) * long + off
-        add("line", *band(nose, wide + d, wide - d))
+    own = [RegularGridInterpolator((nose.t, nose.s), q) for q in (nose.points, nose.normals)]
+    for row, low, high, end in ((10, -2.6, 2.6, SEAM + 2), (len(nose.v) - 4, -7.8, 4.2, SEAM + 10)):
+        line = own[0](np.c_[np.full(len(nose.s), nose.v[row]), nose.s])
+        line = line[line[:, 0] > end]
+        # as few points as it takes to stay on the paint, and more of them around the corner
+        s = nose.s[few(line, 0.08)]
+        t = nose.v[row] + np.array([low, high]) / long
+        q = np.stack(np.meshgrid(t, s, indexing="ij"), -1)
+        n = own[1](q)
+        add("stripe", *stripe(own[0](q), n / np.linalg.norm(n, axis=-1, keepdims=True)))
 
 
 def behind(add, nose):
@@ -213,8 +301,6 @@ def behind(add, nose):
 
 def lettering(add, nose):
     """TRANS AM over the left lights, traced from the photos: millimeters across, height 0..28."""
-    from scipy.interpolate import LinearNDInterpolator
-
     H, UP, FLAT = 28, 5.6, 4.6  # height, and how thick the strokes are
     leg = lambda x, y0=0, y1=H, wide=UP: block(x, y0, x + wide, y1)
     bar = lambda x0, x1, y, high=FLAT: block(x0, y, x1, y + high)
@@ -375,10 +461,11 @@ def wheel(add, x, phase, steer=0.0, near=True):
     rim(put, phase, near)
 
 
-def add_parts(add, nose, edge, heights, old, LIGHTS):
-    lights(add, nose, edge, LIGHTS)
-    badge(add)
-    front(add, nose, LIGHTS)
+def add_parts(add, nose, heights, old, LIGHTS, WAY):
+    skin = Surface(nose)
+    lights(add, skin, LIGHTS, WAY)
+    badge(add, skin)
+    front(add, nose, skin, LIGHTS, WAY)
     behind(add, nose)
     lettering(add, nose)
     arch(add, old["260"], 0)

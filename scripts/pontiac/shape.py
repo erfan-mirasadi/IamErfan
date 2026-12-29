@@ -14,17 +14,19 @@ from pathlib import Path
 
 import numpy as np
 from scipy import sparse
-from scipy.interpolate import CubicSpline, LinearNDInterpolator, PchipInterpolator, RectBivariateSpline
+from scipy.interpolate import CubicSpline, LinearNDInterpolator, PchipInterpolator, RectBivariateSpline, RegularGridInterpolator
 from scipy.sparse.csgraph import connected_components
 from scipy.sparse.linalg import spsolve
 from scipy.spatial import cKDTree
+from shapely.geometry import LineString, box
+from shapely.ops import linemerge, polygonize, unary_union
 
 sys.path.append(str(Path(__file__).parent))
 sys.path.append(str(Path(__file__).parent.parent / "bicycle"))
 import panels
 import solid
 from parts import add_parts
-from skin import Sheet, clip, fold, polygon_distance, soft_outline
+from skin import Sheet, clip, fold, polygon_distance, rounded, soft_outline, tiles
 
 source, work = sys.argv[1:]
 parts = {}
@@ -33,7 +35,8 @@ parts = {}
 def add(material, v, n, f, mirror=True):
     parts.setdefault(material, []).append((v, n, f))
     if mirror:
-        parts[material].append((v * [1, 1, -1], n * [1, 1, -1], f[:, ::-1]))
+        other = np.r_[1, 1, -1, np.ones(v.shape[1] - 3)]  # a stripe has a fourth number, see stripe() in parts.py
+        parts[material].append((v * other, n * [1, 1, -1], f[:, ::-1]))
 
 
 old = panels.read(source)
@@ -66,8 +69,24 @@ ROWS = [
 # the lower part: where it runs seen from above, how far every line of it stands out from there
 LOWER = np.array([(1010, 0), (1002, 50), (993, 110), (962, 270), (937, 430), (914, 570), (884, 684), (842, 749), (781, 781), (705, 780), (640, 790)], float)
 OUT = np.array([(1, 0), (0.985, 0.17), (0.98, 0.19), (0.98, 0.19), (0.985, 0.17), (0.97, 0.22), (0.86, 0.5), (0.6, 0.8), (0.25, 0.97), (0.03, 1), (0, 1)])
-# height and how far it stands out
-FACE = [(366, 0), (353, 1), (348, 6), (344, 13), (337, 16), (305, 24), (275, 31), (267, 31), (259, 26), (232, 11), (210, 5), (201, 2), (195, -6), (192, -24)]
+# height and how far it stands out: a lip like a box. Its top is almost level, its face is flat and
+# leans back a little, both edges are round. Below it goes in again to one more small edge
+FACE = [
+    (366, 0), (360, 0.6), (356.5, 3), (354, 8), (352, 13), (349, 17), (344.5, 19.6), (338, 21), (320, 24.2), (302, 27.4), (294, 28.6),
+    (288.5, 28.4), (284, 26), (281, 21.5), (278, 16), (271, 10.4), (262, 7.2), (258.5, 7.6), (255.5, 8.6), (252.5, 8.4), (249, 7), (240, 6), (225, 5.4), (210, 5), (201, 2), (195, -6), (192, -24),
+]
+# drawn by hand every row wavers by a millimeter or two, and black paint shows that. In front they are
+# one calm curve now
+
+
+def evened(row, k=slice(1, 6)):
+    x, z, *y = np.array(row, float).T
+    for q in (x, *y):
+        q[k] = np.polyval(np.polyfit(z[k], q[k], 2), z[k])
+    return np.stack([x, z, *y], 1)
+
+
+ROWS[4:], LOWER = [evened(row) for row in ROWS[4:]], evened(LOWER)
 for height, far in FACE:
     ROWS.append([(x, z, height) for x, z in LOWER])
 net = np.array(ROWS, float)[:, :, [0, 2, 1]]
@@ -87,12 +106,12 @@ def places(*lists, apart):
     return np.array(out)
 
 
-nose = Sheet(net, 0, 0, along=places(np.linspace(middle, near, 170), np.linspace(near, corner, 40), np.linspace(corner, 1, 40), apart=5e-4), down=places(np.linspace(0, 1, 260), np.linspace(nose.v[8], nose.v[13], 60), np.linspace(nose.v[15], nose.v[-1], 100), apart=1e-3))
+nose = Sheet(net, 0, 0, along=places(np.linspace(middle, near, 170), np.linspace(near, corner, 40), np.linspace(corner, 1, 40), np.linspace(nose.u[2 + 5] * 0.2 + near * 0.8, corner + (1 - corner) * 0.1, 60), apart=5e-4), down=places(np.linspace(0, 1, 260), np.linspace(nose.v[8], nose.v[13], 60), np.linspace(nose.v[15], nose.v[-1], 190), apart=6e-4))
 # the face of the lower part stands out, and ends in a clean edge before the corner
 far = PchipInterpolator(nose.v[len(ROWS) - len(FACE) :], [q[1] for q in FACE], extrapolate=False)(nose.t)
 way = CubicSpline(nose.u[2:], OUT / np.linalg.norm(OUT, axis=1, keepdims=True))(nose.s)
-stands = np.clip((729 - nose.points[..., 2]) / 14, 0, 1)
-stands = stands**2 * (3 - 2 * stands) * np.nan_to_num(far)[:, None]
+stands = np.clip((728 - nose.points[..., 2]) / 20, 0, 1)
+stands = stands**3 * (10 - 15 * stands + 6 * stands**2) * np.nan_to_num(far)[:, None]
 nose.move(np.stack([way[:, 0] * stands, 0 * stands, way[:, 1] * stands], -1))
 SEAM = 704  # where the nose meets the fender
 
@@ -217,60 +236,49 @@ for piece in folds:
     add("paint", *fold(*piece))
 
 # ---------- the holes in the front, seen from ahead: (z, y) ----------
-LIGHTS = soft_outline([(750, 663), (746, 508), (600, 507), (400, 508), (200, 511), (51, 513), (100, 594), (180, 649), (300, 663)], [25, 21, 200, 200, 200, 12, 160, 90, 200])
+LIGHTS, LIGHTS_WAY = rounded([(42, 512), (746, 507), (750, 663), (159, 663)], [13, 18, 26, 150])
 INTAKE = soft_outline([(130, 418), (300, 417), (440, 415), (503, 410), (497, 324), (440, 320), (300, 319), (130, 320)], [18, 100, 60, 16, 20, 60, 100, 22])  # a pocket on each side
 
-def steady(v, n, f, reach=26):
-    """The bumper was drawn by hand: its normals tremble a little, and in what it mirrors that looks
-    like crumpled foil. Every normal becomes the mean of those around it that look the same way."""
-    from scipy.spatial import cKDTree
-
-    corner = v[f]
-    size = np.bincount(f.ravel(), np.linalg.norm(np.cross(corner[:, 1] - corner[:, 0], corner[:, 2] - corner[:, 0]), axis=1).repeat(3), len(v))
-    low = np.flatnonzero((v[:, 0] > 640) & (v[:, 1] < 480))
-    near = low[v[low, 2] < 3 * reach]  # it goes on on the other side of the middle
-    flip = np.array([1, 1, -1])
-    at, area = np.r_[v[low], v[near] * flip], np.r_[size[low], size[near]]
-    # along the bumper further than up and down
-    tree = cKDTree(at * [1, 1, 0.4])
-    now = n.copy()
-    for _ in range(3):
-        around = np.r_[now[low], now[near] * flip]
-        for part in np.array_split(low, max(1, len(low) // 4000)):
-            far, k = tree.query(v[part] * [1, 1, 0.4], 160, distance_upper_bound=2.2 * reach)
-            k = np.where(np.isinf(far), len(at), k)
-            other, weight = np.r_[around, np.zeros((1, 3))][k], np.r_[area, 0][k]
-            same = np.clip((np.einsum("ijk,ik->ij", other, now[part]) - 0.90) / 0.07, 0, 1)
-            n[part] = np.einsum("ij,ijk->ik", weight * same**2 * np.exp(-((np.where(np.isinf(far), 0, far) / reach) ** 2)), other)
-        n[low] /= np.linalg.norm(n[low], axis=1, keepdims=True)
-        now = n.copy()
-    return n
-
-
 v, n, f = nose.mesh()
-raw = n.copy()
-# not at a stroke: above the bumper everything stays as it was
-much = np.clip((470 - v[:, 1]) / 40, 0, 1)[:, None]
-n = steady(v, n, f)
-much = much * np.clip(((n * raw).sum(1, keepdims=True) - 0.975) / 0.015, 0, 1)  # and nothing at the edges
-n = n * much + raw * (1 - much)
-n /= np.linalg.norm(n, axis=1, keepdims=True)
 # near the seam the nose has the same height as the hood
 lift = np.clip((n[:, 1] - 0.55) / 0.2, 0, 1) * np.clip(1 - np.maximum(hood_line(v), 0) / 60, 0, 1) * np.clip((712 - v[:, 2]) / 18, 0, 1) * (v[:, 0] > 700)
 v[:, 1] += (heights.ev(v[:, 0].clip(gx[0], gx[-1]), v[:, 2].clip(0, 716)) - v[:, 1]) * lift**2 * (3 - 2 * lift)
 inside = lambda p, shape: polygon_distance(p[:, [2, 1]], shape)
 only = lambda p, d: np.where(p[:, 0] > 720, d, 60.0)
-HOLE_FOLD = [(2.0, 0.3), (4.6, 1.6), (6.8, 4.0), (8.0, 7.4), (8.3, 12), (8.4, 40)]  # soft: the skin is made of rubber
-TRIM_FOLD = [(0.6, 0.6), (0.8, 3)]
-sheet, nose_folds = cut(v, n, f, [
-    (lambda p: hood_line(p) - 1.9, SEAM_FOLD),
-    (lambda p: p[:, 0] - SEAM - 1.6 + 15 * np.clip((352 - p[:, 1]) / 14, 0, 1) + 47 * np.clip((300 - p[:, 1]) / 6, 0, 1), SEAM_FOLD),
-    (lambda p: only(p, -inside(p, LIGHTS)), TRIM_FOLD),
+HOLE_FOLD = [(2.4, 0.4), (5.6, 2.3), (7.8, 6.6), (8.4, 40)]  # soft: the skin is made of rubber
+NOSE_FOLD = [(1.4, 0.8), (1.8, 14)]
+n[np.abs(v[:, 2]) < 1e-6, 2] = 0  # both halves meet there
+n /= np.linalg.norm(n, axis=1, keepdims=True)
+NOSE_CUTS = [
+    (lambda p: hood_line(p) - 1.9, NOSE_FOLD),
+    (lambda p: p[:, 0] - SEAM - 1.6 + 15 * np.clip((352 - p[:, 1]) / 14, 0, 1) + 47 * np.clip((300 - p[:, 1]) / 6, 0, 1), NOSE_FOLD),
+    (lambda p: only(p, -inside(p, LIGHTS)), []),  # chrome lies on this edge
     (lambda p: only(p, -inside(p, INTAKE)), HOLE_FOLD),
-])
-add("paint", *sheet)
-for piece in nose_folds:
-    add("paint", *fold(*piece))
+]
+# where the cuts run on the unrolled sheet, in millimeters
+points, normals = v.reshape(nose.points.shape), n.reshape(nose.points.shape)
+wide = nose.s * np.linalg.norm(np.diff(points, axis=1), axis=2).sum(1).mean()
+high = nose.t * np.linalg.norm(np.diff(points, axis=0), axis=2).sum(0).mean()
+flat = np.stack(np.meshgrid(wide, high), -1).reshape(-1, 2)
+borders = [box(wide[0], high[0], wide[-1], high[-1]).exterior]
+for line, _ in NOSE_CUTS:
+    q, _, _, edge = clip(np.c_[v, flat], n, f, line(v))
+    pieces = linemerge([LineString(e) for e in np.round(q[edge, 3:], 5) if abs(e[0] - e[1]).max() > 2e-5])
+    for run in getattr(pieces, "geoms", [pieces]):
+        run = np.array(run.simplify(0.04).coords)
+        if np.linalg.norm(run[0] - run[-1]) > 1e-3:  # it ends at the border of the sheet: a little over it
+            run = np.vstack([run[0] + (run[0] - run[1]) * 0.05, run, run[-1] + (run[-1] - run[-2]) * 0.05])
+        borders.append(LineString(run))
+surface = RegularGridInterpolator((high, wide), points)
+stays = lambda q: min(line(surface([[q.y, q.x]]))[0] for line, _ in NOSE_CUTS) > 0
+region = unary_union([piece for piece in polygonize(unary_union(borders)) if stays(piece.representative_point())])
+v, n, f, edge = tiles(wide, high, points, normals, region, halves=[int(np.searchsorted(nose.s, near))])  # the corner is much rounder than the front
+add("nose", v, n, f)
+middles = v[edge].mean(1)
+near_to = np.abs([line(middles) for line, _ in NOSE_CUTS])
+for k, (_, steps) in enumerate(NOSE_CUTS):
+    if steps:
+        add("nose", *fold(v, n, edge[(near_to.argmin(0) == k) & (near_to[k] < 0.8)], steps, even=1))
 
 # ---------- what stays of the old car ----------
 v, n, f = old["260"]
@@ -282,15 +290,15 @@ add("satin", *old["101"], mirror=False)
 add("glass", *old["215"], mirror=False)
 add("steel", *old["212"], mirror=False)
 
-add_parts(add, nose, nose_folds[2], heights, old, LIGHTS)
+add_parts(add, nose, heights, old, LIGHTS, LIGHTS_WAY)
 
 if __name__ == "__main__":
     out, plan, at = [], {}, 0
     whole = {material: solid.joined(pieces) for material, pieces in parts.items()}
     for material, (v, n, f) in whole.items():
-        plan[material] = {"points": len(v), "triangles": len(f), "at": at}
-        out += [np.asarray(v, "<f4").tobytes(), np.asarray(n, "<f4").tobytes(), np.asarray(f, "<u4").tobytes()]
-        at += sum(map(len, out[-3:]))
+        plan[material] = {"points": len(v), "triangles": len(f), "at": at, "across": v.shape[1] > 3}
+        out += [np.asarray(v[:, :3], "<f4").tobytes(), np.asarray(n, "<f4").tobytes(), np.asarray(f, "<u4").tobytes(), np.asarray(v[:, 3:], "<f4").tobytes()]
+        at += sum(map(len, out[-4:]))
         print(f"{material:8s} {len(v):6d} points {len(f):6d} triangles")
     # for pack.mjs
     Path(work, "pontiac.bin").write_bytes(b"".join(out))

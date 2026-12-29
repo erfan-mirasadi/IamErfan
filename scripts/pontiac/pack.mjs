@@ -29,10 +29,10 @@ const plan = JSON.parse(readFileSync(join(work, "pontiac.json")));
 const raw = readFileSync(join(work, "pontiac.bin"));
 
 // the number every material has in the shader (scene/car/carShader.js), and how many millimeters
-// its shape may move
+// its shape may move. 0: built with as few triangles as it needs, all of them stay
 const KINDS = {
-  paint: [0, 0.22], satin: [1, 0.5], black: [2, 1.2], bucket: [3, 0.5], mesh: [3, 0.15], steel: [4, 0.35], rim: [5, 0.4],
-  line: [6, 0.3], rubber: [7, 1], red: [8, 0.3], amber: [9, 0.4], cabin: [10, 5], glass: [11, 0.5], lens: [12, 0.3],
+  paint: [0, 0.24], nose: [0, 0], chrome: [4, 0], stripe: [6, 0], satin: [1, 0.5], black: [2, 1.2], bucket: [3, 0.5], mesh: [3, 0.15], steel: [4, 0.35], rim: [5, 0.4],
+  line: [6, 0.3], rubber: [7, 1], red: [8, 0], amber: [9, 0.4], cabin: [10, 5], glass: [11, 0.5], lens: [12, 0.3],
 };
 const GROUND = -44; // millimeters: the floor under the tires
 // where the camera stands and flies, in millimeters of the car: [from, to], every one with its freedom
@@ -105,13 +105,18 @@ function simplify(position, normal, index, error, light, shift) {
   return new Uint32Array(out);
 }
 
-const parts = Object.entries(plan).map(([name, { points, triangles, at }]) => {
+const parts = Object.entries(plan).map(([name, { points, triangles, at, across }]) => {
   const floats = (from) => new Float32Array(raw.buffer.slice(raw.byteOffset + from, raw.byteOffset + from + points * 12));
   const position = floats(at);
   const normal = floats(at + points * 12);
   const from = raw.byteOffset + at + points * 24;
   const index = new Uint32Array(raw.buffer.slice(from, from + triangles * 12));
   const [kind, error] = KINDS[name];
+  if (!error) {
+    // the gold lines know how far across every point is
+    const side = across ? new Float32Array(raw.buffer.slice(from + triangles * 12, from + triangles * 12 + points * 4)) : undefined;
+    return { name, kind, position, normal, index, side };
+  }
   let fewer = weld(position, normal, index);
   for (const shift of [0, SLICE / 2, SLICE / 4]) fewer = simplify(position, normal, fewer, error, name === "paint" ? 0.012 : 0.004, shift);
   return { name, kind, position, normal, index: fewer };
@@ -170,6 +175,8 @@ const treeOf = (keep) => {
   return new MeshBVH(geometry, { indirect: true, strategy: SAH });
 };
 const solid = treeOf(({ name }) => name !== "glass" && name !== "lens");
+// what lies flat on the paint would darken the few points below it, and with them all that is around
+const shading = treeOf(({ name }) => !["glass", "lens", "chrome", "red", "stripe", "line"].includes(name));
 
 const ray = new Ray();
 const [a, b, c, middle, face, spot] = Array.from({ length: 6 }, () => new Vector3());
@@ -240,7 +247,7 @@ const light = (position, normal, count) => {
       const facing = way.dot(spot);
       if (facing <= 0.02) continue;
       ray.direction.copy(way);
-      const hit = solid.raycastFirst(ray, DoubleSide, 0, 2600);
+      const hit = shading.raycastFirst(ray, DoubleSide, 0, 2600);
       // something far away only takes a part of the light
       const open = hit ? Math.min(hit.distance / 2600, 1) ** 1.5 * 0.6 : 1;
       if (way.y > 0) {
@@ -279,6 +286,7 @@ for (const part of parts) {
     return to;
   };
   const [position, normal] = [pick(part.position), pick(part.normal)];
+  if (part.side) part.side = pick(part.side, 1);
   (groups[part.name] ?? groups.body).push({ ...part, position, normal, light: part.finished ? pick(part.light, 4) : light(position, normal, count), index: part.kept, count });
   console.log(part.name.padEnd(8), String(part.index.length / 3).padStart(7), "->", part.kept.length / 3, "triangles", count, "points");
 }
@@ -291,6 +299,7 @@ for (const [name, list] of Object.entries(groups)) {
     normal.set(part.normal, first * 3);
     color.set(part.light, first * 4);
     if (!part.finished) for (let i = 0; i < part.count; i++) color[(first + i) * 4 + 2] = part.kind * 20;
+    if (part.side) part.side.forEach((v, i) => (color[(first + i) * 4 + 3] = v * 255));
     for (const v of part.index) index.push(v + first);
     first += part.count;
   }
