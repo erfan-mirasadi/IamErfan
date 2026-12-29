@@ -6,8 +6,6 @@ import { hertz, pluckString, tuneStrings } from "./strings";
 // from the left or the right when they look around. While the house is a drawing the music is one
 // too: thin, like out of a small radio. Everybody else only reads `heard`.
 
-/** What plays, and whose it is: written beside the button (MusicSwitch.jsx). */
-export const SONG = { name: "Roscoe", by: "Midlake" };
 const TRACK = [
   { src: "/music/roscoe.webm", type: "audio/webm; codecs=opus" },
   { src: "/music/roscoe.m4a", type: "audio/mp4" },

@@ -241,6 +241,7 @@ html.js .drawn[data-state="wait"] .drawn-lines, .drawn[data-state="wave"] .drawn
 }
 .below { display: flex; flex-wrap: wrap; gap: 4px 28px; padding: 40px calc(var(--instrument) + var(--edge) + 40px) calc(var(--edge) + 6px) var(--side); font-size: 16px; }
 .below a { display: inline-block; padding: 8px 0; text-decoration: none; }
+.below span { flex-basis: 100%; padding: 8px 0; color: var(--quiet); }
 
 /* ---------- one project, one article ---------- */
 .head { padding: clamp(28px, 6vw, 96px) var(--side) clamp(28px, 4vw, 60px); }
