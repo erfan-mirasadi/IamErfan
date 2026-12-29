@@ -197,6 +197,7 @@ const fragmentHead = /* glsl */ `
   }
 
   #define PAINT_AT_NIGHT 0.3
+  #define OPEN_SIDE 0.35
   #define GOLD_FLAKES mix( 1.3, 0.6, uFacadeNight )
 
   float ggx( float nh, float a ) {
@@ -453,7 +454,7 @@ const fragmentShader = /* glsl */ `
     // gold print is full of tiny flakes: some of them always look at the light
     if ( kind == 6 ) result += color * ( 1.0 - hair ) * GOLD_FLAKES * luminance( uSkyLight );
     if ( letters ) result += vec3( 1.0, 0.99, 0.97 ) * luminance( uSkyLight );
-    if ( kind == 3 ) result += vec3( 0.055 ) * luminance( uSkyLight ) * smoothstep( 0.6, 0.95, n.z ) * ( 1.0 - 0.6 * uFacadeNight ); // the worn edge of the mesh
+    if ( kind == 3 ) result += vec3( 0.12 ) * luminance( uSkyLight ) * smoothstep( 0.6, 0.95, n.z ) * ( 1.0 - 0.6 * uFacadeNight ); // the worn edge of the mesh
 
     // what it mirrors
     float facing = saturate( dot( n, v ) );
@@ -469,12 +470,17 @@ const fragmentShader = /* glsl */ `
     float fresnel = pow( 1.0 - facing, 5.0 );
     vec3 f0 = mix( vec3( 0.04 ), color, metal );
     vec3 shine = ( f0 + ( 1.0 - f0 ) * fresnel * ( 1.0 - rough ) ) * ( 1.0 - 0.6 * enamel );
-    // black paint stays black, however bright the wall beside it is
-    if ( metal < 0.2 ) house = 0.2;
+    // black paint stays black, however bright the wall beside it is. By day the sides need more of
+    // it, what they mirror is all that shows their shape. But not where one looks along them
+    if ( metal < 0.2 ) house = mix( 0.2, 0.62, smoothstep( 0.7, 0.25, n.z ) * smoothstep( 0.12, 0.42, facing ) * ( 1.0 - uFacadeNight ) );
     #ifdef GLASS
       soft = max( soft, 0.11 ); // it is bent and far away: no single branch in it
     #endif
     vec3 around1 = around( vPlace + n * 0.01, mirror, soft );
+    // the open sky over the water next to the yard, and once more in the wet boards: long soft lines
+    // along every edge of the side
+    float line1 = exp( - pow2( ( mirror.y - 0.20 ) / ( 0.15 + soft ) ) ) + 0.6 * exp( - pow2( ( mirror.y + 0.30 ) / ( 0.20 + soft ) ) );
+    around1 += uSkyLight * OPEN_SIDE * line1 * smoothstep( 0.1, 0.75, mirror.x ) * smoothstep( 0.6, 0.2, n.z ) * ( 1.0 - uFacadeNight );
     // a camera sees black paint black: the blue of the sky is weaker in it. Gold stays gold
     around1 = mix( vec3( luminance( around1 ) ), around1, metal > 0.0 ? 0.3 : mix( 0.35, 0.7, uFacadeNight ) );
     if ( kind == 4 && ! wheel ) {
@@ -498,8 +504,8 @@ const fragmentShader = /* glsl */ `
     // the evening light and the house around it would turn everything black on the car into brown
     if ( kind == 0 || kind == 1 || kind == 2 || kind == 3 || kind == 7 ) result = mix( result, luminance( result ) * ( kind == 7 ? vec3( 1.03, 1.0, 0.95 ) : vec3( 0.94, 0.99, 1.08 ) ), ( kind == 7 ? 0.9 : 0.5 ) * ( 1.0 - uFacadeNight ) * ( 1.0 - min( metal * 1.9, 1.0 ) ) );
     // the gaps in front of the hood and in front of the wing
+    if ( kind <= 2 ) result *= 1.0 - 0.9 * smoothstep( 0.35, 1.1, spread ); // a fold thinner than a pixel would be a dotted line
     if ( kind == 0 ) {
-      result *= 1.0 - 0.9 * smoothstep( 0.35, 1.1, spread ); // a fold thinner than a pixel would be a dotted line
       float side = abs( vMeters.z );
       float hood = vMeters.x - ( 0.884 + side * ( - 0.0207 + side * ( - 0.9605 + side * ( 2.9224 + side * ( - 3.7851 + side * 1.7559 ) ) ) ) );
       float wing = vMeters.x - ${(SEAM / 1000).toFixed(3)};
@@ -509,7 +515,7 @@ const fragmentShader = /* glsl */ `
       result *= 1.0 - 0.9 * ( side < 0.66 ? line.x * step( 0.68, vMeters.y ) : line.y * step( 0.352, vMeters.y ) );
     }
     // deep in the wheel arch there is nothing to mirror, and rubber never shines
-    if ( kind > 0 && kind <= 3 && abs( vMeters.x ) < 0.6 && vMeters.y < 0.6 && abs( vMeters.z ) > 0.4 && abs( vMeters.z ) < 0.8 ) result *= 0.12;
+    if ( kind > 0 && kind <= 3 && abs( vMeters.x ) < 0.6 && vMeters.y < 0.6 && abs( vMeters.z ) > 0.4 ) result *= mix( 0.12, 1.0, smoothstep( 0.76, 0.81, abs( vMeters.z ) ) * smoothstep( 0.45, 0.1, n.z ) );
     if ( kind == 1 && vMeters.x > 0.7 ) result *= 0.4; // the box of the headlights
     if ( kind == 7 ) result /= 1.0 + 4.0 * luminance( result );
 
