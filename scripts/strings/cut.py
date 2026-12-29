@@ -19,10 +19,10 @@ from scipy.signal import butter, sosfiltfilt
 RATE = 44100
 # name: recording, where to look for the stroke, seconds it may ring
 NOTES = {
-    "c3-soft": ("c3soft.wav", 0.0, 2.4),  # Down Motion (C3, Piano), its first stroke
     "c3": ("c3strong.wav", 0.0, 2.6),  # Forte (C3)
     "c3-open": ("c4.wav", 0.0, 2.4),  # String #03
     "g3": ("g4.wav", 0.0, 2.2),  # String #02
+    "bb3": ("bb3.wav", 0.0, 2.0),  # Forte (Bb3)
     "c4": ("c5.wav", 0.0, 2.6),  # String #01
     "eb4": ("eb4.wav", 0.0, 1.7),  # Down Motion (Eb4)
     "ab4": ("ab4.wav", 0.0, 2.1),  # Forte (Ab4)

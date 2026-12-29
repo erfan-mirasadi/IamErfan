@@ -4,10 +4,10 @@
 
 // the file and how high it really sounds
 const RECORDINGS = [
-  ["c3-soft", 130.8],
   ["c3", 130.9],
   ["c3-open", 130.8],
   ["g3", 195.7],
+  ["bb3", 232.6],
   ["c4", 261.4],
   ["eb4", 310.7],
   ["ab4", 412.3],
@@ -16,9 +16,9 @@ const RECORDINGS = [
 const LEVEL = 0.8;
 const REACH = 4.2; // semitones: a recording further away than this no longer sounds like a tar
 
-// Chahargah on C, which is what a tar tuned do-sol-do is made for. In cents: the second and the sixth
-// note lie between the keys of a piano.
-const MODE = [0, 134, 390, 500, 700, 834, 1090];
+// Abu Ata: the scale of Shur on G, but everything circles around the C, which is the open high string of
+// a tar tuned do-sol-do. In cents above C. The A lies between the keys of a piano.
+const MODE = [0, 200, 300, 500, 700, 840, 1000];
 const LOWEST = 130.8;
 /** How high a step of the scale sounds: 0 is the deep C, 4 the G above it, 7 the next C. */
 export const hertz = (step) => LOWEST * 2 ** (Math.floor(step / 7) + MODE[((step % 7) + 7) % 7] / 1200);
