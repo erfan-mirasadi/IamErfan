@@ -8,7 +8,7 @@ export const GOOGLE = {
   analytics: "", // Analytics > Data stream > Measurement ID, "G-..."
 };
 // what it is comes before whose it is: people ask for "a 3D portfolio in Three.js", not for a name
-export const TITLE = "Award-winning 3D Portfolio in Three.js & WebGL | Erfan Mirasadi";
+export const TITLE = "Immersive 3D Portfolio in Three.js & WebGL | Erfan Mirasadi";
 export const DESCRIPTION =
   "An immersive 3D portfolio website you walk through: one house, one scroll, day and night. Built in Three.js, React Three Fiber and WebGL. Web Design Awards winner 2025.";
 export const PREVIEW = {
