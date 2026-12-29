@@ -73,6 +73,8 @@ for (const material of model.materials.filter(({ name }) => LEAVES.test(name))) 
 const { gate, later } = JSON.parse(readFileSync(new URL("picture-order.json", import.meta.url)));
 const order = [...gate, ...later];
 const DROP = 1024; // bytes: a smaller one is not worth a request of its own, it travels with the shape
+// The two cactus plants came with the same picture, only saved twice: 22 MB on the graphics card for nothing.
+const TWINS = { "64fbaf13d8": "31f9f6c7c4.webp" };
 const travels = model.images.map(({ mimeType, bufferView }) => mimeType === "image/png" && bytesOf(bufferView).length < DROP);
 const pictures = model.images.flatMap((image, index) => {
   if (travels[index]) return [];
@@ -86,7 +88,8 @@ const pictures = model.images.flatMap((image, index) => {
   const name = `${id}.${image.mimeType === "image/jpeg" ? "jpg" : "webp"}`;
   return { index, image, bytes, name, early, place: !early && place < 0 ? order.length : place };
 });
-const nameOf = new Map(pictures.map(({ index, name }) => [index, name]));
+const nameOf = new Map(pictures.map(({ index, name }) => [index, TWINS[name.split(".")[0]] ?? name]));
+const isTwin = ({ name }) => TWINS[name.split(".")[0]] && pictures.some((other) => other.name === TWINS[name.split(".")[0]]);
 pictures.sort((a, b) => a.place - b.place || a.index - b.index);
 
 const folder = join(repo, "public/textures/house");
@@ -97,7 +100,7 @@ for (const { index, image, bytes, name, early } of pictures) {
   const [size, quality] = STAND_IN[leaves.has(index) ? "leaves" : early ? "window" : "rooms"];
   const small = sharp(bytes).resize(size, size, { fit: "fill" });
   blurs.set(image.bufferView, await (image.mimeType === "image/jpeg" ? small.jpeg({ quality }) : small.webp({ quality, alphaQuality: 90 })).toBuffer());
-  writeFileSync(join(folder, name), bytes);
+  if (!isTwin({ name })) writeFileSync(join(folder, name), bytes);
 }
 for (const texture of model.textures) {
   const name = nameOf.get(texture.extensions?.EXT_texture_webp?.source ?? texture.source);
@@ -297,7 +300,7 @@ for (const [name, nodes] of Object.entries(files)) {
 
 const list = (some) => some.map(({ name, bytes }) => [name, bytes.length]);
 const light = ["light-day-yard.webp", "light-lamps-yard.webp"].map((name) => [name, statSync(join(repo, "public/textures", name)).size]);
-const [early, late] = [true, false].map((is) => list(pictures.filter((picture) => picture.early === is)));
+const [early, late] = [true, false].map((is) => list(pictures.filter((picture) => picture.early === is && !isTwin(picture))));
 writeFileSync(
   join(repo, "src/components/portfolio3d/loading/pictures.data.json"),
   `${JSON.stringify({ version, size, light, early, late })}\n`,
