@@ -55,7 +55,7 @@ export const PROJECTS = [
     title: "Sably: a Persian Shop for Digital Subscriptions",
     description:
       "Case study of Sably: a right to left shop for digital subscriptions whose prices follow a moving exchange rate on their own, with an admin panel behind it.",
-    lead: "One place to buy and manage digital subscriptions, in Persian. Prices follow a moving exchange rate on their own, and disappear when they can no longer be trusted.",
+    lead: "One place to buy and manage digital subscriptions, in Persian. Prices follow a moving exchange rate on their own.",
     short: "One place to buy and manage digital subscriptions, in Persian, with prices that follow the exchange rate on their own.",
     facts: {
       "What I did": "Design and code of the shop and of the admin panel behind it",
