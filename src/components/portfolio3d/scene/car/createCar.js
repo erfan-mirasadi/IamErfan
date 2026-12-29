@@ -35,7 +35,8 @@ export function createCar(house, car, sky) {
   group.scale.setScalar(METER);
   const materials = createCarMaterials();
   for (const name of ["body", "lens", "glass"]) {
-    const mesh = car.scene.getObjectByName(`pontiac-${name}`);
+    // a copy: React may build this twice, and then the parts have to be there again
+    const mesh = car.scene.getObjectByName(`pontiac-${name}`).clone();
     mesh.material = materials[name];
     mesh.castShadow = mesh.receiveShadow = false; // its shadow is written into the floor, see carGround.js
     mesh.frustumCulled = false;

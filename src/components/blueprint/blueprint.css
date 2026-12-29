@@ -440,6 +440,7 @@
   transition: opacity 0.3s;
 }
 .bp-plan:not([data-view="loading"]) .bp-plan-percent { opacity: 0; }
+.bp-close ~ .bp-plan .bp-plan-percent { opacity: 0; } /* the button to try again stands there then */
 .bp-plan-room {
   position: absolute;
   min-height: 44px;
