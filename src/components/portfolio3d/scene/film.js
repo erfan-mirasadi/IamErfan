@@ -5,15 +5,12 @@ import {
   BloomEffect,
   EffectComposer,
   EffectPass,
-  HueSaturationEffect,
-  NoiseEffect,
   RenderPass,
-  ToneMappingEffect,
-  ToneMappingMode,
-  VignetteEffect,
 } from "postprocessing";
 import { HalfFloatType, NoToneMapping } from "three";
-import { chosenLook } from "./LookEffect";
+import { HazeEffect } from "./HazeEffect";
+import { LookEffect } from "./LookEffect";
+import { theLook } from "./looks";
 import { MotionBlurEffect } from "./MotionBlurEffect";
 
 // One broken pixel (infinite: the sun exactly on polished metal, or not a number) is spread
@@ -45,21 +42,15 @@ export function useFilm(blueprint) {
     const motionBlur = new MotionBlurEffect();
     const bloom = new BloomEffect({ blendFunction: BlendFunction.ADD, intensity: 0.25 });
     keepBloomSane(bloom.luminancePass.fullscreenMaterial);
-    // film-like: bright things roll off softly instead of clipping to flat white
-    const toneMapping = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
-    const color = new HueSaturationEffect({ saturation: 0.14 });
-    const noise = new NoiseEffect({ blendFunction: BlendFunction.COLOR_DODGE });
-    noise.blendMode.opacity.value = 0.04;
-    const vignette = new VignetteEffect({ offset: 0.1, darkness: 0.9 });
-    const look = chosenLook();
-    const developed = look ? [look] : [toneMapping, color, noise, vignette];
+    const look = new LookEffect(theLook());
+    const haze = theLook().air ? new HazeEffect(theLook()) : null;
 
     // multisampling: smooth edges, paid for by the lights and the refraction pass that are gone
     const composer = new EffectComposer(gl, { multisampling: 4, frameBufferType: HalfFloatType });
     composer.addPass(new RenderPass(scene, camera));
     // the blueprint comes last, so the drawing keeps its exact colour
-    composer.addPass(new EffectPass(camera, motionBlur, bloom, ...developed, blueprint));
-    return { composer, motionBlur, bloom, vignette, look };
+    composer.addPass(new EffectPass(camera, ...[motionBlur, haze, bloom, look, blueprint].filter(Boolean)));
+    return { composer, motionBlur, haze, bloom, look };
   }, [gl, scene, camera, blueprint]);
 
   // the composer only resizes its buffers when it is told to: without `dpr` here a lower

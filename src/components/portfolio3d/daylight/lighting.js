@@ -40,8 +40,6 @@ export const NIGHT = {
   fill: ["#555a80", 0.5],
   // the sunbeam through the window turns into a moonbeam
   beam: ["#86a2ff", 0.09],
-  bloom: 0.32, // a touch more than by day: screens and lamps glow, nothing blows out
-  vignette: 0.97,
   background: 0.12, // the sunset sky, covered by the night sky dome anyway
   environment: 0.32, // reflections and ambient light from the sky
 };

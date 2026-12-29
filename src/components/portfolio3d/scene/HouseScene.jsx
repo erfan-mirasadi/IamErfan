@@ -8,8 +8,9 @@ import { useSharpness } from "./useSharpness";
 import { startEarly } from "../loading/earlyStart";
 import { HOUSE_AT } from "../place";
 import { daylight } from "../daylight/daylight";
-import { ADAPT, NIGHT, SUN, adapted, blendInto, captureDay, mix } from "../daylight/lighting";
+import { ADAPT, NIGHT, SUN, adapted, blendInto, captureDay } from "../daylight/lighting";
 import { setRooms } from "../daylight/bakedLight";
+import { at, tinted } from "./looks";
 import { createSunBeam } from "../daylight/createSunBeam";
 
 const BEAM = { color: "#ffc98a", strength: 0.16 };
@@ -20,7 +21,7 @@ const SUN_POSITION = SUN.aim.map((v, i) => v + (SUN.from[i] / SUN_LENGTH) * SUN.
 export default function HouseScene({ blueprint }) {
   useSharpness();
   const film = useFilm(blueprint);
-  const { motionBlur, bloom, vignette, look } = film;
+  const { motionBlur, haze, bloom, look } = film;
 
   // day <-> night for the house lights and post effects: colors and intensities only
   // (uniforms), never adding or hiding a light, so nothing has to recompile
@@ -37,6 +38,7 @@ export default function HouseScene({ blueprint }) {
   const appliedRef = useRef({ night: -1, adaptation: 1 });
   useFrame(({ camera }) => {
     motionBlur.camera = camera;
+    haze?.look(camera);
     const { night, houseZ } = daylight;
     const adaptation = adapted(houseZ, ADAPT.sun);
     if (night === appliedRef.current.night && adaptation === appliedRef.current.adaptation) return;
@@ -51,8 +53,6 @@ export default function HouseScene({ blueprint }) {
         sun: captureDay(sun.color, sun.intensity),
         fill: captureDay(fill.color, fill.intensity),
         beam: captureDay(beamLook.color.value, beamLook.opacity.value),
-        bloom: bloom.intensity,
-        vignette: vignette.darkness,
       };
     }
     const day = dayRef.current;
@@ -61,13 +61,18 @@ export default function HouseScene({ blueprint }) {
     sun.intensity = blendInto(sun.color, day.sun, NIGHT.sun, night) * adaptation;
     fill.intensity = blendInto(fill.color, day.fill, NIGHT.fill, night);
     beamLook.opacity.value = blendInto(beamLook.color.value, day.beam, NIGHT.beam, night);
-    bloom.intensity = mix(day.bloom, NIGHT.bloom, night);
-    vignette.darkness = mix(day.vignette, NIGHT.vignette, night);
-    if (look) {
-      look.expose(night, (ADAPT.sun - adaptation) / (ADAPT.sun - 1));
-      bloom.intensity = mix(...look.settings.bloom, night);
-      setRooms(look.settings);
-    }
+    for (const light of [sun, fill]) light.color.fromArray(tinted("sun", light.color.toArray(), night));
+
+    const yard = (ADAPT.sun - adaptation) / (ADAPT.sun - 1);
+    look.expose(night, yard);
+    haze?.settle(night, yard);
+    bloom.intensity = at(look.settings.bloom, night);
+    setRooms({
+      surface: look.settings.surface,
+      depth: at(look.settings.depth, night),
+      strips: tinted("strips", [1, 1, 1], night),
+      halo: tinted("halo", [1, 1, 1], night),
+    });
   });
 
   // with the lights in place the shaders can be made

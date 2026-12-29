@@ -24,11 +24,17 @@ const uniforms = {
 /**
  * surface: how much of the fine grain and the scratches one sees on everything in the rooms.
  * depth: how much darker a corner is than the light that was baked for it, 0 = not at all.
+ * strips: the colour of the light strips, halo: of the light behind the wall outside.
  */
-export function setRooms({ surface, depth }) {
+export function setRooms({ surface, depth, strips, halo }) {
   uniforms.uSurface.value = surface;
   uniforms.uDepth.value = depth;
+  shining.strips = strips;
+  for (const [material, color] of shining.materials) material.emissive.fromArray(color.map((value, i) => value * strips[i]));
+  shining.halo ??= facadeUniforms.uHaloColor.value.toArray();
+  facadeUniforms.uHaloColor.value.fromArray(shining.halo.map((value, i) => value * halo[i]));
 }
+const shining = { materials: new Map(), strips: [1, 1, 1], halo: null };
 
 // stored as 8 bit logarithms: the same precision in a dark corner and next to a window
 const decode = /* glsl */ `
@@ -218,7 +224,8 @@ const ANISOTROPY = 2;
 // Screens came with a glow of 5 and light strips with 50. What they give to the room is baked,
 // so here they only have to look bright: closer to white they lose their color and their
 // edges turn jagged.
-const glowOf = (intensity) => (intensity > 10 ? 3.6 : Math.min(intensity, 2.6));
+const STRIP = 10;
+const glowOf = (intensity) => (intensity > STRIP ? 3.6 : Math.min(intensity, 2.6));
 
 const STICKERS = "KB3D_CPI_DecalGraphics";
 const OPAQUE = { value: 1 };
@@ -281,6 +288,10 @@ export function bakedVariant(source, { light, zone }) {
   const material = plainCopy(source);
   material.name = source.name;
   material.emissiveIntensity = glowOf(source.emissiveIntensity);
+  if (source.emissiveIntensity > STRIP) {
+    shining.materials.set(material, source.emissive.toArray());
+    material.emissive.fromArray(source.emissive.toArray().map((value, i) => value * shining.strips[i]));
+  }
   sources.set(material, source);
   material.userData.attributes = inMap ? ["uv1"] : ["_bakedday", "_bakedlamp"];
   material.defines = {

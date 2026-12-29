@@ -1,11 +1,11 @@
 import { BlendFunction, Effect } from "postprocessing";
 import { Uniform, Vector3 } from "three";
 import { mix } from "../daylight/lighting";
+import { at } from "./looks";
 
 // The last step of a real photo: the light that went through the lens lands on film, and somebody
 // develops it. The curve is AgX: bright things lose their colour on the way to white like they do
-// for an eye, instead of turning into flat yellow or orange. It takes the
-// place of the tone mapping, the saturation, the noise and the vignette.
+// for an eye, instead of turning into flat yellow or orange.
 const fragmentShader = /* glsl */ `
   uniform vec3 uGain; // exposure and white balance
   uniform vec3 uShadows; // the colour of dark things, around 1
@@ -16,6 +16,9 @@ const fragmentShader = /* glsl */ `
   uniform float uBlack; // how grey the deepest black is
   uniform float uFalloff; // how much less light a lens lets through to its corners
   uniform float uGrain;
+  uniform float uSingle; // how much of it has only one colour
+  uniform vec3 uHue;
+  uniform float uKeep; // how much of the warm lights is left out of that
 
   const mat3 IN = mat3(
     vec3( 0.856627153315983, 0.137318972929847, 0.11189821299995 ),
@@ -51,6 +54,11 @@ const fragmentShader = /* glsl */ `
     float warm = max( color.r - color.b, 1e-4 );
     color.g += uGold * smoothstep( 0.1, 0.5, bright ) * max( color.r - color.g, 0.0 ) * clamp( ( color.g - color.b ) / warm, 0.0, 1.0 );
     color *= mix( uShadows, uLights, smoothstep( 0.05, 0.75, bright ) );
+    #ifdef SINGLE
+      vec3 one = pow( vec3( clamp( dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ), 0.0, 1.0 ) ), uHue );
+      float lamp = smoothstep( 0.06, 0.35, color.r - color.b ); // a lamp in the fog
+      color = mix( color, one, uSingle * ( 1.0 - uKeep * lamp ) );
+    #endif
     color = uBlack + color * ( 1.0 - uBlack );
     // grain sits in the middle tones, black and white stay clean
     float noise = fract( 52.9829189 * fract( dot( gl_FragCoord.xy + 61.0 * fract( time * 7.31 ), vec2( 0.06711056, 0.00583715 ) ) ) )
@@ -62,46 +70,25 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
-/**
- * Developed like an analog film: soft blacks, warm lights, a little grain.
- * Two values: [day, night]. outside: how much longer the yard is exposed than the rooms.
- * surface, depth: see setRooms() in daylight/bakedLight.js.
- */
-const FILM = {
-  gain: [[1.45, 1.47, 1.39], [2.1, 2.07, 1.92]],
-  outside: [1.7, 1.08],
-  contrast: [1.62, 1.75],
-  saturation: 1.14,
-  gold: 0.35,
-  falloff: 0.9,
-  grain: 0.03,
-  black: [0.03, 0.02],
-  shadows: [0.97, 1, 1.06],
-  lights: [1.03, 1, 0.93],
-  bloom: [0.5, 0.28],
-  surface: 0.4,
-  depth: 0.5,
-};
-/** ?look=0 in the address shows the picture without it, to compare: null then. */
-export function chosenLook() {
-  return new URLSearchParams(window.location.search).get("look") === "0" ? null : new LookEffect(FILM);
-}
-
-class LookEffect extends Effect {
+export class LookEffect extends Effect {
   constructor(look) {
     const vector = (value) => new Uniform(new Vector3(...value));
     super("LookEffect", fragmentShader, {
       blendFunction: BlendFunction.SRC,
+      defines: new Map(look.single ? [["SINGLE", "1"]] : []),
       uniforms: new Map([
         ["uGain", vector(look.gain[0])],
-        ["uShadows", vector(look.shadows)],
-        ["uLights", vector(look.lights)],
+        ["uShadows", vector(look.shadows[0])],
+        ["uLights", vector(look.lights[0])],
         ["uContrast", new Uniform(look.contrast[0])],
         ["uSaturation", new Uniform(look.saturation)],
         ["uBlack", new Uniform(look.black[0])],
         ["uGold", new Uniform(look.gold)],
         ["uFalloff", new Uniform(look.falloff)],
         ["uGrain", new Uniform(look.grain)],
+        ["uSingle", new Uniform(0)],
+        ["uHue", vector([1, 1, 1])],
+        ["uKeep", new Uniform(0)],
       ]),
     });
     this.settings = look;
@@ -109,10 +96,22 @@ class LookEffect extends Effect {
 
   /** night, yard: 0..1 */
   expose(night, yard) {
-    const { gain, outside, contrast, black } = this.settings;
-    const open = mix(1, mix(...outside, night), yard);
-    this.uniforms.get("uGain").value.fromArray(gain[0].map((value, i) => mix(value, gain[1][i], night) * open));
-    this.uniforms.get("uContrast").value = mix(...contrast, night);
-    this.uniforms.get("uBlack").value = mix(...black, night);
+    const { gain, outside, contrast, black, shadows, lights, single, hue, keep } = this.settings;
+    const set = (name, values) => {
+      const uniform = this.uniforms.get(name);
+      const now = at(values, night);
+      if (uniform.value.isVector3) uniform.value.fromArray(now);
+      else uniform.value = now;
+    };
+    set("uGain", gain);
+    this.uniforms.get("uGain").value.multiplyScalar(mix(1, at(outside, night), yard));
+    set("uContrast", contrast);
+    set("uBlack", black);
+    set("uShadows", shadows);
+    set("uLights", lights);
+    if (!single) return;
+    set("uSingle", single);
+    set("uHue", hue);
+    set("uKeep", keep);
   }
 }

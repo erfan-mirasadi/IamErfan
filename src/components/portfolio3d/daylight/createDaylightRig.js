@@ -3,6 +3,7 @@ import { ADAPT, BAKED, NIGHT, adapted, mix, mixAll } from "./lighting";
 import { createRoomReflections, placeBakedLight, setBakedLight } from "./bakedLight";
 import { createNightSky } from "./createNightSky";
 import { takeReflections } from "../loading/earlyStart";
+import { tinted } from "../scene/looks";
 
 const SMOOTHING = 0.35; // seconds: the switch starts at once and settles in about a second
 const PEEK = 0.45; // how far the light leans over while the pointer is on the switch
@@ -23,8 +24,8 @@ export function createDaylightRig(gl, house) {
   const applyBaked = (night) => {
     const { dayLayer, lampLayer } = BAKED;
     setBakedLight(
-      mixAll(dayLayer.day, dayLayer.night, night),
-      mixAll(lampLayer.day, lampLayer.night, night),
+      tinted("sky", mixAll(dayLayer.day, dayLayer.night, night), night),
+      tinted("lamps", mixAll(lampLayer.day, lampLayer.night, night), night),
     );
     reflections.update();
   };
