@@ -215,10 +215,7 @@ export default function Interface({ activeStep, ready, failed, sizes }) {
       {phase === "real" && step === LAST_ROOM.id && arrived && !open && !map && <Onward />}
       {contact && (
         <section className="bp-contact" aria-label="Contact">
-          <p>
-            Erfan Mirasadi
-            <span>Next time, use the door. These four are open.</span>
-          </p>
+          <p>Erfan Mirasadi</p>
           {CONTACT.map(({ name, url }) => (
             <a key={name} data-ui href={url} target="_blank" rel="noopener noreferrer">
               {name}
