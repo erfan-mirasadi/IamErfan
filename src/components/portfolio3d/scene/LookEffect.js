@@ -17,6 +17,7 @@ const fragmentShader = /* glsl */ `
   uniform float uFalloff; // how much less light a lens lets through to its corners
   uniform float uGrain;
   uniform float uMute; // how much is left of the weak colours, the strong ones stay
+  uniform float uReach; // up to which brightness
   uniform float uTeal; // how far blue goes to green
 
   const mat3 IN = mat3(
@@ -55,7 +56,8 @@ const fragmentShader = /* glsl */ `
     #ifdef GRADED
       float top = max( max( color.r, color.g ), max( color.b, 1e-4 ) );
       float strong = 1.0 - min( min( color.r, color.g ), color.b ) / top;
-      color = mix( vec3( bright ), color, mix( uMute, 1.0, smoothstep( 0.3, 0.75, strong ) ) );
+      float weak = ( 1.0 - smoothstep( 0.3, 0.75, strong ) ) * ( 1.0 - smoothstep( 0.5 * uReach, uReach, bright ) );
+      color = mix( vec3( bright ), color, 1.0 - weak * ( 1.0 - uMute ) );
       color += vec3( - 0.1, 0.2, - 0.3 ) * max( color.b - color.r, 0.0 ) * uTeal;
     #endif
     color *= mix( uShadows, uLights, smoothstep( 0.05, 0.75, bright ) );
@@ -77,7 +79,7 @@ export class LookEffect extends Effect {
       defines: new Map(look.mute ? [["GRADED", "1"]] : []),
       uniforms: new Map([
         ...["uGain", "uShadows", "uLights", "uBlack"].map((name) => [name, new Uniform(new Vector3(1, 1, 1))]),
-        ...["uContrast", "uSaturation", "uGold", "uFalloff", "uGrain", "uMute", "uTeal"].map((name) => [name, new Uniform(1)]),
+        ...["uContrast", "uSaturation", "uGold", "uFalloff", "uGrain", "uMute", "uReach", "uTeal"].map((name) => [name, new Uniform(1)]),
       ]),
     });
     this.settings = look;

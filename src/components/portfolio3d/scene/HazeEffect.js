@@ -10,7 +10,9 @@ const fragmentShader = /* glsl */ `
   uniform vec3 uLow;
   uniform vec3 uHigh;
   uniform vec2 uAir; // how much in a metre, and from how many metres on
-  uniform float uCover;
+  uniform float uCover; // how much of the sky it hides high up
+  uniform float uFade; // how high that is
+  uniform vec2 uBand; // where the lower colour ends and the higher one begins
 
   void mainImage( const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor ) {
     vec3 color = inputColor.rgb;
@@ -19,9 +21,9 @@ const fragmentShader = /* glsl */ `
     float far = length( way );
     float up = way.y / far;
     float air = depth > 0.99999
-      ? mix( 1.0, uCover, smoothstep( 0.0, 0.45, up ) )
+      ? mix( 1.0, uCover, smoothstep( 0.0, uFade, up ) )
       : 1.0 - exp( - max( far - uAir.y, 0.0 ) * uAir.x );
-    outputColor = vec4( mix( color, mix( uLow, uHigh, smoothstep( 0.0, 0.55, up ) ), air ), inputColor.a );
+    outputColor = vec4( mix( color, mix( uLow, uHigh, smoothstep( uBand.x, uBand.y, up ) ), air ), inputColor.a );
   }
 `;
 
@@ -37,6 +39,8 @@ export class HazeEffect extends Effect {
         ["uHigh", new Uniform(new Vector3())],
         ["uAir", new Uniform(new Vector2(0, 1.5))],
         ["uCover", new Uniform(0)],
+        ["uFade", new Uniform(0.45)],
+        ["uBand", new Uniform(new Vector2(...(air.band ?? [0, 0.55])))],
       ]),
     });
     this.settings = air;
@@ -44,11 +48,12 @@ export class HazeEffect extends Effect {
 
   /** night, yard: 0..1 */
   settle(night, yard) {
-    const { low, high, outside, inside, cover } = this.settings;
-    this.uniforms.get("uLow").value.fromArray(at(low, night));
-    this.uniforms.get("uHigh").value.fromArray(at(high, night));
+    const { low, high, outside, inside, cover, fade = 0.45 } = this.settings;
+    this.uniforms.get("uLow").value.fromArray(at(low, night, yard));
+    this.uniforms.get("uHigh").value.fromArray(at(high, night, yard));
     this.uniforms.get("uAir").value.x = at({ rooms: inside, yard: outside }, night, yard);
-    this.uniforms.get("uCover").value = at(cover, night);
+    this.uniforms.get("uCover").value = at(cover, night, yard);
+    this.uniforms.get("uFade").value = at(fade, night, yard);
   }
 
   look(camera) {

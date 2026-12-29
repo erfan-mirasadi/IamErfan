@@ -57,7 +57,8 @@ export function useFilm(blueprint) {
     const motionBlur = new MotionBlurEffect();
     const bloom = new BloomEffect({ blendFunction: BlendFunction.ADD, intensity: 0.25 });
     keepBloomSane(bloom.luminancePass.fullscreenMaterial);
-    const { gain, air } = theLook();
+    const { gain, air, glow } = theLook();
+    if (glow) bloom.setFragmentShader(bloom.getFragmentShader().replace("* intensity", `* intensity * vec3( ${glow.map((value) => value.toFixed(3)).join(", ")} )`));
     const haze = air ? new HazeEffect(air) : null;
     const look = gain ? new LookEffect(theLook()) : null;
     const developed = look ? [look] : plainPicture();
