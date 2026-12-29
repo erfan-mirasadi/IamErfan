@@ -18,6 +18,7 @@ WORK=/tmp/house-light && mkdir -p $WORK
 SKY=public/hdri/venice_sunset_1k.hdr
 python scripts/bicycle/shape.py $WORK public/fonts/anybody-latin.woff2
 python scripts/tar/shape.py $WORK
+python scripts/speaker/shape.py $WORK
 node scripts/lighting/1-prepare.mjs public/models/main-draco.glb $WORK
 python scripts/lighting/2-bake.py $WORK $SKY
 python scripts/lighting/3-denoise.py $WORK
@@ -33,6 +34,7 @@ one light denoised again with `3-denoise.py $WORK sun`.
 | --- | --- |
 | `../bicycle/shape.py` | builds the white road bike out of outlines (see the top of the file) and writes `bicycle.glb`. Step 1 puts it where the old bicycle of `main-draco.glb` stood; without this file the old one stays |
 | `../tar/shape.py` | builds the tar the same way and writes `tar.glb`. Step 1 lays it on the floor beside the setar |
+| `../speaker/shape.py` | builds the old loudspeaker the same way and writes `speaker.glb`. Step 1 puts it into the workshop. Its white cone stays a part of its own, the music moves it |
 | `1-prepare.mjs` | merges duplicate materials, drops triangles smaller than a pixel, sorts surfaces into *lightmap* (walls, floors, cabinets) and *vertex* (bike, cables, plants) and gives the first group a second UV set |
 | `2-bake.py` | path traces five lights on their own: `sky`, `sun` (bounces outside), `patch` (bounces of the sunny spot in the room), `lamps`, `plant` |
 | `3-denoise.py` | fills texels the bake missed and removes the noise |
@@ -52,7 +54,7 @@ one light denoised again with `3-denoise.py $WORK sun`.
 - Balance between day and night: `BAKED` and `NIGHT` in
   `src/components/portfolio3d/daylight/lighting.js` (no bake needed).
 - Direction of the sun, turn of the sky, windows: `scene.json` (steps 2 to 5).
-- Shape and colors of the bicycle and the tar: `scripts/bicycle/shape.py`, `scripts/tar/shape.py`, where they are and how they lie or lean: `at` and `turn` in `scene.json`. `moved` in there does the same for things of the model, like the setar (everything from the start).
+- Shape and colors of the bicycle, the tar and the loudspeaker: `scripts/bicycle/shape.py`, `scripts/tar/shape.py`, `scripts/speaker/shape.py`, where they are and how they lie or lean: `at` and `turn` in `scene.json`. `moved` in there does the same for things of the model, like the setar (everything from the start).
 - The model itself: everything, starting with step 1.
 
 ## Files it writes

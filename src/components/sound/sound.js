@@ -1,8 +1,8 @@
 import { MathUtils, Vector3 } from "three";
 import { SCALE, pluckString, tuneStrings } from "./strings";
 
-// The music plays inside the house, at the screens of the workshop, and the visitor hears it from
-// where they stand: through the glass while they are still on the terrace, open once they climb in,
+// The music plays inside the house, out of the old speaker in the workshop, and the visitor hears it
+// from where they stand: through the glass while they are still on the terrace, open once they climb in,
 // from the left or the right when they look around. While the house is a drawing the music is one
 // too: thin, like out of a small radio. Everybody else only reads `heard`.
 
@@ -12,7 +12,7 @@ const TRACK = [
 ];
 const REMEMBER = "music";
 const LOUD = 0.85;
-const PLAYER = new Vector3(-8.1, -0.4, 8.9); // where it comes from, in the world
+const PLAYER = new Vector3(-6.41, -2.58, 9.41); // the middle of its big cone, in the world
 const GLASS = 12.3; // z of the round window
 const OUTSIDE = 900; // Hz: what the glass lets through
 

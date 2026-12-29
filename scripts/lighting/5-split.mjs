@@ -4,7 +4,7 @@
  * 1. house: the shape of what the first picture shows, with small stand-ins for its pictures
  * 2. the real pictures of it
  * 3. rooms: the shape of everything else. Until it is there the visitor stays in the yard
- * 4. bicycle: with the tar, both are deep in the house
+ * 4. bicycle: with the tar and the speaker, all of them are deep in the house
  * 5. the pictures in the rooms, in the order the walk shows them (picture-order.json)
  *
  * Usage: node 5-split.mjs <repo root>
@@ -22,7 +22,7 @@ import { KEEP_SEPARATE, PALM_LEAVES, PALM_PLANTER, PLANT_CORNER, SKILL_SCREENS }
 import { firstPicture } from "./first-picture.mjs";
 import { seenFromGate } from "./seen-from-gate.mjs";
 
-const LATE = ["Bike", "tar"]; // nodes somewhere in them
+const LATE = ["Bike", "tar", "speaker"]; // nodes somewhere in them
 const repo = process.argv[2];
 const glb = readFileSync(new URL("house.glb", import.meta.url));
 const jsonLength = glb.readUInt32LE(12);

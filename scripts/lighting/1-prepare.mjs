@@ -9,7 +9,7 @@
  *              light is stored on the vertices, no texture needed
  * - Materials that are exact copies of each other (Blender's ".001", ".018"...) become one.
  * - The bicycle of the model makes room for the one of scripts/bicycle, and the tar of scripts/tar
- *   moves in, if the work dir holds them.
+ *   and the speaker of scripts/speaker move in, if the work dir holds them.
  *
  * Usage: node 1-prepare.mjs <house.glb> <work dir>
  * Writes stage.glb (the house, uncompressed, for step 3) and the bake input for step 2.
@@ -49,7 +49,7 @@ const root = doc.getRoot();
 // ---------- things built by scripts ----------
 // they come in millimeters: `at` is where their zero goes, `turn` (a quaternion) how they lie or lean
 const known = JSON.parse(readFileSync(new URL("scene.json", import.meta.url)));
-for (const name of ["bicycle", "tar"]) {
+for (const name of ["bicycle", "tar", "speaker"]) {
   if (!existsSync(join(workDir, `${name}.glb`))) continue;
   const { at, turn, scale, replaces } = known[name];
   const [scene] = root.listScenes();

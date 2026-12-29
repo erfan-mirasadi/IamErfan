@@ -38,7 +38,7 @@ Everything that tells a story keeps a small hole in reality, where the drawing s
 | **Drawing** | One post-processing pass finds the edges of the scene from its depth and colours, and decides for every pixel whether it is drawn or real. |
 | **Camera** | A path made in Theatre.js, played back by a few lines of code of its own. Every part of it has its own scroll distance, so there is time where there is something to see. |
 | **Screens** | Short films as video textures. They load late and only play while someone is looking. |
-| **Sound** | The music plays from the screens in the workshop: dull through the wall on the terrace, open once you climb in, and thin like a radio while the house is a drawing. The light behind the front wall and the rims of the small holes move with it. The strings of the tar can be plucked, every note comes from a recording of a real one. |
+| **Sound** | The music plays out of an old studio loudspeaker in the workshop, its white cone swings with the bass: dull through the wall on the terrace, open once you climb in, and thin like a radio while the house is a drawing. The light behind the front wall, the string lights and the rims of the small holes move with it, the light in the rooms stays calm. The strings of the tar can be plucked, every note comes from a recording of a real one. |
 | **Loading** | The drawing of the house needs only its shape, so that comes first and the house draws itself while the pictures on its walls arrive. How far the pen has come is the loading bar. It starts with only what one sees from the yard: the rooms follow while the visitor is still in front of the window. |
 | **Weight** | About 540 meshes become one mesh per material while loading. Geometry is compressed with Draco, pictures with WebP. |
 
@@ -62,7 +62,7 @@ Then open `http://localhost:3000`. `yarn build` writes the static site.
 | `src/components/blueprint/things.js` | the texts, the places and the projects |
 | `src/components/portfolio3d/journey.js` | how far to scroll for every part of the walk |
 | `src/components/sound` | the music, the strings and everything that moves with them |
-| `scripts/bicycle`, `scripts/tar` | build the bicycle and the tar out of their outlines |
+| `scripts/bicycle`, `scripts/tar`, `scripts/speaker` | build the bicycle, the tar and the loudspeaker out of their outlines |
 | `scripts/pontiac` | builds the car: a 1977 nose, hood and wheels on a body from 1970 |
 | `scripts/strings` | cuts the single notes of the tar out of the recording |
 | `scripts/lighting` | calculates the light again after the model changes |

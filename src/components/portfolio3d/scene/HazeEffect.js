@@ -28,19 +28,29 @@ const fragmentShader = /* glsl */ `
     return color + uGlow * exp( - max( way.y - 0.20, 0.0 ) * 7.0 ) * smoothstep( 0.45, - 0.55, way.x );
   }
 
+  // the colour of the air in this direction, very far away
+  vec3 airAt( vec3 way ) {
+    if ( way.z < 0.0 && uEye.z > uHouse + 12.5 ) return evening( way );
+    return mix( uLow, uHigh, smoothstep( uBand.x, uBand.y, way.y ) );
+  }
+
   void mainImage( const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor ) {
-    vec3 color = inputColor.rgb;
     vec4 point = uWorld * vec4( vec3( uv, depth ) * 2.0 - 1.0, 1.0 );
     vec3 way = point.xyz / point.w - uEye;
     float far = length( way );
-    float up = way.y / far;
-    float air = depth > 0.99999
-      ? mix( 1.0, uCover, smoothstep( 0.0, uFade, up ) )
-      : 1.0 - exp( - max( far - uAir.y, 0.0 ) * uAir.x );
-    vec3 between = mix( uLow, uHigh, smoothstep( uBand.x, uBand.y, up ) );
-    if ( depth > 0.99999 && way.z < 0.0 && uEye.z > uHouse + 12.5 ) between = evening( way / far );
-    color = mix( color, between, air );
-    outputColor = vec4( color, inputColor.a );
+    way /= far;
+    float cover = mix( 1.0, uCover, smoothstep( 0.0, uFade, way.y ) );
+    vec3 color = inputColor.rgb;
+    float sky = inputColor.a; // how much of this pixel: all or nothing, but what is out of focus runs into it (FocusEffect.js)
+    if ( depth > 0.99999 ) {
+      vec3 painted = sky > 0.996 ? color : texture2D( inputBuffer, uv ).rgb;
+      color = mix( color, mix( painted, airAt( way ), cover ), sky );
+    } else {
+      vec3 low = mix( uLow, uHigh, smoothstep( uBand.x, uBand.y, way.y ) );
+      color = mix( color, low, 1.0 - exp( - max( far - uAir.y, 0.0 ) * uAir.x ) );
+      if ( sky > 0.0 ) color = mix( color, airAt( way ) * cover, sky );
+    }
+    outputColor = vec4( color, 1.0 );
   }
 `;
 
@@ -48,7 +58,7 @@ export class HazeEffect extends Effect {
   constructor() {
     super("HazeEffect", fragmentShader, {
       blendFunction: BlendFunction.SRC,
-      attributes: EffectAttribute.DEPTH, // so it stays right behind the motion blur
+      attributes: EffectAttribute.DEPTH, // so it stays right behind the lens
       uniforms: new Map([
         ["uWorld", new Uniform(new Matrix4())],
         ["uEye", new Uniform(new Vector3())],

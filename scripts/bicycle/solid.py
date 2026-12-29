@@ -365,7 +365,7 @@ def rod(a, b, r, around=8, ends=None):
 
 
 def finer(points, faces, longest):
-    """Splits every edge that is longer than this, without leaving gaps."""
+    """Splits every edge that is longer than this, without leaving gaps. What follows x, y, z of a point is mixed too."""
     points = [tuple(p) for p in points]
     faces = [tuple(f) for f in faces]
     while True:
@@ -373,9 +373,9 @@ def finer(points, faces, longest):
         for f in faces:
             for a, b in ((f[0], f[1]), (f[1], f[2]), (f[2], f[0])):
                 key = (min(a, b), max(a, b))
-                if key not in middle and np.hypot(points[a][0] - points[b][0], points[a][1] - points[b][1]) > longest:
+                if key not in middle and np.linalg.norm(np.subtract(points[a][:3], points[b][:3])) > longest:
                     middle[key] = len(points)
-                    points.append(((points[a][0] + points[b][0]) / 2, (points[a][1] + points[b][1]) / 2))
+                    points.append(tuple(np.add(points[a], points[b]) / 2))
         if not middle:
             return np.array(points), np.array(faces)
         out = []
@@ -402,8 +402,9 @@ def finer(points, faces, longest):
 
 
 # ---------- a file ----------
-def write(path, name, v, n, f, uv, picture, shine):
-    """One mesh with one material as a .glb. picture: its colors, shine: roughness (green) and metalness (blue)."""
+def write(path, name, v, n, f, uv, picture, shine, more=None):
+    """One mesh with one material as a .glb. picture: its colors, shine: roughness (green) and metalness (blue).
+    more: parts that can move, name: (where their zero is, v, n, f, uv)."""
 
     def png(pixels):
         file = io.BytesIO()
@@ -435,6 +436,20 @@ def write(path, name, v, n, f, uv, picture, shine):
         "bufferViews": views,
         "buffers": [{"byteLength": len(blob)}],
     }
+    for part, (at, *numbers) in (more or {}).items():
+        first = len(model["accessors"])
+        for k, (values, kind) in enumerate(zip(numbers[:2] + numbers[3:] + numbers[2:3], ("VEC3", "VEC3", "VEC2", "SCALAR"))):
+            chunk = values.astype("<u4" if kind == "SCALAR" else "<f4").tobytes()
+            model["accessors"].append({"bufferView": len(views), "componentType": 5125 if kind == "SCALAR" else 5126, "count": values.size if kind == "SCALAR" else len(values), "type": kind})
+            if k == 0:
+                model["accessors"][-1].update(min=values.astype("<f4").min(0).tolist(), max=values.astype("<f4").max(0).tolist())
+            views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(chunk)})
+            blob += chunk
+        model["nodes"][0].setdefault("children", []).append(len(model["nodes"]))
+        model["nodes"].append({"name": part, "mesh": len(model["meshes"]), "translation": list(map(float, at))})
+        attributes = {"POSITION": first, "NORMAL": first + 1, "TEXCOORD_0": first + 2}
+        model["meshes"].append({"name": part, "primitives": [{"attributes": attributes, "indices": first + 3, "material": 0}]})
+    model["buffers"][0]["byteLength"] = len(blob)
     text = json.dumps(model).encode()
     text += b" " * (-len(text) % 4)
     with open(path, "wb") as file:

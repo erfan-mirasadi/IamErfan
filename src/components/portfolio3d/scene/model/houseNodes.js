@@ -50,6 +50,9 @@ export const DOOR_LEAF = "KB3D_CPI_IntApartments737";
 // the red chair in the workshop, somebody may give it a push (see ../../touch.js)
 export const CHAIR = "KB3D_CPI_IntGarage18951";
 
+// the white cone of the old speaker, the music moves it (../../../sound/Sound.jsx)
+export const SPEAKER_CONE = "speaker-cone";
+
 export const KEEP_SEPARATE = [
   ...INTERACTIVE_NODES,
   ...SKILL_SCREENS.map(({ name }) => name),
@@ -57,4 +60,5 @@ export const KEEP_SEPARATE = [
   PALM_LEAVES,
   DOOR_LEAF,
   CHAIR,
+  SPEAKER_CONE,
 ];

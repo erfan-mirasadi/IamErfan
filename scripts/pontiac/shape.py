@@ -218,15 +218,49 @@ for piece in folds:
 
 # ---------- the holes in the front, seen from ahead: (z, y) ----------
 LIGHTS = soft_outline([(750, 663), (746, 508), (600, 507), (400, 508), (200, 511), (51, 513), (100, 594), (180, 649), (300, 663)], [25, 21, 200, 200, 200, 12, 160, 90, 200])
-INTAKE = soft_outline([(-60, 416), (440, 413), (497, 408), (488, 362), (440, 358), (-60, 358)], [1, 60, 14, 12, 50, 1])
+INTAKE = soft_outline([(130, 418), (300, 417), (440, 415), (503, 410), (497, 324), (440, 320), (300, 319), (130, 320)], [18, 100, 60, 16, 20, 60, 100, 22])  # a pocket on each side
+
+def steady(v, n, f, reach=26):
+    """The bumper was drawn by hand: its normals tremble a little, and in what it mirrors that looks
+    like crumpled foil. Every normal becomes the mean of those around it that look the same way."""
+    from scipy.spatial import cKDTree
+
+    corner = v[f]
+    size = np.bincount(f.ravel(), np.linalg.norm(np.cross(corner[:, 1] - corner[:, 0], corner[:, 2] - corner[:, 0]), axis=1).repeat(3), len(v))
+    low = np.flatnonzero((v[:, 0] > 640) & (v[:, 1] < 480))
+    near = low[v[low, 2] < 3 * reach]  # it goes on on the other side of the middle
+    flip = np.array([1, 1, -1])
+    at, area = np.r_[v[low], v[near] * flip], np.r_[size[low], size[near]]
+    # along the bumper further than up and down
+    tree = cKDTree(at * [1, 1, 0.4])
+    now = n.copy()
+    for _ in range(3):
+        around = np.r_[now[low], now[near] * flip]
+        for part in np.array_split(low, max(1, len(low) // 4000)):
+            far, k = tree.query(v[part] * [1, 1, 0.4], 160, distance_upper_bound=2.2 * reach)
+            k = np.where(np.isinf(far), len(at), k)
+            other, weight = np.r_[around, np.zeros((1, 3))][k], np.r_[area, 0][k]
+            same = np.clip((np.einsum("ijk,ik->ij", other, now[part]) - 0.90) / 0.07, 0, 1)
+            n[part] = np.einsum("ij,ijk->ik", weight * same**2 * np.exp(-((np.where(np.isinf(far), 0, far) / reach) ** 2)), other)
+        n[low] /= np.linalg.norm(n[low], axis=1, keepdims=True)
+        now = n.copy()
+    return n
+
 
 v, n, f = nose.mesh()
+raw = n.copy()
+# not at a stroke: above the bumper everything stays as it was
+much = np.clip((470 - v[:, 1]) / 40, 0, 1)[:, None]
+n = steady(v, n, f)
+much = much * np.clip(((n * raw).sum(1, keepdims=True) - 0.975) / 0.015, 0, 1)  # and nothing at the edges
+n = n * much + raw * (1 - much)
+n /= np.linalg.norm(n, axis=1, keepdims=True)
 # near the seam the nose has the same height as the hood
 lift = np.clip((n[:, 1] - 0.55) / 0.2, 0, 1) * np.clip(1 - np.maximum(hood_line(v), 0) / 60, 0, 1) * np.clip((712 - v[:, 2]) / 18, 0, 1) * (v[:, 0] > 700)
 v[:, 1] += (heights.ev(v[:, 0].clip(gx[0], gx[-1]), v[:, 2].clip(0, 716)) - v[:, 1]) * lift**2 * (3 - 2 * lift)
 inside = lambda p, shape: polygon_distance(p[:, [2, 1]], shape)
 only = lambda p, d: np.where(p[:, 0] > 720, d, 60.0)
-HOLE_FOLD = [(1.6, 0.5), (3.6, 2.6), (4.4, 6.0), (4.6, 20)]
+HOLE_FOLD = [(2.0, 0.3), (4.6, 1.6), (6.8, 4.0), (8.0, 7.4), (8.3, 12), (8.4, 40)]  # soft: the skin is made of rubber
 TRIM_FOLD = [(0.6, 0.6), (0.8, 3)]
 sheet, nose_folds = cut(v, n, f, [
     (lambda p: hood_line(p) - 1.9, SEAM_FOLD),

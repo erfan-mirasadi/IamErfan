@@ -31,7 +31,7 @@ const raw = readFileSync(join(work, "pontiac.bin"));
 // the number every material has in the shader (scene/car/carShader.js), and how many millimeters
 // its shape may move
 const KINDS = {
-  paint: [0, 0.22], satin: [1, 0.5], black: [2, 1.2], bucket: [3, 0.5], steel: [4, 0.35], rim: [5, 0.4],
+  paint: [0, 0.22], satin: [1, 0.5], black: [2, 1.2], bucket: [3, 0.5], mesh: [3, 0.15], steel: [4, 0.35], rim: [5, 0.4],
   line: [6, 0.3], rubber: [7, 1], red: [8, 0.3], amber: [9, 0.4], cabin: [10, 5], glass: [11, 0.5], lens: [12, 0.3],
 };
 const GROUND = -44; // millimeters: the floor under the tires

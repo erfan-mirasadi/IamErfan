@@ -117,9 +117,9 @@ async function prepare(gl, scene, camera, film) {
   behind.envMap = scene.background;
   add(behind);
 
-  const { bloom, composer } = film;
+  const { bloom, focus, composer } = film;
   const glow = new Scene();
-  for (const material of [bloom.luminancePass.fullscreenMaterial, bloom.mipmapBlurPass.downsamplingMaterial, bloom.mipmapBlurPass.upsamplingMaterial]) {
+  for (const material of [focus.material, bloom.luminancePass.fullscreenMaterial, bloom.mipmapBlurPass.downsamplingMaterial, bloom.mipmapBlurPass.upsamplingMaterial]) {
     glow.add(new Mesh(nothing, material));
   }
   const last = new Scene().add(new Mesh(nothing, composer.passes.at(-1).fullscreenMaterial));

@@ -21,7 +21,7 @@ const SUN_POSITION = SUN.aim.map((v, i) => v + (SUN.from[i] / SUN_LENGTH) * SUN.
 export default function HouseScene({ blueprint }) {
   useSharpness();
   const film = useFilm(blueprint);
-  const { motionBlur, haze, bloom, look } = film;
+  const { motionBlur, focus, haze, bloom, look } = film;
 
   // day <-> night for the house lights and post effects: colors and intensities only
   // (uniforms), never adding or hiding a light, so nothing has to recompile
@@ -37,7 +37,7 @@ export default function HouseScene({ blueprint }) {
   const dayRef = useRef(null);
   const appliedRef = useRef({ night: -1, adaptation: 1 });
   useFrame(({ camera }) => {
-    motionBlur.camera = camera;
+    motionBlur.camera = focus.camera = camera;
     haze.look(camera);
     const { night, houseZ } = daylight;
     const adaptation = adapted(houseZ, ADAPT.sun);

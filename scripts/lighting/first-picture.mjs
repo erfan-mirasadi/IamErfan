@@ -32,11 +32,13 @@ function walk() {
   const last = new Vector3(Infinity);
   const turn = new Quaternion();
   for (let place = 0; place <= HOLD + 0.01; place += 0.002) {
-    // the camera moves a little with the cursor
-    for (const [yaw, pitch] of [[0, 0], [0.4, 0.2], [-0.4, 0.2], [0.4, -0.2], [-0.4, -0.2]]) {
+    // the camera moves a little with the cursor. A phone held upright starts further to the left
+    const [wide, tall] = [1.8, 0.5];
+    for (const [yaw, pitch, aspect] of [[0, 0, wide], [0.4, 0.2, wide], [-0.4, 0.2, wide], [0.4, -0.2, wide], [-0.4, -0.2, wide], [-0.4, 0.2, tall], [-0.4, -0.2, tall]]) {
       opening.place = place;
       poseCamera(camera, OPENING_END);
-      flyIn(camera.position, turn.copy(camera.quaternion), { yaw, pitch });
+      flyIn(camera.position, turn.copy(camera.quaternion), { yaw, pitch }, aspect);
+      if (Number.isNaN(camera.position.x)) throw new Error("the camera is nowhere");
       if (yaw === 0) {
         if (camera.position.distanceTo(last) < NEAR) break;
         last.copy(camera.position);

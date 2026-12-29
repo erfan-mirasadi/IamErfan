@@ -41,8 +41,8 @@ export const YARD_MAPS = {
 
 // the lightmaps of the whole house, they come with the rooms
 export const HOUSE_MAPS = {
-  dayMap: ["/textures/light-day.webp", 337496],
-  lampMap: ["/textures/light-lamps.webp", 141700],
+  dayMap: ["/textures/light-day.webp", 336452],
+  lampMap: ["/textures/light-lamps.webp", 141414],
 };
 
 // <link rel="preload"> hints: the browser starts downloading these together with the

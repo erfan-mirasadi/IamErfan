@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { push } from "../../touch";
+import { facadeUniforms } from "../../daylight/facade";
 
 // Warm string lights hanging between the railing posts. Bulbs are one instanced mesh,
 // the wire is one line: two draw calls. By day they are plain glass bulbs, at night
@@ -104,8 +105,10 @@ export function createStringLights(anchors) {
     });
     mesh.instanceMatrix.needsUpdate = true;
 
-    // a soft, slow breathing so they feel like real filaments
-    material.emissiveIntensity = night * GLOW * (0.94 + 0.06 * Math.sin(time * 2.1));
+    // a soft, slow breathing so they feel like real filaments. While music plays they follow it a little
+    const { uMusic, uBands } = facadeUniforms;
+    const beat = uMusic.value * (0.42 * uBands.value[4] - 0.16);
+    material.emissiveIntensity = night * GLOW * (0.94 + 0.06 * Math.sin(time * 2.1) + beat);
   }
 
   update(0, 0);

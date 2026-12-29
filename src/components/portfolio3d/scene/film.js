@@ -2,6 +2,7 @@ import { useEffect, useMemo } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { BlendFunction, BloomEffect, EffectComposer, EffectPass, RenderPass } from "postprocessing";
 import { HalfFloatType, NoToneMapping } from "three";
+import { FocusEffect } from "./FocusEffect";
 import { HazeEffect } from "./HazeEffect";
 import { LookEffect } from "./LookEffect";
 import { MotionBlurEffect } from "./MotionBlurEffect";
@@ -35,6 +36,7 @@ export function useFilm(blueprint) {
     const motionBlur = new MotionBlurEffect();
     const bloom = new BloomEffect({ blendFunction: BlendFunction.ADD, intensity: 0.25 });
     keepBloomSane(bloom.luminancePass.fullscreenMaterial);
+    const focus = new FocusEffect();
     const haze = new HazeEffect();
     const look = new LookEffect();
 
@@ -42,8 +44,8 @@ export function useFilm(blueprint) {
     const composer = new EffectComposer(gl, { multisampling: 4, frameBufferType: HalfFloatType });
     composer.addPass(new RenderPass(scene, camera));
     // the blueprint comes last, so the drawing keeps its exact colour
-    composer.addPass(new EffectPass(camera, motionBlur, haze, bloom, look, blueprint));
-    return { composer, motionBlur, haze, bloom, look };
+    composer.addPass(new EffectPass(camera, motionBlur, focus, haze, bloom, look, blueprint));
+    return { composer, motionBlur, focus, haze, bloom, look };
   }, [gl, scene, camera, blueprint]);
 
   // the composer only resizes its buffers when it is told to: without `dpr` here a lower

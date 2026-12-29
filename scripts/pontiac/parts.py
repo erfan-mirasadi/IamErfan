@@ -1,5 +1,8 @@
 """What sits in and on the body: lights, grille, badge, scoop, stripes, wheels and the cabin."""
+import mapbox_earcut
 import numpy as np
+from shapely.geometry import LineString, Polygon, box as block
+from shapely.ops import unary_union
 
 import solid
 from decals import word
@@ -29,8 +32,6 @@ def flat(outline, x, material_depth=0.0):
 
 def prism(outline, back, front, soft=1.5):
     """An outline (z, y) pushed out to the front, with a softened edge. back and front: x, or x of (z, y)."""
-    import mapbox_earcut
-
     p = np.asarray(outline, float)
     k = len(p)
     way = np.roll(p, -1, 0) - np.roll(p, 1, 0)
@@ -105,25 +106,30 @@ def lights(add, nose, edge, LIGHTS):
     add("bucket", *solid.creased(v, f, 38))
     add("black", *flat(LIGHTS, lambda z: deep(z) - 2))
 
-    # honeycomb
-    pitch, wall, thick = 24.0, 2.6, 20
-    inset = lambda q: polygon_distance(q, LIGHTS) - 19
-    turn = np.radians(60 * np.arange(6) + 30)
-    hexagon = np.c_[np.cos(turn), np.sin(turn)]
+    # the mesh: two families of slanted wires in a thin frame
+    region = Polygon(LIGHTS).buffer(-15).intersection(block(40, 480, 364, 680))
+    face = lambda z: deep(z) + 24
+    wide, high = 28.0, 36.0  # one diamond
     V, F = [], []
-    for row in range(-1, 9):
-        for col in range(0, 15):
-            c = np.array([66 + (col + 0.5 * (row % 2)) * pitch, 512 + row * pitch * 0.866])
-            ring = c + hexagon * pitch / np.sqrt(3)
-            if c[0] > 362 or (inset(ring) < -5).any():
-                continue
-            hole = c + hexagon * (pitch / np.sqrt(3) - wall / 2 / 0.866)
-            x = deep(np.r_[ring[:, 0], hole[:, 0]]) + thick + 4
-            b = sum(len(q) for q in V)
-            V.append(np.r_[np.c_[x[:6], ring[:, 1], ring[:, 0]], np.c_[x[6:], hole[:, 1], hole[:, 0]], np.c_[x[6:] - thick, hole[:, 1], hole[:, 0]]])
-            i, j = np.arange(6), (np.arange(6) + 1) % 6
-            F += [np.stack([i, i + 6, j + 6], 1) + b, np.stack([i, j + 6, j], 1) + b, np.stack([i + 6, i + 12, j + 12], 1) + b, np.stack([i + 6, j + 12, j + 6], 1) + b]
-    add("satin", *solid.creased(np.vstack(V), np.vstack(F), 25))
+    for way in (1, -1):
+        for k in range(-40, 60):
+            middle = np.array([60 + k * wide, 520.0])
+            along = np.array([way * wide, high]) / np.hypot(wide, high)
+            inside = region.intersection(LineString([middle - along * 900, middle + along * 900]))
+            for piece in getattr(inside, "geoms", [inside]):
+                if piece.is_empty or piece.length < 6:
+                    continue
+                a, b = np.array(piece.coords)[[0, -1]]
+                across = np.array([-along[1], along[0]])
+                rows = [(q + across * off, back) for off, back in ((-1.5, 18), (-1.5, 1.4), (-0.7, 0), (0.7, 0), (1.5, 1.4), (1.5, 18)) for q in (a, b)]
+                n = sum(map(len, V))
+                V.append(np.array([[face(q[0]) - back - 0.4 * way, q[1], q[0]] for q, back in rows]))
+                F += [np.array([[2 * r, 2 * r + 3, 2 * r + 1], [2 * r, 2 * r + 2, 2 * r + 3]]) + n for r in range(5)]
+    v, n, f = solid.creased(np.vstack(V), np.vstack(F), 25)
+    add("mesh", v, n, f)
+    ring = np.array(region.simplify(0.4).exterior.coords)
+    ring = np.r_[ring, ring[1:2]]
+    add("mesh", *solid.swept(np.c_[face(ring[:, 0]) + 0.5, ring[:, 1], ring[:, 0]], 1.5, 1.5, 6))
 
     # two pairs of square lamps: black frame, thin ring of steel, glass
     for z0, z1, x in ((386, 552, 884), (567, 733, 846)):
@@ -154,33 +160,46 @@ def badge(add):
     outline = lambda g: np.array([(0, 548 + g * 3.4), (12 - g * 0.9, 600), (30 - g * 1.5, 664 - g * 1.2), (9, 652 - g * 0.9), (0, 646 - g * 0.6), (-9, 652 - g * 0.9), (-(30 - g * 1.5), 664 - g * 1.2), (-(12 - g * 0.9), 600)])
     add("steel", *prism(outline(0), lambda q: slope(q, -8), lambda q: slope(q, 7), 1.2), mirror=False)
     add("red", *prism(outline(4.2), lambda q: slope(q, 5), lambda q: slope(q, 8.4), 1.0), mirror=False)
-    # the name in the grille, on the left side only
-    quads, long = word("PONTIAC", 1.9, 0)
-    k = 96 / long
-
-    def place(q):
+    # the name in the grille, on the left side only: thin wide capitals, 10 high
+    arc = lambda x, y, rx, ry, a, b, n=14: [(x + rx * np.cos(t), y + ry * np.sin(t)) for t in np.radians(np.linspace(a, b, n))]
+    letters = [  # how wide, and the strokes
+        (7.6, [[(0.6, 0), (0.6, 9.4), (4.4, 9.4), *arc(4.4, 7, 2.6, 2.4, 90, -90, 9), (0.6, 4.6)]]),
+        (11.0, [arc(5.5, 5, 4.9, 4.5, 0, 360, 28)]),
+        (9.6, [[(0.6, 0), (0.6, 9.2), (9, 0.8), (9, 10)]]),
+        (8.6, [[(0, 9.4), (8.6, 9.4)], [(4.3, 9.4), (4.3, 0)]]),
+        (1.2, [[(0.6, 0), (0.6, 10)]]),
+        (9.8, [[(0.4, 0), (4.9, 9.6), (9.4, 0)], [(2.2, 3.2), (7.6, 3.2)]]),
+        (9.4, [arc(5.4, 5, 4.9, 4.5, 42, 318, 22)]),
+    ]
+    start, k = 0.0, 96 / 71.2
+    for wide, strokes in letters:
+        shape = unary_union([LineString(line).buffer(0.66, cap_style="flat", join_style="mitre") for line in strokes])
+        rings = [np.array(q.coords)[:-1] for q in (shape.exterior, *shape.interiors)]
+        q = np.vstack(rings) + [start, 0]
+        f = mapbox_earcut.triangulate_float64(q, np.cumsum([len(r) for r in rings]).astype(np.uint32)).reshape(-1, 3).astype(int)
         z = -(258 + q[:, 0] * k)
-        return np.c_[np.interp(-z, [50, 372], [932, 864]) + 29, 563 + q[:, 1] * k, z], np.array([1.0, 0, 0])
-
-    add("steel", *ribbons(quads, place), mirror=False)
+        v = np.c_[np.interp(-z, [50, 372], [932, 864]) + 29, 563 + q[:, 1] * k, z]
+        add("steel", *solid.outward(v, np.tile([1.0, 0, 0], (len(v), 1)), f), mirror=False)
+        start += wide + 2.33
 
 
 def front(add, nose, LIGHTS):
-    # amber lights in the slot below the bumper, dark behind
+    # a pocket below the bumper on each side, dark behind, and in its outer corner the parking light:
+    # one flat box of glass, its frame and its cross are drawn on it (carShader.js)
     base = lambda z: np.interp(np.abs(z), [0, 110, 270, 430, 570], [1010, 993, 962, 937, 914])
-    slot = np.array([(0, 310), (640, 310), (640, 452), (0, 452)], float)
+    slot = np.array([(90, 300), (640, 300), (640, 452), (90, 452)], float)
     add("black", *flat(slot, lambda z: base(z) - 95))
-    for k in range(4):
-        y = 356 + k * 12.4
-        add("amber", *prism(box(350, 476, y, y + 12.0, 2, 2), lambda q: base(q[:, 0]) - 60, lambda q: base(q[:, 0]) - 7 - 0.0016 * np.maximum(q[:, 0] - 440, 0) ** 2 * 8, 2.6))
+    add("amber", *prism(box(362, 486, 349, 407, 3, 3), lambda q: base(q[:, 0]) - 60, lambda q: base(q[:, 0]) - 12, 1.4))
     # gold lines: around the lights, on the edge of the bumper, along the bottom
     v, _, _ = nose.mesh()
     out = -polygon_distance(v[:, [2, 1]], LIGHTS)
-    add("line", *band(nose, 2.4 - out + 12.6, 2.4 + out - 12.6, v[:, 1] - 492, v[:, 1] - 470 - 0.2 * (v[:, 2] - 700), v[:, 0] - 720))
+    # two of them around the lights, a wide and a fine one, that end where the chrome turns to run back below
+    for middle, wide in ((14.2, 2.5), (9.6, 0.7)):
+        add("line", *band(nose, wide - out + middle, wide + out - middle, v[:, 1] - 507, v[:, 1] - 470 - 0.2 * (v[:, 2] - 700), v[:, 0] - 720))
     t = np.repeat(nose.t, len(nose.s))
     long = np.linalg.norm(np.diff(nose.points[:, 40], axis=0), axis=1).sum()
-    for row, wide in ((10, 2.3), (len(nose.v) - 4, 2.6)):
-        d = (t - nose.v[row]) * long
+    for row, off, wide in ((10, 0, 2.5), (len(nose.v) - 4, 0, 4.2), (len(nose.v) - 4, 7, 0.8)):
+        d = (t - nose.v[row]) * long + off
         add("line", *band(nose, wide + d, wide - d))
 
 
@@ -195,8 +214,6 @@ def behind(add, nose):
 def lettering(add, nose):
     """TRANS AM over the left lights, traced from the photos: millimeters across, height 0..28."""
     from scipy.interpolate import LinearNDInterpolator
-    from shapely.geometry import Polygon, box as block
-    from shapely.ops import unary_union
 
     H, UP, FLAT = 28, 5.6, 4.6  # height, and how thick the strokes are
     leg = lambda x, y0=0, y1=H, wide=UP: block(x, y0, x + wide, y1)

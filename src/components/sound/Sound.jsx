@@ -5,26 +5,30 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { MathUtils } from "three";
 import { getUi, look, subscribeUi } from "../blueprint/state";
 import { facadeUniforms } from "../portfolio3d/daylight/facade";
-import { swellLamps } from "../portfolio3d/daylight/bakedLight";
-import { daylight } from "../portfolio3d/daylight/daylight";
 import { getMusic, hear, heard, houseIsReady, listen, tune } from "./sound";
 import { createInstrument } from "./createInstrument";
 import { loadBicycle } from "../portfolio3d/loading/sceneLoader";
+import { SPEAKER_CONE } from "../portfolio3d/scene/model/houseNodes";
 
-/** Ties the music to the house: what the visitor hears depends on where they are, and the house
- *  moves to it. Only uniforms change, so it costs next to nothing. */
+const STROKE = 0.2; // how much deeper and flatter the cone of the speaker gets, 1 = all of its depth
+
+/** Ties the music to the house: what the visitor hears depends on where they are, and a few things
+ *  move to it: the rays around the window, the string lights, the speaker it comes from. The light
+ *  in the rooms stays calm. Only uniforms change, so it costs next to nothing. */
 export default function Sound({ effect }) {
   const { scene, camera, size } = useThree();
   const instruments = useMemo(() => ["tar"].map((kind) => ({ kind, ...createInstrument(kind) })), []);
   const calm = useRef(false);
   const on = useRef(0);
   const hush = useRef(0);
+  const cone = useRef(null);
 
   // the tar comes last, with the bicycle: its strings join it before the shaders are compiled (Rooms.jsx)
   useLayoutEffect(() => {
     let left = false;
     loadBicycle().then((late) => {
       if (left) return;
+      cone.current = (late ?? scene).getObjectByName(SPEAKER_CONE);
       for (const { kind, object } of instruments) (late?.getObjectByName(kind) ?? scene.getObjectByName(kind))?.add(object);
     });
     return () => {
@@ -61,8 +65,9 @@ export default function Sound({ effect }) {
     facadeUniforms.uMusic.value = dance;
     facadeUniforms.uBands.value.set(heard.bands);
     const { bands, bass } = heard;
+    // its zero is in the plane of the edge: the edge stays, the middle swings the furthest
+    if (cone.current) cone.current.scale.z = 1 + STROKE * (0.45 - bass) * dance;
     effect.uniforms.get("uSound").value.set(10 * bass, 8 * bands[5], 4 * bands[8]).multiplyScalar(dance);
-    swellLamps(1 + (bass - 0.35) * MathUtils.lerp(0.14, 0.34, daylight.night) * dance);
   });
 
   return null;
