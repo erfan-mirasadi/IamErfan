@@ -248,6 +248,11 @@ const lens = /* glsl */ `
     glass = mix( mix( vec3( luminance( glass ) ), glass, 0.6 ) * pow( luminance( glass ) * 1.8 + 0.001, 0.35 ), glass, uFacadeNight );
     vec3 color = luminance( light ) * mix( ${LAMPS_BY_DAY.toFixed(2)}, 0.55, uFacadeNight ) * glass;
     color *= seam;
+    // by day the lamp sits deep under the edge of the nose: its top lies in that shadow and the corners
+    // of the bowl are darker. Without it the lamp is a photo stuck on the paint
+    float brow = smoothstep( 1.05, 0.1, q.y ); // 0 at the top
+    float corner = 1.0 - 0.385 * smoothstep( 0.55, 1.0, max( abs( q.x ), abs( q.y ) ) );
+    color *= mix( 1.0, mix( 0.22, 1.0, brow * brow ) * corner * 0.92, 1.0 - uFacadeNight );
     // switched on: the whole bowl is full of light, blinding for whoever stands in the beam
     if ( uCarLights > 0.0 ) {
       // upright ribs. Too far away to be seen one by one they only blur
