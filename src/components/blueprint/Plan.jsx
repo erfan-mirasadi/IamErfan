@@ -1,60 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import plan from "./plan.json";
+import { useEffect, useRef } from "react";
 import { PLACES } from "./things";
 import { look, setUi } from "./state";
+import { walkAt } from "./map/walk";
 import { loadingProgress } from "../portfolio3d/loading/sceneLoader";
 
-// The house, the yard in front of it and the car, all in the same scale: one unit of the model is ten here
-const WIDE = 214;
-const HIGH = 476;
+const END = 28.6; // meters: the visitor never stands farther away from the house than this, there the drawing ends
+const PEEKS = 4; // so often it lifts by itself in a new room. Whoever opened the map knows
+const PEEK = { translate: ["0 0", "-5% -4%", "0 0"], scale: [1, 1.06, 1] };
 
-// the camera path on the floor plan, with the length walked so far at every point
-const ROUTE = (() => {
-  let length = 0;
-  return plan.route.map(([time, x, y], i, all) => {
-    if (i) length += Math.hypot(x - all[i - 1][1], y - all[i - 1][2]);
-    return { time, x, y, length };
-  });
-})();
-const ROUTE_LENGTH = ROUTE[ROUTE.length - 1].length;
-const ROUTE_LINE = ROUTE.map(({ x, y }, i) => `${i ? "L" : "M"}${x} ${y}`).join("");
-
-function along(time) {
-  let i = ROUTE.findIndex((point) => point.time >= time);
-  if (i < 0) i = ROUTE.length - 1;
-  const b = ROUTE[i];
-  const a = ROUTE[Math.max(0, i - 1)];
-  const t = b.time > a.time ? (time - a.time) / (b.time - a.time) : 0;
-  const mix = (key) => a[key] + (b[key] - a[key]) * t;
-  return { x: mix("x"), y: mix("y"), length: mix("length") };
-}
-
-// While loading one pen draws the walls, then the yard, then the car, and it is at the end of the last
-// line when everything is there. [line, from, to] in parts of the whole way. The two mirrors of the car
-// are too small to wait for.
-const lengthOf = (line) => {
-  let length = 0;
-  let [x, y] = [0, 0];
-  let start = [0, 0];
-  for (const [, way, numbers] of line.matchAll(/([MLHVZ])([^MLHVZ]*)/g)) {
-    const [a, b] = numbers.trim().split(" ").map(Number);
-    const to = { H: [a, y], V: [x, a], Z: start }[way] ?? [a, b];
-    if (way === "M") start = to;
-    else length += Math.hypot(to[0] - x, to[1] - y);
-    [x, y] = to;
-  }
-  return length;
-};
-const INK = (() => {
-  const lines = [plan.walls, plan.yard, plan.car].map((line) => [line, lengthOf(line)]);
-  const whole = lines.reduce((sum, [, length]) => sum + length, 0);
-  let from = 0;
-  return lines.map(([line, length]) => [line, from, (from += length / whole)]);
-})();
-
-const STOPS = PLACES.map((place) => ({ ...place, x: place.at[0], y: place.at[1] }));
+let isKnown = false; // the visitor has opened the map once
+let peeks = 0;
 
 // real progress of the downloads, never slower than a gentle crawl
 function progressAt(seconds, sizes) {
@@ -75,42 +32,23 @@ const SMOOTH = 7.7; // per second: how fast the pen follows the downloads
 const FINISH = 1.2; // parts of the way per second, on top of that, when nothing is missing any more
 const STAY = 200; // ms: the finished drawing is seen, then it goes to its corner
 
-/** A line that reads on every background: matte black with paper white in the middle, like tape. */
-function Cased({ ref, className, ...line }) {
-  return (
-    <>
-      <path className={`${className} bp-case`} {...line} />
-      <path ref={ref} className={className} {...line} />
-    </>
-  );
-}
-
 /**
- * One drawing for three jobs: it draws itself while loading, shows where you are, and is the menu.
- * In its corner it stands up and is a small model of the house (corner/Model.jsx), which comes after
- * the first download. Until then, and wherever that does not work, the flat plan does the same.
+ * One drawing for three jobs: it draws itself while loading, shows where you are, and opens the map.
+ * drawing: the house in lines, from the server (HouseDrawing.jsx). The pen and the lit floor are CSS
+ * (blueprint.css), driven by --drawn and --here, only the visitor is moved here.
  * onDrawn: the pen has finished. onNear: somebody is about to open the large map (map/HouseMap.jsx).
- * The menu here is what a browser gets that cannot draw that one. isLeaving: the next page has the
- * flat plan in this corner, so it lies down again.
+ * The list of rooms is what a browser gets that cannot draw that one.
  */
-export default function Plan({ view, step, sizes, isLeaving, onGo, onDrawn, onNear }) {
+export default function Plan({ drawing, view, step, sizes, onGo, onDrawn, onNear }) {
   const rootRef = useRef(null);
-  const inkRef = useRef(null);
-  const walkedRef = useRef(null);
-  const youRef = useRef(null);
-  const birdRef = useRef(null);
   const percentRef = useRef(null);
 
-  const [Model, setModel] = useState(null);
-  const isLoading = view === "loading";
   useEffect(() => {
-    if (!isLoading) import("./corner/Model").then((model) => setModel(() => model.default), () => {});
-  }, [isLoading]);
-
-  useEffect(() => {
+    const root = rootRef.current;
+    const you = root.querySelector(".you");
     let frame = 0;
     let shown = 0;
-    let written = ""; // what the drawing shows: written again only when it changes
+    let written = ""; // where the visitor is drawn: written again only when it changes
     let doneAt = 0;
     let left = false;
     const startedAt = performance.now();
@@ -123,6 +61,7 @@ export default function Plan({ view, step, sizes, isLeaving, onGo, onDrawn, onNe
         const goal = progressAt((now - startedAt) / 1000, sizes);
         shown = goal - (goal - shown) * Math.exp(-dt * SMOOTH);
         if (goal === 1) shown = Math.min(1, shown + dt * FINISH); // the house is there: what is missing in one stroke
+        root.style.setProperty("--drawn", shown.toFixed(4));
         percentRef.current.textContent = `${Math.round(shown * 100)}%`;
         doneAt = now;
       } else if (now - doneAt > 1500) {
@@ -132,74 +71,29 @@ export default function Plan({ view, step, sizes, isLeaving, onGo, onDrawn, onNe
         left = true;
         onDrawn();
       }
-      if (inkRef.current) {
-        for (const [i, line] of Array.from(inkRef.current.children).entries()) {
-          const [, from, to] = INK[i];
-          line.style.strokeDashoffset = 1 - Math.min(Math.max((shown - from) / (to - from), 0), 1);
-        }
-        birdRef.current.style.fillOpacity = 0.32 + 0.68 * shown; // from pencil to ink with the download
-      }
       frame = requestAnimationFrame(tick);
-      if (rootRef.current.dataset.stands === "true") return; // the model shows it
-      const here = along(look.scroll.at);
-      const turn = `translate(${here.x.toFixed(1)} ${here.y.toFixed(1)}) rotate(${((look.camera.yaw * 180) / Math.PI).toFixed(1)})`;
+      const { x, z } = walkAt(look.scroll.at);
+      const turn = `translate(${x.toFixed(2)} ${Math.min(z, END).toFixed(2)}) rotate(${((look.camera.yaw * 180) / Math.PI).toFixed(1)})`;
       if (turn === written) return;
       written = turn;
-      youRef.current.setAttribute("transform", turn);
-      walkedRef.current.style.strokeDashoffset = ROUTE_LENGTH - here.length;
+      you.setAttribute("transform", turn);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [sizes, onDrawn]);
 
-  const place = PLACES.find(({ id }) => id === step) ?? PLACES[0];
+  // in a new room it lifts for a moment by itself: without a word one sees that it can be picked up
+  const isSmall = view === "small";
+  useEffect(() => {
+    if (!isSmall || isKnown || peeks >= PEEKS || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    peeks++;
+    rootRef.current.querySelector("svg").animate(PEEK, { duration: 620, delay: 500, easing: "ease-in-out" });
+  }, [isSmall, step]);
+
+  const here = Math.max(0, PLACES.findIndex(({ id }) => id === step));
   return (
-    <div ref={rootRef} className="bp-plan" data-view={view}>
-      <svg viewBox={`0 0 ${WIDE} ${HIGH}`} aria-hidden="true">
-        {/* there from the first paint, before any script: the pencil lines under the ink */}
-        {view === "loading" && <path className="bp-plan-pencil" d={plan.walls + plan.rooms + plan.yard + plan.car} />}
-        {view === "loading" ? (
-          <g ref={inkRef}>
-            {INK.map(([line]) => (
-              <path key={line} className="bp-plan-walls" pathLength="1" d={line} />
-            ))}
-          </g>
-        ) : (
-          <Cased className="bp-plan-walls" d={plan.walls + plan.yard} />
-        )}
-        <Cased className="bp-plan-rooms" d={plan.rooms} />
-        <Cased className="bp-plan-car" d={plan.car} />
-        <path className="bp-plan-car bp-plan-glass" d={plan.carLines} />
-        {/* the bird on its hood, simpler where it is only a few pixels wide */}
-        {(view === "small" || view === "away") && <path className="bp-plan-bird" d={plan.birdSmall} />}
-        <path ref={birdRef} className="bp-plan-bird bp-plan-bird-full" d={plan.bird} />
-        <path className="bp-plan-things" d={plan.things} />
-        <path className="bp-plan-route" d={ROUTE_LINE} />
-        <path
-          ref={walkedRef}
-          className="bp-plan-walked"
-          d={ROUTE_LINE}
-          strokeDasharray={ROUTE_LENGTH}
-          strokeDashoffset={ROUTE_LENGTH}
-        />
-        {STOPS.map(({ id, x, y }) => (
-          <circle key={id} className="bp-plan-stop" data-here={id === step} cx={x} cy={y} r="2.6" />
-        ))}
-        <g ref={youRef} className="bp-plan-you">
-          <path d="M0 0L-19 -34A39 39 0 0 1 19 -34Z" />
-          <circle r="6" />
-        </g>
-      </svg>
-
-      {Model && <Model look={look} isUp={(view === "small" || view === "away") && !isLeaving} step={step} />}
-
-      {/* beside the car: where one is */}
-      {(view === "small" || view === "away") && (
-        <span key={place.id} className="bp-plan-name" aria-hidden="true">
-          {place.name}
-        </span>
-      )}
-      {view === "small" && (
+    <div ref={rootRef} className="bp-plan" data-view={view} style={{ "--here": here }}>
+      {isSmall && (
         <button
           type="button"
           className="bp-plan-open"
@@ -207,25 +101,26 @@ export default function Plan({ view, step, sizes, isLeaving, onGo, onDrawn, onNe
           onPointerEnter={onNear}
           onTouchStart={onNear}
           onFocus={onNear}
-          onClick={() => setUi({ map: true })}
+          onClick={() => {
+            isKnown = true;
+            setUi({ map: true });
+          }}
         >
-          <span className="sr-only">Open the floor plan. You are at: {place.name}</span>
+          <span className="sr-only">Open the map of the house. You are at: {PLACES[here].name}</span>
         </button>
+      )}
+      {drawing}
+      {/* beside the car: where one is */}
+      {(isSmall || view === "away") && (
+        <span key={here} className="bp-plan-name" aria-hidden="true">
+          {PLACES[here].name}
+        </span>
       )}
       {view === "large" && (
         <nav aria-label="Rooms">
-          {STOPS.map((stop) => (
-            <button
-              key={stop.id}
-              type="button"
-              className="bp-plan-room"
-              data-ui
-              data-side={stop.side}
-              aria-current={stop.id === step ? "step" : undefined}
-              style={{ left: `${(stop.x / WIDE) * 100}%`, top: `${(stop.y / HIGH) * 100}%` }}
-              onClick={() => onGo(stop)}
-            >
-              {stop.name}
+          {PLACES.map((place, i) => (
+            <button key={place.id} type="button" className="bp-plan-room" data-ui aria-current={i === here ? "step" : undefined} onClick={() => onGo(place)}>
+              {place.name}
             </button>
           ))}
         </nav>

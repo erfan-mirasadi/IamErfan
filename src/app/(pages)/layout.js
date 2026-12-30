@@ -2,9 +2,9 @@ import Link from "next/link";
 import { preload } from "react-dom";
 import Statistics from "@/components/statistics/Statistics";
 import HouseButton from "@/components/pages/house/HouseButton";
-import { PencilPlan, SmallPlan } from "@/components/pages/PlanDrawing";
+import { PencilHouse, SmallHouse } from "@/components/blueprint/HouseDrawing";
 import TopLinks from "@/components/pages/TopLinks";
-import { INK, LINE, PAPER, SHADE } from "@/components/blueprint/colors";
+import { GOLD, INK, LINE, PAPER, SHADE } from "@/components/blueprint/colors";
 import { CONTACT } from "@/components/blueprint/things";
 import { SCENE_PRELOADS } from "@/components/portfolio3d/loading/sceneAssets";
 import { BASICS, SITE } from "../seo";
@@ -18,7 +18,7 @@ export const metadata = {
 
 export const viewport = { width: "device-width", initialScale: 1, themeColor: PAPER };
 
-const COLORS = { "--paper": PAPER, "--shade": SHADE, "--line": LINE, "--ink": INK };
+const COLORS = { "--paper": PAPER, "--shade": SHADE, "--line": LINE, "--ink": INK, "--gold": GOLD };
 // what the house needs first, so it can be on its way before one is at the door
 const FIRST = SCENE_PRELOADS.map(({ href, as, crossOrigin }) => ({ href, as, crossOrigin }));
 
@@ -62,7 +62,7 @@ export default function PagesLayout({ children }) {
           <a href="/feed.xml">RSS</a>
           <span>Music: “Roscoe” by Midlake</span>
         </footer>
-        <HouseButton plan={<SmallPlan />} landing={<PencilPlan />} files={FIRST} />
+        <HouseButton plan={<SmallHouse />} landing={<PencilHouse />} files={FIRST} />
         <Statistics />
       </body>
     </html>

@@ -1,7 +1,13 @@
 import plan from "../plan.json";
+import { HOOD } from "./views.mjs";
 
 /** A point of the walk on the floor plan, in meters in the house. */
 export const inHouse = ([time, x, y]) => ({ time, x: x / 10 - 12, z: y / 10 - 15 });
+/** The bird is drawn on the floor plan: where a point of it lies on the hood of the car. */
+export function onHood([x, y]) {
+  const at = inHouse([0, x, y]);
+  return [at.x, HOOD.high - (at.z - HOOD.at) * HOOD.falls, at.z];
+}
 /** The walk through the house: where one is at every moment, and how far one came. */
 export const WALK = (() => {
   let length = 0;

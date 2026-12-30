@@ -2,29 +2,23 @@
 // shader, and a page to read should not carry a 3D engine. The lines come out of the real models
 // (scripts/wireframe/build.mjs), so what turns here is the house one walks into.
 //
-// Lying flat, seen from right above and without perspective, it covers the floor plan exactly
-// (blueprint/Plan.jsx): that is how the plan can stand up and become the house, and lie down again.
+// Seen as in the small drawing of the house (blueprint/HouseDrawing.jsx) it covers that drawing: that is
+// how the drawing can leave its corner and turn, and stand still in it again.
 // The map inside the house (blueprint/map) is drawn with it too, there every line belongs to a place.
 import { INK } from "../../blueprint/colors";
+import { DRAWING, PIVOT, VIEWS } from "../../blueprint/map/views.mjs";
 
 const FILE = "/models/wire.bin";
 const STEP = 0.005; // meters in one whole number of the file
-export const PLAN = { wide: 214, high: 476, perMeter: 10, x: 12, z: 15 }; // the floor plan and its place in the house
-const PIVOT = [PLAN.wide / 2 / PLAN.perMeter - PLAN.x, 1.2, PLAN.high / 2 / PLAN.perMeter - PLAN.z]; // the middle of the plan
 const GATE = [-7.4, 0, 31]; // the pen starts where the visitor stands
-export const FLAT = Math.PI / 2;
 export const WHOSE = 11; // so many kinds of lines the map knows (blueprint/map/views.mjs), the last one is the way
 
-/** The house lying flat as the floor plan inside a box on the screen. */
-export const flatIn = ({ left, top, width, height }) => ({
-  x: left + width / 2,
-  y: top + height / 2,
-  scale: (width / PLAN.wide) * PLAN.perMeter,
-  yaw: 0,
-  pitch: FLAT,
-  deep: 0,
-  wide: 1,
-});
+/** The house standing as in its small drawing, when that fills a box on the screen. */
+export function drawnIn({ left, top, width }) {
+  const size = width / DRAWING.wide;
+  const { yaw, pitch } = VIEWS.tall;
+  return { x: left + DRAWING.x * size, y: top + DRAWING.y * size, scale: DRAWING.perMeter * size, yaw, pitch, deep: 0, wide: 1 };
+}
 
 /** Where a point of the house is on the screen: the same sums as in the shader. */
 export function onScreen({ x, y, scale, yaw, pitch, deep }, point) {

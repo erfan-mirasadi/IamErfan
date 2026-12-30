@@ -1,7 +1,7 @@
 // What the map shows and from where. The page and the script that draws its lines
 // (scripts/wireframe/map.mjs) both read this: a line hidden from here is not in the file.
 
-export const PIVOT = [-1.3, 1.2, 8.8]; // the middle of the floor plan, as in components/pages/house/wire.js
+export const PIVOT = [-1.3, 1.2, 8.8]; // the house turns around this: the middle of its floor plan
 
 // span: the meters that have to fit on the screen, with the names. middle: what stands in the middle of it,
 // in meters on the screen (right, up) from the middle of the floor plan
@@ -10,7 +10,14 @@ export const VIEWS = {
   tall: { yaw: 0.2, pitch: 0.76, deep: 0.012, span: { wide: 27.6, high: 42.6 }, middle: [-1.9, -1.1] },
 };
 
+// The same house as a small drawing, the way an upright window sees it but without perspective
+// (blueprint/HouseDrawing.jsx, scripts/wireframe/drawing.mjs). wide, high: its sheet. perMeter: so many
+// of its units are a meter. x, y: where PIVOT lies on it.
+export const DRAWING = { wide: 1090, high: 1195, perMeter: 40, x: 559, y: 684 };
+
 export const FLOOR = -1.04;
+// The bird lies on the hood of the car: how high that is at z, and how it falls to the nose
+export const HOOD = { at: 22.2, high: 1.31, falls: 0.112 };
 // the floor of the house, and the low walls around it, as in plan.json: [x, z, x, z] in meters
 export const ROOMS = [
   [-11, -14.2, 1.1, 11.8],

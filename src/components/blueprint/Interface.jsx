@@ -13,7 +13,7 @@ import Plan from "./Plan";
 import Making from "./Making";
 import { openMaking } from "./takeApart";
 import { track } from "@/lib/track";
-import { INK, PAPER } from "./colors";
+import { GOLD, INK, LAMP, PAPER } from "./colors";
 import "./blueprint.css";
 
 const PATIENCE = 900; // ms the large map may take to arrive, for fingers that never rested on the small one
@@ -33,7 +33,7 @@ const bringMap = () =>
     }));
 const bringMapEarly = () => bringMap().catch(() => {});
 
-const COLORS = { "--paper": PAPER, "--ink": INK };
+const COLORS = { "--paper": PAPER, "--ink": INK, "--lamp": LAMP, "--gold": GOLD };
 
 const useUi = () => useSyncExternalStore(subscribeUi, getUi, getUi);
 
@@ -114,8 +114,8 @@ function Onward() {
 }
 
 /** The way to the pages around the house: the pen takes the house back, line by line, and only its
-    plan stays in the corner. There it stands up again (components/pages/house). From the map it is
-    the same: the house lies down in its corner, and stands up on the next page. */
+    small drawing stays in the corner. The next page has it on the same spot (components/pages/house).
+    From the map it is the same: the house goes back into its corner first. */
 function PagesLink({ className = "bp-line" }) {
   const leave = (e) => {
     if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -209,7 +209,7 @@ function Story({ thing }) {
   );
 }
 
-export default function Interface({ activeStep, ready, failed, sizes }) {
+export default function Interface({ drawing, activeStep, ready, failed, sizes }) {
   const ui = useUi();
   const [arrived, setArrived] = useState(false);
   const [drawn, setDrawn] = useState(false);
@@ -250,7 +250,7 @@ export default function Interface({ activeStep, ready, failed, sizes }) {
   const loading = phase === "loading";
   const contact = phase === "real" && step === "contact" && arrived && !map && !open;
 
-  // the large map: the house in lines, or the floor plan itself where that does not work
+  // the large map: the house in lines, or its small drawing with a list of the rooms where that does not work
   const [HouseMap, setHouseMap] = useState(null);
   const [flat, setFlat] = useState(false);
   const [isMapUp, setMapUp] = useState(false); // it has not landed in its corner yet
@@ -369,7 +369,7 @@ export default function Interface({ activeStep, ready, failed, sizes }) {
       {open && <Story key={open.node} thing={open} />}
       {making && !map && <Making step={ui.made ?? 0} outside={step === "intro"} onGo={goTo} />}
       <div className="bp-map-paper" data-on={covered} aria-hidden="true" />
-      {HouseMap && <HouseMap look={look} open={covered && !leaving} isLeaving={leaving} step={step} onGo={goTo} onLand={landed} onFail={noLines} />}
+      {HouseMap && <HouseMap look={look} open={covered && !leaving} step={step} onGo={goTo} onLand={landed} onFail={noLines} />}
       {map && (
         <div className="bp-close">
           <PagesLink className="bp-solid" />
@@ -378,11 +378,11 @@ export default function Interface({ activeStep, ready, failed, sizes }) {
           </button>
         </div>
       )}
-      {/* the house starts behind it, but the plan only leaves the middle when its last line is drawn */}
+      {/* the house starts behind it, but the drawing only leaves the middle when its last line is drawn */}
       <Plan
+        drawing={drawing}
         onDrawn={finish}
         view={loading || !drawn ? "loading" : map && flat ? "large" : open || making || isMapUp ? "away" : "small"}
-        isLeaving={leaving}
         step={step}
         sizes={sizes}
         onGo={goTo}

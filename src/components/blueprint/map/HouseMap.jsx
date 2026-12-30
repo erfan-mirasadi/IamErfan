@@ -2,16 +2,17 @@
 
 import { useEffect, useRef } from "react";
 import { PLACES } from "../things";
-import { flatIn, onScreen } from "../../pages/house/wire";
-import { cornerPose, dropOf } from "../corner/pose";
+import { drawnIn, onScreen } from "../../pages/house/wire";
 import { loadLines, MapDrawing, standingAt } from "./drawing";
-import { walkAt } from "./walk";
+import { onHood, walkAt } from "./walk";
 import { AREAS, FLOOR, HOUSE, NAMES, VIEWS, WAY, WINDOW } from "./views.mjs";
 
 const RISING = 1.15; // seconds it takes from its corner until the house stands
 const LANDING = 0.8; // and back
 const NAMES_AT = 0.62; // the names come when it has come this far
 const LEAN = { yaw: 0.05, pitch: 0.035 }; // how far the pointer turns it
+
+const BIRD = [27, 396]; // its middle on the floor plan (eagle.json)
 
 const CONTACT = PLACES.findIndex(({ id }) => id === "contact");
 
@@ -37,19 +38,20 @@ function isIn(corners, x, y) {
 }
 
 /**
- * The map: the small model leaves its corner and is the house, opened from above. Every place has its
+ * The map: the small drawing leaves its corner and is the house, opened from above. Every place has its
  * name, lights up under the pointer, and a click walks there. Closed, it goes back into its corner.
+ * The bird on the hood is the one of the small drawing (#eagle in HouseDrawing.jsx), laid on these lines.
  * It draws only while something changes.
  * look: where the visitor stands (blueprint/state.js). It is handed in and not imported, because
  * that file needs three.js: a part that loads later and shares three.js with the house would keep
  * it from being packed as tightly, and the first download would grow by 10 KB.
- * isLeaving: the next page has the flat plan in this corner. onLand: it is back in its corner.
- * onFail: this browser cannot draw it.
+ * onLand: it is back in its corner. onFail: this browser cannot draw it.
  */
-export default function HouseMap({ look, open, isLeaving, step, onGo, onLand, onFail }) {
+export default function HouseMap({ look, open, step, onGo, onLand, onFail }) {
   const canvas = useRef(null);
   const nav = useRef(null);
   const you = useRef(null);
+  const bird = useRef(null);
   const map = useRef(null); // everything that moves
   const land = useRef(onLand);
   const go = useRef(onGo);
@@ -93,11 +95,9 @@ export default function HouseMap({ look, open, isLeaving, step, onGo, onLand, on
       };
     };
 
-    /** Where the small model stands in its corner, or the plan lies there. */
+    /** Where the small drawing stands in its corner. */
     me.findCorner = () => {
-      const plan = document.querySelector(".bp-plan");
-      const box = plan.getBoundingClientRect();
-      me.corner = plan.dataset.stands === "true" && !me.isLeaving ? cornerPose(box, dropOf(plan)) : flatIn(box);
+      me.corner = drawnIn(document.querySelector(".bp-plan svg").getBoundingClientRect());
     };
     /** That, and the part of the window that is free for the house. */
     const measure = () => {
@@ -159,7 +159,7 @@ export default function HouseMap({ look, open, isLeaving, step, onGo, onLand, on
       if (me.up === 0 && !me.open) {
         cancelAnimationFrame(me.frame);
         me.frame = 0;
-        canvas.current.style.visibility = "hidden";
+        canvas.current.style.visibility = bird.current.style.visibility = "hidden";
         me.drawing.rest();
         return;
       }
@@ -178,8 +178,11 @@ export default function HouseMap({ look, open, isLeaving, step, onGo, onLand, on
       me.inks[WAY] = mix(0.3, 1, me.lit[CONTACT]); // to the end of the walk
       const pose = me.up === 1 ? standing() : mixPose(me.corner, standing(), inOut(me.up));
       const alpha = smooth(clamp(me.up * 5));
-      canvas.current.style.visibility = "visible";
+      canvas.current.style.visibility = bird.current.style.visibility = "visible";
       me.drawing.draw({ ...pose, alpha, solid: alpha, lit: me.lit, inks: me.inks, walked: walkAt(me.at).part });
+      const [o, a, b] = [[0, 0], [1, 0], [0, 1]].map(([x, y]) => onScreen(pose, onHood([BIRD[0] + x, BIRD[1] + y])));
+      bird.current.style.transform = `matrix(${[a[0] - o[0], a[1] - o[1], b[0] - o[0], b[1] - o[1], ...o].map((v) => v.toFixed(4)).join(",")})`;
+      bird.current.style.opacity = alpha;
       if (me.up > NAMES_AT) place(standing());
       me.pose = pose;
     };
@@ -246,7 +249,6 @@ export default function HouseMap({ look, open, isLeaving, step, onGo, onLand, on
   useEffect(() => {
     const me = map.current;
     me.open = open;
-    me.isLeaving = isLeaving;
     me.hasLanded = false;
     me.over = -1;
     document.documentElement.style.cursor = "";
@@ -267,6 +269,9 @@ export default function HouseMap({ look, open, isLeaving, step, onGo, onLand, on
   return (
     <div className="bp-map" inert={!open}>
       <canvas ref={canvas} aria-hidden="true" />
+      <svg ref={bird} className="bp-map-bird" viewBox="-20 -16 40 32" aria-hidden="true">
+        <use href="#eagle" x={-BIRD[0]} y={-BIRD[1]} />
+      </svg>
       <svg ref={you} className="bp-map-you" viewBox="-40 -40 80 80" aria-hidden="true">
         <path d="M0 0L-19 -34A39 39 0 0 1 19 -34Z" />
         <circle r="6" />

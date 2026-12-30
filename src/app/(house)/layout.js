@@ -34,7 +34,7 @@ export const viewport = {
 };
 
 export default function RootLayout({ children }) {
-  // the font of the big titles and the floor plan, fetched right away
+  // the font of the big titles and the loading screen, fetched right away
   preload("/fonts/anybody-latin.woff2", {
     as: "font",
     type: "font/woff2",

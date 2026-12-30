@@ -4,10 +4,11 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { track } from "@/lib/track";
-import { FLAT, flatIn, loadWire, PLAN, Wire } from "./wire";
+import { DRAWING as SHEET } from "../../blueprint/map/views.mjs";
+import { drawnIn, loadWire, Wire } from "./wire";
 
 const FLIGHT = 1.55; // seconds from the corner to the front of the house
-const ARRIVAL = 1.7; // seconds the plan takes to stand up on a page with a stage
+const ARRIVAL = 1.7; // seconds the house takes from its corner to a stage
 const PATIENCE = 900; // ms a click waits for the lines, for fingers that never rested on the button
 const DRAWING = 2.4; // seconds the pen takes, for visitors who do not come from the house
 const DEEP = 0.017; // how strong the perspective is while the house stands
@@ -22,12 +23,11 @@ const bend = (a, b, c, t) => mix(mix(a, b, t), mix(b, c, t), t); // from a to c,
 const wholeTurn = (yaw) => Math.round(yaw / (2 * Math.PI)) * 2 * Math.PI;
 const mixPose = (a, b, t) => Object.fromEntries(Object.keys(b).map((key) => [key, mix(a[key], b[key], t)]));
 
-/** Where the house draws its plan while it loads (blueprint.css, .bp-plan[data-view="loading"]). */
-function loadingPlan() {
+/** Where the house draws itself while it loads (blueprint.css, .bp-plan[data-view="loading"]). */
+function loadingSheet() {
   const [w, h] = [window.innerWidth, window.innerHeight];
-  const width = Math.min(0.78 * w, 0.38 * h);
-  const height = (width * PLAN.high) / PLAN.wide;
-  return { left: (w - width) / 2, top: (h - height) / 2, width, height };
+  const width = Math.min(0.84 * w, 0.6 * h);
+  return { left: (w - width) / 2, top: (h - (width * SHEET.high) / SHEET.wide) / 2, width };
 }
 
 let isFetched = false;
@@ -44,10 +44,10 @@ function fetchAhead(files) {
 }
 
 /**
- * The way back into the 3D house. It is the floor plan from the corner of the house, on the same
- * spot. Under the pointer it stands up, and a click turns it once and lays it down where the house
- * starts to draw itself: the next page goes on with the same lines. A page can give the house a
- * stage (data-house-stage), there it stands large until one scrolls on.
+ * The way back into the 3D house. It is the small drawing from the corner of the house, on the same
+ * spot. Under the pointer it lifts and turns, and a click turns it once and sets it down where the
+ * house starts to draw itself: the next page goes on with the same lines. A page can give the house
+ * a stage (data-house-stage), there it stands large until one scrolls on.
  * Without scripts, or for visitors who like it calm, it is a link and nothing else.
  */
 export default function HouseButton({ plan, landing, files }) {
@@ -66,7 +66,7 @@ export default function HouseButton({ plan, landing, files }) {
       hover: 0,
       isNear: false,
       since: 0, // when the house began to stand up on this stage
-      cameFrom: "", // "house": the plan was already in its corner, so it takes off from there
+      cameFrom: "", // "house": the drawing was already in its corner, so it takes off from there
       turn: 0.62,
       lean: { x: 0, y: 0 }, // the pointer turns it a little
       pointer: { x: 0, y: 0 },
@@ -97,11 +97,13 @@ export default function HouseButton({ plan, landing, files }) {
       if (!me.wire || document.hidden) return;
       const dt = Math.min((now - me.before) / 1000, 0.05);
       me.before = now;
-      const corner = flatIn(link.current.firstElementChild.getBoundingClientRect());
+      const corner = drawnIn(link.current.firstElementChild.getBoundingClientRect());
+      // the same corner, but with the turns the house has made by now
+      const cornerAt = (yaw) => ({ ...corner, yaw: corner.yaw + wholeTurn(yaw - corner.yaw) });
 
       if (me.leaving) {
         const t = clamp((now - me.leaving) / 1000 / FLIGHT);
-        const [a, z] = [me.from, flatIn(loadingPlan())];
+        const [a, z] = [me.from, drawnIn(loadingSheet())];
         const e = inOut(t);
         const tall = Math.min(window.innerWidth / SPAN.wide, window.innerHeight / SPAN.high) * 1.12;
         show(
@@ -109,8 +111,8 @@ export default function HouseButton({ plan, landing, files }) {
             x: mix(a.x, z.x, smooth(clamp(t * 1.5))),
             y: mix(a.y, z.y, smooth(clamp(t * 1.5))),
             scale: bend(a.scale, tall * 1.6, z.scale, e),
-            yaw: mix(a.yaw, wholeTurn(a.yaw) + 2 * Math.PI, e),
-            pitch: bend(a.pitch, -0.35, FLAT, e),
+            yaw: mix(a.yaw, z.yaw + wholeTurn(a.yaw - z.yaw) + 2 * Math.PI, e),
+            pitch: bend(a.pitch, 0.1, z.pitch, e),
             deep: bend(a.deep, 0.042, 0, e),
             wide: bend(a.wide, 1.5, 1, e),
           },
@@ -152,14 +154,13 @@ export default function HouseButton({ plan, landing, files }) {
           isArriving = old < ARRIVAL;
           away = Math.max(away, 1 - inOut(clamp(old / ARRIVAL)));
         } else drawn = clamp(old / DRAWING);
-        const flat = { ...corner, yaw: wholeTurn(standing.yaw) };
-        pose = me.calm.matches ? standing : mixPose(standing, flat, smooth(away));
+        pose = me.calm.matches ? standing : mixPose(standing, cornerAt(standing.yaw), smooth(away));
       }
-      let there = smooth(clamp((1 - away) * 5)); // how much of it is the house and not the plan
+      let there = smooth(clamp((1 - away) * 5)); // how much of it is the turning house and not the drawing
       if (me.hover && away === 1) {
         const up = smooth(me.hover);
         const { width } = link.current.getBoundingClientRect();
-        pose = mixPose(corner, { x: corner.x - width * 0.32, y: corner.y - width * 0.18, scale: corner.scale * 1.3, yaw: me.turn, pitch: TILT, deep: DEEP, wide: 1 }, up);
+        pose = mixPose(cornerAt(me.turn), { x: corner.x - width * 0.1, y: corner.y - width * 0.1, scale: corner.scale * 1.12, yaw: me.turn, pitch: TILT, deep: DEEP, wide: 1 }, up);
         there = smooth(clamp(up * 4));
       }
       link.current.style.setProperty("--plan", (1 - there).toFixed(3));
@@ -179,7 +180,7 @@ export default function HouseButton({ plan, landing, files }) {
           me.wire = new Wire(canvas.current, lines);
           me.wake();
         })
-        .catch(() => {})); // no lines: the plan stays, and it is still a link
+        .catch(() => {})); // no lines: the drawing stays, and it is still a link
 
     let to = "/"; // or a certain way into the house, like /#steps
     const enter = async () => {
@@ -194,7 +195,7 @@ export default function HouseButton({ plan, landing, files }) {
         setTimeout(() => window.location.assign(to), me.calm.matches ? 60 : 420);
         return;
       }
-      me.from = canvas.current.style.visibility === "visible" ? me.pose : flatIn(link.current.firstElementChild.getBoundingClientRect());
+      me.from = canvas.current.style.visibility === "visible" ? me.pose : drawnIn(link.current.firstElementChild.getBoundingClientRect());
       me.leaving = performance.now();
       link.current.style.setProperty("--plan", 0);
       me.wake();

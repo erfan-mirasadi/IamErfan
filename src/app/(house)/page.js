@@ -2,6 +2,7 @@
 import { statSync } from "node:fs";
 import path from "node:path";
 import { preload } from "react-dom";
+import HouseDrawing from "@/components/blueprint/HouseDrawing";
 import { PLACES, THINGS } from "@/components/blueprint/things";
 import PortfolioViewer from "@/components/portfolio3d/Viewer";
 import {
@@ -80,7 +81,7 @@ export default function Home() {
   return (
     <main>
       <TextVersion />
-      <PortfolioViewer assetBytes={getAssetBytes()} />
+      <PortfolioViewer assetBytes={getAssetBytes()} drawing={<HouseDrawing />} />
       <PagesList />
     </main>
   );

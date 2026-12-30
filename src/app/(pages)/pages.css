@@ -96,32 +96,38 @@ button { font: inherit; color: inherit; }
 
 /* ---------- the way back into the house ---------- */
 .house {
-  --w: calc(var(--instrument) * 0.86);
-  --h: calc(var(--w) * 476 / 214);
-  position: fixed; /* where the small plan stands in the house (blueprint.css, .bp-plan) */
-  left: calc(100vw - var(--w) - var(--edge) - 10px);
-  top: calc(var(--vh) - var(--h) - var(--edge) - 44px);
+  --w: calc(var(--instrument) * 1.2);
+  --h: calc(var(--w) * 1195 / 1090); /* its sheet: DRAWING in blueprint/map/views.mjs */
+  position: fixed; /* where the small drawing stands in the house (blueprint.css, .bp-plan) */
+  left: calc(100vw - var(--edge) - 10px - var(--instrument) / 2 - var(--w) / 2);
+  top: calc(var(--vh) - var(--edge) - var(--h) - 8px);
   z-index: 45;
   width: var(--w);
-  height: calc(var(--h) + 36px);
-  text-align: center;
+  height: var(--h);
   text-decoration: none;
   transition: translate 0.5s var(--ease), opacity 0.4s;
 }
 .house::before {
   content: "";
   position: absolute;
-  inset: -34px -40px -26px;
+  inset: -30px -34px -30px;
   background: var(--paper);
   opacity: calc(0.88 * var(--here, 1));
   mask: radial-gradient(closest-side, #000 52%, transparent);
 }
-.house svg { position: relative; width: var(--w); height: var(--h); overflow: visible; fill: none; stroke: var(--ink); opacity: var(--plan, 1); }
+/* the house in lines (blueprint/HouseDrawing.jsx). --unit: so many units of its sheet are one pixel */
+.house-drawing { display: block; overflow: visible; fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; stroke-width: calc(var(--pen) * var(--unit)); }
+.house-drawing .eagle { fill: var(--gold); fill-rule: evenodd; stroke: none; }
+.house, .house-landing { --pen: 1.15px; --unit: tan(atan2(1090px, var(--w))); }
+@supports not (width: calc(1px * tan(atan2(1px, 1px)))) {
+  .house { --unit: 9; }
+  .house-landing { --unit: 2.6; }
+}
+.house svg { position: relative; width: var(--w); height: var(--h); opacity: var(--plan, 1); }
 .house-name {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  translate: -50% 0;
+  position: absolute; /* beside the car, where the house writes the name of the room one is in */
+  left: 31%;
+  bottom: 1%;
   font: 900 16px/28px "Anybody", "Arial Black", sans-serif;
   font-stretch: 100%;
   white-space: nowrap;
@@ -131,19 +137,12 @@ button { font: inherit; color: inherit; }
 }
 .house:focus-visible .house-name { opacity: 1; }
 .house:hover .house-name, .house:focus-visible .house-name { font-stretch: 140%; }
-.plan-case { stroke: var(--paper); }
-.plan-walls { stroke-width: 4.8px; stroke-linejoin: round; stroke-linecap: round; }
-.plan-walls.plan-case { stroke-width: 12.8px; }
-.plan-rooms { stroke-width: 2.8px; }
-.plan-car { stroke-width: 3.4px; stroke-linejoin: round; }
-.plan-glass { stroke-width: 1.8px; }
-.plan-bird { fill: var(--ink); fill-rule: evenodd; stroke: none; }
 .house-wire { position: fixed; inset: 0; z-index: 0; width: 100vw; height: var(--vh); visibility: hidden; pointer-events: none; }
 .house-cover { position: fixed; inset: 0; z-index: 60; background: var(--paper); opacity: 0; visibility: hidden; transition: opacity 0.5s, visibility 0s 0.5s; }
 .house-cover[data-on="true"] { opacity: 1; visibility: visible; transition: opacity 0.5s; }
-/* the pencil plan the house starts with (blueprint.css, .bp-plan-pencil), on the same spot */
-.house-landing { position: fixed; z-index: 62; left: calc(50vw - min(78vw, 38vh) / 2); top: calc((var(--vh) - min(78vw, 38vh) * 476 / 214) / 2); width: min(78vw, 38vh); opacity: 0; pointer-events: none; }
-.house-landing svg { width: 100%; overflow: visible; fill: none; stroke: var(--ink); stroke-width: 0.744px; opacity: 0.32; }
+/* the pencil lines the house starts with (blueprint.css, .bp-plan[data-view="loading"]), on the same spot */
+.house-landing { --w: min(84vw, calc(var(--vh) * 0.6)); --pen: 1px; position: fixed; z-index: 62; left: calc(50vw - var(--w) / 2); top: calc((var(--vh) - var(--w) * 1195 / 1090) / 2); width: var(--w); opacity: 0; pointer-events: none; }
+.house-landing svg { width: 100%; opacity: 0.3; }
 
 /* ---------- pictures ---------- */
 figure { margin: 0; }
