@@ -158,4 +158,6 @@ Then open `http://localhost:3000`. `yarn build` and `yarn start` show it the way
 
 ## License
 
-**© 2026 Erfan Mirasadi.** All rights reserved. The code is open to read and learn from. Copying the site, the 3D models or the identity, or using them commercially, is not allowed.
+**© 2026 Erfan Mirasadi.** The code is open: copy it, change it and use it in your own projects.
+
+That goes for the code only. The 3D models, the pictures, the texts and the identity of the site stay mine, and what is listed under [Credits](#credits) belongs to the people named there, under their own terms.
