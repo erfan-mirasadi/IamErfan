@@ -129,8 +129,13 @@ export class Wire {
   }
 
   setUp() {
-    const gl = this.canvas.getContext("webgl2", { antialias: false, depth: false, powerPreference: "low-power" });
-    if (!gl) throw new Error("no WebGL 2");
+    const gl = this.canvas.getContext("webgl2", {
+      antialias: false,
+      depth: false,
+      powerPreference: "low-power",
+      failIfMajorPerformanceCaveat: process.env.NODE_ENV === "production", // as in Viewer.jsx
+    });
+    if (!gl) throw new Error("no WebGL 2, or only a slow one");
     this.gl = gl;
     const program = gl.createProgram();
     for (const [type, source] of [[gl.VERTEX_SHADER, vertexShader], [gl.FRAGMENT_SHADER, fragmentShader]]) {

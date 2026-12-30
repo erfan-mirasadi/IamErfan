@@ -10,7 +10,7 @@ const picture = (name) => `${SITE}/images/pages/${name}.webp`;
 export default function sitemap() {
   const page = (path, images, lastModified = CHANGED) => ({ url: `${SITE}${path}`, lastModified, images });
   return [
-    { url: SITE, lastModified: CHANGED, images: [`${SITE}${PREVIEW.url}`] },
+    page("/", [`${SITE}${PREVIEW.url}`]),
     page("/work/", PROJECTS.map((project) => picture(project.picture))),
     ...PROJECTS.map((project) => page(`/work/${project.id}/`, [picture(project.picture)])),
     page("/writing/", []),
