@@ -21,12 +21,6 @@ const VFX = {
   making: true, // with the button that takes the house apart, see takeApart.js
 };
 
-// and so do the two JavaScript and Next.js stations
-const WEB = {
-  title: "Behind the scenes.",
-  text: ["I use Next.js to turn experiments into working products, complete with accounts, dashboards and real-time data."],
-};
-
 // node = name in the house model, text = one string per paragraph, \n starts a new line inside of it
 export const THINGS = {
   Key: [
@@ -119,8 +113,15 @@ export const THINGS = {
         "React connects what you do to what happens next, from opening this panel to sending an order to a restaurant kitchen.",
       ],
     },
-    { node: "ScreenNext", label: "Next.js & JavaScript", from: 7.3, to: 7.95, ...WEB },
-    { node: "ScreenNextLeft", label: "Next.js & JavaScript", from: 7.95, to: 9, ...WEB },
+    // the same two screens stand on the other side of the room once more, those are only screens
+    {
+      node: "ScreenNext",
+      label: "Next.js & JavaScript",
+      from: 7.3,
+      to: 7.95,
+      title: "Behind the scenes.",
+      text: ["I use Next.js to turn experiments into working products, complete with accounts, dashboards and real-time data."],
+    },
   ],
   Workshop: [
     {

@@ -18,8 +18,8 @@ const OUTSIDE = 900; // Hz: what the glass lets through
 const NO_BASS = 650; // Hz: where the music begins while the woofer is switched off, small speakers let one hear it too
 
 export const BANDS = 11; // from the bass to the cymbals
-/** What the house hears, 0..1 each. All of it 0 while nothing plays. */
-export const heard = { level: 0, bass: 0, bands: new Float32Array(BANDS) };
+/** What the house hears, 0..1 each. All of it 0 while nothing plays. woofer: what the big cone plays right now, see createWoofer.js */
+export const heard = { level: 0, bass: 0, bands: new Float32Array(BANDS), woofer: { push: 0, wave: 0 } };
 
 let state = { playing: false }; // what the button shows
 const listeners = new Set();
@@ -112,13 +112,16 @@ function build() {
   const strings = node("Gain", { gain: 0.9 });
   const out = node("DynamicsCompressor", { threshold: -10, ratio: 5, attack: 0.004, release: 0.2 });
   source.connect(ears); // before everything else: the house dances to the music itself
+  // and what of it goes to the big cone. Only 20 ms are looked at, but it remembers what the visitor has not heard yet
+  const cone = node("Analyser", { fftSize: 16384 });
+  source.connect(node("BiquadFilter", { type: "highpass", frequency: 30, Q: 0.5 })).connect(node("BiquadFilter", { type: "lowpass", frequency: 120, Q: 0.7 })).connect(cone);
   source.connect(high).connect(low).connect(side);
   side.connect(dry).connect(music);
   side.connect(wet).connect(echo).connect(music);
   strings.connect(out);
   strings.connect(node("Gain", { gain: 0.35 })).connect(echo);
   music.connect(out).connect(context.destination);
-  return { context, ears, low, high, side, dry, wet, music, strings, bins: new Uint8Array(ears.frequencyBinCount) };
+  return { context, ears, cone, low, high, side, dry, wet, music, strings, bins: new Uint8Array(ears.frequencyBinCount) };
 }
 
 const setTracks = () => {
@@ -264,6 +267,26 @@ export function hear(delta) {
   }
   heard.level = level;
   heard.bass = (heard.bands[0] + heard.bands[1] + heard.bands[2]) / 3;
+  hearWoofer(delta, on);
+}
+
+const wave = new Float32Array(16384);
+const PICTURE = 0.025; // seconds until a picture is on the screen
+let loudest = 0.01; // the strongest bass of the last seconds
+
+/** The bass exactly at the moment the visitor hears it: it leaves the computer a little later than it is known here. */
+function hearWoofer(delta, on) {
+  const { woofer } = heard;
+  if (!on) return Object.assign(woofer, { push: 0, wave: 0 });
+  const { context, cone } = graph;
+  cone.getFloatTimeDomainData(wave);
+  const late = Math.min(Math.max((context.outputLatency || 0) - PICTURE, 0), 0.25);
+  const end = wave.length - Math.round(late * context.sampleRate);
+  let most = 0;
+  for (let i = end - Math.round(0.021 * context.sampleRate); i < end; i++) most = Math.max(most, Math.abs(wave[i]));
+  loudest = Math.max(loudest * Math.exp(-delta / 5), most, 0.01);
+  woofer.push = most / loudest;
+  woofer.wave = wave[end - 1] / loudest;
 }
 
 // ---------- small noises of the house, made of nothing but noise ----------

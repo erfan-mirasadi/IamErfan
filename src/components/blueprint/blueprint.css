@@ -527,7 +527,7 @@
 .bp-plan:is([data-view="small"], [data-view="away"])[data-stands="true"] .bp-plan-model { opacity: 1; }
 .bp-plan:is([data-view="small"], [data-view="away"])[data-stands="true"] > svg { opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0s 0.3s; }
 .bp-plan > svg { transition: opacity 0.3s; }
-/* nothing is written on it: the model itself lifts, and its rooms light up (corner/Model.jsx) */
+/* nothing is written on it: the model itself lifts (corner/Model.jsx) */
 .bp-plan-open { position: absolute; inset: 14% -20% -40px; padding: 0; border: 0; border-radius: 16px; background: none; }
 .bp-plan-open:focus-visible { outline: 2px solid var(--ink); outline-offset: 0; }
 /* the number stands in the middle of the largest room: x 10 to 131, y 8 to 268 in Plan.jsx */

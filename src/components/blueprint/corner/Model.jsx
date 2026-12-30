@@ -7,7 +7,7 @@ import { PLACES } from "../things";
 import { onScreen, PLAN } from "../../pages/house/wire";
 import { walkAt } from "../map/walk";
 import { cornerPose, END } from "./pose";
-import { BIRD, CAR, FLOOR, HOOD, HOUSE, INNER, LIT, THINGS, WALL, WINDOW } from "./shapes";
+import { BIRD, FLOOR, HOOD, HOUSE, INNER, LIT, THINGS, WALL, WINDOW } from "./shapes";
 import car from "./car.json";
 
 const RISING = 0.95; // seconds the plan takes to stand up
@@ -16,7 +16,7 @@ const HERE = "242, 180, 92"; // the lamp light of the large map
 const GOLD = "#e0a94e"; // the bird on the car
 const SETTLED = 4; // so many pictures in a row the plan has to stay where it is before it stands up
 const PEEKS = 4; // so often it lifts by itself in a new room. Whoever opened the map knows
-const PEEK = 1150; // ms: meanwhile a light walks through its rooms, that is where a click leads
+const PEEK = 620; // ms
 
 const CAR_LINES = car.map((line) => Array.from({ length: line.length / 3 }, (_, i) => line.slice(i * 3, i * 3 + 3).map((v) => v / 100)));
 const RING = Array.from({ length: 33 }, (_, i) => {
@@ -80,15 +80,6 @@ function drawHouse(ink, pose, lights) {
     line(0.55, 0.55);
   };
   ink.lineJoin = ink.lineCap = "round";
-
-  // the ground under both, with a soft edge that keeps the lines readable on every wall behind them
-  ink.shadowColor = "rgba(30, 29, 32, 0.75)";
-  ink.shadowBlur = 11 * thin * (window.devicePixelRatio || 1);
-  path(at(CAR, 0));
-  fill(PAPER, 0.9);
-  path(at(HOUSE, 0));
-  fill(PAPER, 0.9);
-  ink.shadowBlur = 0;
 
   lights.forEach((light, i) => {
     if (light < 0.01 || !LIT[i]) return;
@@ -171,7 +162,7 @@ function drawVisitor(ink, pose, time, yaw) {
 /**
  * The floor plan in the corner stands up and is a small model of the house: the same movement, only
  * smaller, that opens the large map (map/HouseMap.jsx). It lifts under the pointer, and a few times by
- * itself with a light walking through its rooms: without a word one sees that it can be picked up.
+ * itself: without a word one sees that it can be picked up.
  * It draws only while something changes. look: where the visitor stands (blueprint/state.js), handed in
  * because that file needs three.js, see map/HouseMap.jsx.
  * isUp: it may stand. step: the place the visitor is at.
@@ -251,9 +242,8 @@ export default function Model({ look, isUp, step }) {
         if (Math.abs(near - me.near) < 0.004) me.near = near;
         me.isStale = true;
       }
-      const walks = (1 - (me.peekUntil - now) / PEEK) * (LIT.length + 1); // the room the light is in
       me.lights.forEach((light, i) => {
-        const aim = i === me.here || (now < me.peekUntil && Math.abs(walks - i - 0.5) < 0.75) ? 1 : 0;
+        const aim = i === me.here ? 1 : 0;
         if (light === aim) return;
         const next = light + (aim - light) * (1 - Math.exp(-dt / 0.2));
         me.lights[i] = Math.abs(aim - next) < 0.01 ? aim : next;
