@@ -180,7 +180,7 @@ export const JSON_LD = {
           "@type": "CreativeWork",
           name: "Playable Persian tar and setar",
           description:
-            "Two Persian string instruments in 3D that anybody can play in the browser: move the mouse or a finger over the strings and they play a chahar mezrab in time. The notes are recordings of a real tar and a real setar.",
+            "Two Persian string instruments in 3D that anybody can play in the browser: put the mouse or a finger on one of them and it plays. What one hears are real players on a real tar and a real setar.",
           url: `${SITE}/work/3d-house/#a-persian-tar-and-setar-you-can-play`,
           image: `${SITE}/images/pages/playable-persian-tar-and-setar.webp`,
           genre: ["Interactive musical instrument", "Persian music"],

@@ -15,7 +15,7 @@
 - Scroll from the yard into the garden, the art corner, the gym, the lab and the workshop
 - Press the things in the rooms to read their stories, and watch projects play on the screens
 - Take the house apart: pull a line over the picture, from the wireframe to the final render (https://iamerfan.me/#steps)
-- Play a Persian tar and setar in the browser: move the mouse or a finger over the strings, and they play a chahar mezrab in time, in the tuning do-sol-do, with notes recorded from a real tar and a real setar (https://iamerfan.me/work/3d-house/#a-persian-tar-and-setar-you-can-play)
+- Play a Persian tar and setar in the browser: put the mouse or a finger on one of them and it plays, recorded from real players on a real tar and a real setar (https://iamerfan.me/work/3d-house/#a-persian-tar-and-setar-you-can-play)
 - Turn the music on, switch between day and night
 
 ## Technology

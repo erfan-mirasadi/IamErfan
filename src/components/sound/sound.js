@@ -1,5 +1,5 @@
 import { MathUtils, Vector3 } from "three";
-import { hertz, pluckString, tuneStrings } from "./strings";
+import { loadPieces, playPiece } from "./pieces";
 
 // The music plays inside the house, out of the old speaker in the workshop, and the visitor hears it
 // from where they stand: through the glass while they are still on the terrace, open once they climb in,
@@ -221,7 +221,7 @@ const glide = (name, param, value, seconds) => {
   param.setTargetAtTime(value, graph.context.currentTime, seconds);
 };
 
-/** drawn: how much of the house is a drawing (0..1). hush: the visitor plays an instrument themselves. */
+/** drawn: how much of the house is a drawing (0..1). hush: the music steps back for the tar and the setar, 1 = it is not heard. */
 export function listen(camera, { drawn, hush }) {
   if (!graph || !state.playing) return;
   _to.copy(PLAYER).sub(camera.position);
@@ -236,7 +236,7 @@ export function listen(camera, { drawn, hush }) {
   glide("low", graph.low.frequency, MathUtils.lerp(tone, Math.min(tone, 2600), drawn), 0.12);
   glide("high", graph.high.frequency, Math.max(20 * 32 ** drawn, bassOff ? NO_BASS : 0), 0.08);
   if (graph.side.pan) glide("side", graph.side.pan, MathUtils.clamp(aside * 0.6, -0.6, 0.6) * inside, 0.1);
-  const quiet = 1 - 0.75 * hush;
+  const quiet = 1 - hush;
   glide("dry", graph.dry.gain, MathUtils.lerp(0.62, 1, near) * MathUtils.lerp(1.25, 1, inside) * (1 + 0.5 * drawn) * quiet, 0.15);
   glide("wet", graph.wet.gain, MathUtils.lerp(0.34, 0.1, near) * inside * quiet, 0.3);
 }
@@ -320,14 +320,11 @@ export const thumpSound = () => noise({ at: 0, seconds: 0.22, from: 130, to: 45,
 export const tickSound = (at) => noise({ at, seconds: 0.03, from: 2600, to: 1800, q: 2, loudness: 0.22, decay: 0.006 });
 
 // ---------- the tar and the setar ----------
-/** The visitor comes near them: time to fetch and to tune their strings. */
+/** The visitor comes near them: time to fetch what they play. */
 export const tune = () => {
-  if (graph && wanted) tuneStrings(graph.context);
+  if (graph && wanted) loadPieces(graph.context);
 };
 
-/** One stroke on a string. step counts up the scale, 0 is the deepest. later: seconds from now. up: see strings.js. */
-export function pluck({ kind, string, step, loudness = 1, later = 0, up }) {
-  if (!graph || !wanted || graph.context.state !== "running") return false;
-  pluckString({ kind, string, frequency: hertz(step), loudness, later, up }, graph.context, graph.strings);
-  return true;
-}
+/** Every frame: how loud one of them plays, 0..1. What comes back is explained in pieces.js. */
+export const perform = (kind, loudness) =>
+  graph ? playPiece(kind, wanted && graph.context.state === "running" ? loudness : 0, graph.context, graph.strings) : -1;

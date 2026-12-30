@@ -105,7 +105,7 @@ Here it is a recording. In the house it is live. Every surface knows the step at
 | **Camera** | A path made in Theatre.js, played back by a few lines of code of its own. Every part of it has its own scroll distance, so there is time where there is something to see. |
 | **Screens** | Short films as video textures. They load late and only play while someone is looking. |
 | **Sound** | The music has a place, the loudspeaker in the workshop: dull through the glass in the yard, open once you are inside, and thin like a radio while the house is a drawing. Its cone, the light behind the front wall and the string lights move with it, the light in the rooms stays calm. |
-| **Tar and setar** | Tuned do-sol-do. The hand and the speed are the visitor's: over the body it plays a small chahar mezrab, every stroke with its string and its direction, up the neck every spot is a note of the scale. Every note comes from a recording of a real tar and a real setar. |
+| **Tar and setar** | One piece each, played by a real player on a real instrument. The tar begins by itself, then the one plays that the visitor's hand is on. The strings follow the strokes of the recording, and the music of the house is silent meanwhile. |
 | **Loading** | The first download has only what one sees from the yard: 474 KB of shapes, while the 1.3 MB of the rooms follow later. Shaders are made before their shapes arrive, and everything new is drawn once where nobody sees it, so that the walk does not stop for it. |
 | **Sharpness** | A slow device keeps every light and every effect and gets fewer pixels. A fast one gets more, up to twice as many in each direction. |
 | **Weight** | About 540 meshes become one mesh per material while loading, and only the pieces in view are drawn. Geometry is compressed with Draco, pictures with WebP. |
@@ -160,7 +160,7 @@ Then open `http://localhost:3000`. `yarn build` and `yarn start` show it the way
 | `src/app/seo.js` | titles, descriptions, structured data, and the ids of Google Analytics and Search Console |
 | `scripts/bicycle`, `scripts/tar`, `scripts/speaker` | build the bicycle, the tar and the loudspeaker out of their outlines |
 | `scripts/pontiac` | builds the car: a 1977 nose, hood and wheels on a body from 1970, its shadow on the floor and what its paint mirrors |
-| `scripts/strings` | cuts and balances the single notes of the tar and the setar |
+| `scripts/strings` | cuts and levels the pieces of the tar and the setar |
 | `scripts/lighting` | calculates the light and the occlusion again after the model changes |
 | `scripts/wireframe` | writes the lines of the house for the pages (`public/models/wire.bin`) and for the map (`map-*.bin`) |
 | `scripts/pictures` | makes the pictures of the pages, each with its drawing, and the preview cards for links |
@@ -176,8 +176,8 @@ Then open `http://localhost:3000`. `yarn build` and `yarn start` show it the way
 - Music: "Roscoe" by Midlake. The song is theirs and not part of the license below.
 - Car: doors, fenders, roof and windows come from ["1970 Pontiac Firebird Trans Am"](https://sketchfab.com/3d-models/1970-pontiac-firebird-trans-am-192ee303d279425b974ccfe4eb3edfff) by everhard, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), changed. Everything else on it is built in code.
 - Light on the car: ["Forest Slope"](https://polyhaven.com/a/forest_slope) by day and ["Empty Warehouse 01"](https://polyhaven.com/a/empty_warehouse_01) at night, both from Poly Haven, CC0.
-- Tar: single strokes from the [Persian Tar Sample Pack](https://remix.berklee.edu/bisa-persian-tar/) of the Berklee Intersectional Soundbox Archive, Berklee College of Music. Played by Erfan Hessampour, recorded by Yangyang Hua, edited by Shuyi Xiong, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: cut to the single stroke, cleaned of hum, brought to the same loudness and played faster or slower to reach other notes. Used are String #01, #02 and #03, Forte (C3), (Bb3), (Ab4) and (Db5), Down Motion (Eb4).
-- Setar: single strokes from ["Setar, Alireza Farrokhzadi"](https://freesound.org/people/sonsbcnintercultural/sounds/256120/), played by Alireza Farrokhzadi, published by sonsbcnintercultural, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Changed: cut to the single stroke, cleaned of hiss, brought to the same loudness, short strokes ring out longer, and played faster or slower to reach other notes.
+- Tar: ["Segah (7/8, 195 BPM)"](https://remix.berklee.edu/bisa-persian-tar-loops/1) from the Persian Tar Sample Pack of the Berklee Intersectional Soundbox Archive, Berklee College of Music. Played by Erfan Hessampour, recorded by Yangyang Hua, edited by Shuyi Xiong, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: mono, level, and the end fades.
+- Setar: a passage of ["Setar, Alireza Farrokhzadi"](https://freesound.org/people/sonsbcnintercultural/sounds/256120/), played by Alireza Farrokhzadi, published by sonsbcnintercultural, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Changed: cut, less hiss, mono, level, and the end fades.
 
 ## Contact
 
