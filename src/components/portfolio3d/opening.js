@@ -1,7 +1,7 @@
 import { Euler, MathUtils, Quaternion } from "three";
 import { createPathCamera } from "./cameraPath.js";
 
-// The first shot: low at the nose of the car, the house behind it. Scrolling takes the camera past
+// The first shot: at the nose of the car, just high enough to see the eagle on its hood, the house behind it. Scrolling takes the camera past
 // the headlight and straight on to the round window, where the path through the house takes over.
 // So up to this place the camera path waits, and the flight here is laid over it. It goes through
 // the very middle of the window and looks straight ahead, so the lens opens around it. Behind the
@@ -10,7 +10,7 @@ export const OPENING_END = 0.566; // on the path: the camera is in the window
 export const opening = { place: 0 };
 
 const WINDOW = { x: -2.61, y: -0.19, z: 12.36 };
-const START = { x: -6.495, y: -1.41, z: 31.66, yaw: 0, pitch: -0.038 };
+const START = { x: -6.495, y: -0.852, z: 31.66, yaw: 0, pitch: -0.0864 };
 // The very first picture stands a little more to the right and looks further right, so the lit window
 // comes to the middle. Not on a phone held upright: there the car would leave the picture. All of it
 // is gone long before the camera reaches the window, from there on the flight is what it was
