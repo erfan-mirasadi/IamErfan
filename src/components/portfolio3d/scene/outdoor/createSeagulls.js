@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { layerUniforms, withLayers } from "../layers";
 
 // The birds of the morning, in the sky over the house (world space): a few gulls soar in wide,
 // slow circles above the roof, and now and then a flock crosses behind it in a loose V.
@@ -72,9 +73,9 @@ const fragmentShader = /* glsl */ `
 export const gullMaterial = () =>
   new THREE.ShaderMaterial({
     vertexShader,
-    fragmentShader,
+    fragmentShader: withLayers(fragmentShader, 4),
     side: THREE.DoubleSide,
-    uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color("#241f1f") } },
+    uniforms: { ...layerUniforms, uTime: { value: 0 }, uColor: { value: new THREE.Color("#241f1f") } },
   });
 
 export function createSeagulls() {

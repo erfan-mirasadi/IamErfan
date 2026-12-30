@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { facadeUniforms, VINE_SHADE, WALL_Z } from "../../daylight/facade";
 import { inYardLight, OUTSIDE_SUN } from "../../daylight/yardLight";
+import { addLayers } from "../layers";
 
 // Ivy that spills over the roof edges of the house front. Every leaf is a real one: a small
 // folded shape with five lobes that hangs from a stem by its stalk, turned to the light like
@@ -173,6 +174,7 @@ export function ivyMaterial() {
       .replace("#include <color_fragment>", FRAGMENT_COLOR)
       .replace("#include <lights_fragment_begin>", FRAGMENT_LIGHTS)
       .replace("#include <lights_fragment_end>", FRAGMENT_SKY);
+    addLayers(shader, { seen: "( 0.3 + 0.7 * vOpen.y )" });
   };
   material.customProgramCacheKey = () => "hanging-ivy";
   return material;

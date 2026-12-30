@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { SUN } from "./lighting";
+import { layerUniforms, withLayers } from "../scene/layers";
 
 // Sunlight hanging in the air between the round window and the floor: one open tube along
 // the real sun direction, brighter where the eye looks through more of it, gone at the
@@ -68,8 +69,8 @@ export function createSunBeam() {
 
   const material = new THREE.ShaderMaterial({
     vertexShader,
-    fragmentShader,
-    uniforms: { color: { value: new THREE.Color() }, opacity: { value: 0 } },
+    fragmentShader: withLayers(fragmentShader, 5), // the air belongs to the camera
+    uniforms: { ...layerUniforms, color: { value: new THREE.Color() }, opacity: { value: 0 } },
     // added on top, but the alpha of the picture stays as it is (see keepReal in blueprint/)
     blending: THREE.CustomBlending,
     blendSrc: THREE.OneFactor,

@@ -18,6 +18,7 @@ const VFX = {
     "Back then, I decided where the camera moved and when.",
     "Now you do.",
   ],
+  making: true, // with the button that takes the house apart, see making.js
 };
 
 // and so do the two JavaScript and Next.js stations
@@ -108,6 +109,7 @@ export const THINGS = {
         "Every reflection, every shadow and every turn of the camera lives inside this browser.",
         "My favourite challenge is making it all run smoothly on a phone.",
       ],
+      making: true,
     },
     {
       node: "ScreenReact",
@@ -197,6 +199,16 @@ export const CLIPS = {
   Project_4: { file: "paper-menu", size: [432, 708], mirrored: true },
   Project_5: { code: true }, // written live, see liveCode.js
 };
+
+// "See how I built this house", step by step (making.js). # is how many triangles there are
+export const MAKING = [
+  { name: "Wireframe", text: "# triangles, and nothing else yet." },
+  { name: "Clay render", text: "One grey material and one lamp. If a shape is wrong, it shows here." },
+  { name: "Ambient occlusion", text: "How much of the room every spot can see. Corners see the least." },
+  { name: "Baked lighting", text: "Path traced once, stored in the surfaces. Only the sun is live." },
+  { name: "Materials", text: "Colour, grain, and what every surface reflects." },
+  { name: "Final render", text: "Exposure, haze, glow and film grain. The compositor in me does the rest." },
+];
 
 export const CONTACT = [
   { name: "Upwork", url: "https://www.upwork.com/freelancers/erfanmirasadi/" },

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import data from "./bakedLight.data.json";
 import { facadeHead, facadeMirror, facadeSurface, facadeUniforms } from "./facade";
+import { addLayers } from "../scene/layers";
 
 // The house light is path traced offline (scripts/lighting) and only looked up here: soft
 // contact shadows, light bouncing off the floor, screens glowing on the desk. It comes in
@@ -65,6 +66,7 @@ const vertexBody = /* glsl */ `
   if ( uInMap < 0.5 ) {
     vBakedDay.rgb = decodeLight( _bakedday.rgb );
     vBakedLamp.rgb = decodeLight( _bakedlamp.rgb );
+    vBakedDay.w = _bakedday.w; // how open the place is, see scene/occlusion.js
   }
   vHousePlace = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz - uHouseOrigin;
 `;
@@ -83,6 +85,8 @@ const fragmentHead = /* glsl */ `
     vec2 at = vec2( vBakedDay.w, vBakedLamp.w );
     return decodeLight( texture2D( uDayMap, at ).rgb ) * uDayLight + decodeLight( texture2D( uLampMap, at ).rgb ) * uLampLight;
   }
+  uniform sampler2D uSeenMap;
+  float howOpen() { return uInMap < 0.5 ? vBakedDay.w : texture2D( uSeenMap, vec2( vBakedDay.w, vBakedLamp.w ) ).r; }
   #ifdef BAKED_ROOM
     uniform float uRoomLight;
     uniform float uGrain; // 0: a mirror, a glass: nothing on it
@@ -314,8 +318,9 @@ export function bakedVariant(source, { light, zone }) {
     if (material.transparent) material.forceSinglePass = source.name === STICKERS;
   }
   material.userData.inMap = inMap ? 1 : 0;
+  material.userData.clear = Boolean(material.transparent) && /glass/i.test(source.name);
   material.onBeforeCompile = function (shader) {
-    const { inMap, grain = 1, gloss = 1 } = this.userData;
+    const { inMap, grain = 1, gloss = 1, clear } = this.userData;
     Object.assign(shader.uniforms, uniforms, inRoom ? { uAlpha: OPAQUE } : facadeUniforms);
     Object.assign(shader.uniforms, { uInMap: { value: inMap }, uGrain: { value: grain }, uGloss: { value: gloss } });
     shader.vertexShader = shader.vertexShader
@@ -328,6 +333,8 @@ export function bakedVariant(source, { light, zone }) {
       .replace("#include <lights_fragment_maps>", inRoom ? fragmentLight : facadeLight)
       .replace("#include <emissivemap_fragment>", inRoom ? "#include <emissivemap_fragment>" : "totalEmissiveRadiance += facadeGlow;")
       .replace("#include <dithering_fragment>", inRoom ? "#include <dithering_fragment>\n#ifdef OPAQUE\ngl_FragColor.a = uAlpha;\n#endif" : "#include <dithering_fragment>");
+    // (the outside has its relief in the shader, so clay shows that one)
+    addLayers(shader, inRoom ? { seen: "howOpen()", clear } : { seen: "howOpen() * facadeShade", shape: "normal" });
   };
   material.customProgramCacheKey = () => (inRoom ? "baked-light" : "facade");
   if (inRoom) {

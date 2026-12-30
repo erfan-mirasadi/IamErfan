@@ -67,9 +67,17 @@ Some things have no text, they just answer when somebody touches them. Three sho
 - The **pool** makes rings, the **string lights** swing
 - The **night sky** sends a shooting star
 - The **door** slides, the **chair** in the workshop turns once around
-- The **loudspeaker** loses its bass and its cone stands still, until the next touch
+- The **loudspeaker** loses its bass and its cone stands still, until the next touch. If there is no music, the first touch starts it
 
 Arrow keys walk as well. On a phone the view follows the way it is held.
+
+### Taken apart
+
+The stories of Nuke, Maya and Three.js have a button: **See how I built this house**. A line then wipes over the picture and builds the place the visitor stands in, step by step, and they can pull it anywhere themselves:
+
+<img src="docs/steps.jpg" alt="The same view of the Trans Am in front of the house six times: wireframe, clay render, ambient occlusion, baked lighting, materials and the final render" />
+
+It is the live house, not a film. Every surface knows the step at its pixel and leaves out what comes later, so two steps next to each other cost no second render and no new shader. The lines are the real meshes, made on the spot. The occlusion (350 KB) is only downloaded when somebody opens this.
 
 ## How it is made
 

@@ -50,6 +50,10 @@ export const HOUSE_MAPS = {
   lampMap: ["/textures/light-lamps.webp", 141414],
 };
 
+// how open every spot of the house is, only for "See how I built this house" (scene/occlusion.js)
+export const OCCLUSION_WALLS_URL = `/textures/occlusion.webp?v=${pictures.version.rooms}`;
+export const OCCLUSION_POINTS_URL = `/models/occlusion.bin?v=${pictures.version.rooms}`;
+
 // <link rel="preload"> hints: the browser starts downloading these together with the
 // HTML instead of waiting for the JS bundle to boot. three's FileLoader uses fetch()
 // (cors + same-origin credentials), so they must be `as="fetch"` + crossOrigin="anonymous"

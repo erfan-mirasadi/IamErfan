@@ -3,6 +3,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { DECK } from "./yard";
 import { plainOf } from "../../daylight/bakedLight";
 import { inYardLight } from "../../daylight/yardLight";
+import { addLayers } from "../layers";
 
 // A low concrete curb along the open edges of the terrace, so the floor no longer ends in a
 // paper-thin cut, with a slim metal railing on top. Static merged geometry, the curb in
@@ -91,6 +92,7 @@ function inTheYard(material) {
       .replace("#include <project_vertex>", "#include <project_vertex>\nvHousePlace = transformed;");
     shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vHousePlace;");
     inYardLight(shader, "vHousePlace");
+    addLayers(shader);
   };
   material.customProgramCacheKey = () => "yard-light";
   return material;

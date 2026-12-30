@@ -3,6 +3,7 @@ import { facadeHead, facadeUniforms } from "../../daylight/facade";
 import { carUniforms } from "../car/carUniforms";
 import { splash } from "../../touch";
 import { DECK } from "./yard";
+import { layerUniforms, withLayers } from "../layers";
 
 // Where the terrace and the yard end there is water: a pool of dark blue tiles, lit from inside
 // at night. One flat piece, everything in it is drawn by the shader: the light that dances on
@@ -110,9 +111,12 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
+// before it is water
+const FLAT = "gl_FragColor = vec4( layer < 3.0 ? bareLayer( layer, ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz, 1.0 ) : 0.8 * uSkyLight, 1.0 );";
+
 export function poolMaterial() {
-  const material = new ShaderMaterial({ name: "Pool", vertexShader, fragmentShader });
-  material.uniforms = { ...facadeUniforms, ...carUniforms, uSplash: splash }; // shared with the wall and the car, so not a copy
+  const material = new ShaderMaterial({ name: "Pool", vertexShader, fragmentShader: withLayers(fragmentShader, 4, FLAT) });
+  material.uniforms = { ...facadeUniforms, ...carUniforms, ...layerUniforms, uSplash: splash }; // shared with the wall and the car, so not a copy
   return material;
 }
 

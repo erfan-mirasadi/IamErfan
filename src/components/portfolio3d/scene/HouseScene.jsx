@@ -14,6 +14,7 @@ import { LOOK, at, tinted } from "./look";
 import { createSunBeam } from "../daylight/createSunBeam";
 
 const BEAM = { color: "#ffc98a", strength: 0.16 };
+const RAW = 0.8; // how bright the steps before the grading are, next to the finished picture (layers.js)
 const SUN_LENGTH = Math.hypot(...SUN.from);
 const SUN_POSITION = SUN.aim.map((v, i) => v + (SUN.from[i] / SUN_LENGTH) * SUN.distance);
 
@@ -65,6 +66,7 @@ export default function HouseScene({ blueprint }) {
     const yard = (ADAPT.sun - adaptation) / (ADAPT.sun - 1);
     for (const light of [sun, fill]) light.color.fromArray(tinted("sun", light.color.toArray(), night, yard));
     look.expose(night, yard);
+    blueprint.uniforms.get("uExposure").value = RAW * look.uniforms.get("uGain").value.y;
     haze.settle(night, yard);
     bloom.intensity = at(LOOK.bloom, night, yard);
     setRooms({

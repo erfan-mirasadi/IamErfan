@@ -92,10 +92,17 @@ const downloadShape = (urls, onProgress) =>
     new FileLoader().setResponseType("arraybuffer").loadAsync(urls.geometry, onProgress),
   ]);
 
-async function unpackShape(loader, [description, geometry]) {
+// `file`: its number in scripts/lighting/occlusion.mjs, for whoever has to find its meshes again
+async function unpackShape(loader, [description, geometry], file = null) {
   const uri = URL.createObjectURL(new Blob([geometry]));
   const gltf = await loader.parseAsync({ ...description, buffers: [{ ...description.buffers[0], uri }] }, "");
   URL.revokeObjectURL(uri);
+  if (file !== null) {
+    gltf.scene.traverse((mesh) => {
+      const { meshes, primitives = 0 } = gltf.parser.associations.get(mesh) ?? {};
+      if (mesh.isMesh && meshes !== undefined) mesh.geometry.userData.madeOf = [(file * 1024 + meshes) * 16 + primitives];
+    });
+  }
   return gltf;
 }
 
@@ -189,7 +196,7 @@ async function bringRooms() {
     firstPicture,
   ]);
   bicyclePromise = bringBicycle(house);
-  const gltf = await unpackShape(shapeLoader, files);
+  const gltf = await unpackShape(shapeLoader, files, 1);
   const rooms = gltf.scene;
   shareMaterials(house, rooms);
   printBook(rooms);
@@ -207,7 +214,7 @@ async function bringRooms() {
 async function bringBicycle(house) {
   try {
     const files = await downloadShape(BICYCLE_SHAPE).catch(() => downloadShape(BICYCLE_SHAPE));
-    const gltf = await unpackShape(shapeLoader, files);
+    const gltf = await unpackShape(shapeLoader, files, 2);
     shareMaterials(house, gltf.scene);
     applyBakedLight(gltf.scene, lightMaps);
     mergeStaticMeshes(gltf.scene, KEEP_SEPARATE);
@@ -238,7 +245,7 @@ export function loadHouseModel() {
       Promise.all([
         downloadShape(HOUSE_SHAPE, trackDownload("model")).then((files) => {
           roomsPromise = bringRooms(); // the line is free now, while the house is unpacked
-          return unpackShape(shapeLoader, files);
+          return unpackShape(shapeLoader, files, 0);
         }),
         loadRoomViews(),
       ]).then(([gltf, views]) => {

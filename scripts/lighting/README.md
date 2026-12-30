@@ -24,6 +24,9 @@ python scripts/lighting/2-bake.py $WORK $SKY
 python scripts/lighting/3-denoise.py $WORK
 node scripts/lighting/4-pack.mjs $WORK $SKY .
 node scripts/lighting/5-split.mjs .
+pip install embreex
+node scripts/lighting/occlusion.mjs $WORK .
+python scripts/lighting/occlusion.py $WORK .
 ```
 
 `SAMPLES_MAP=16 SAMPLES_VERTEX=16 SAMPLES_PROBE=32` makes a quick, noisy draft. A single job
@@ -43,6 +46,7 @@ one light denoised again with `3-denoise.py $WORK sun`.
 | `first-picture.mjs` | used by step 5: walks the first part of the camera path and finds out what the first picture needs of the house, and what only throws a shadow into it. Opens a browser (`npx playwright install chromium` once) |
 | `seen-from-gate.mjs` | used by step 5: finds out which surfaces and pictures the terrace shows. The rest is not drawn out there (`loading/gateView.js`), and the opening does not wait for it |
 | `lost-light.mjs` | used by step 4: gives light back to surfaces the bake left black (modelled inside out, or panes with their corners buried in a frame) |
+| `occlusion.mjs`, `occlusion.py` | after step 5: how open every spot of the house is, for "See how I built this house" (`src/components/portfolio3d/scene/layers.js`). Has to match the shapes of step 5 |
 | `sky.mjs` | used by step 4: the sky around the house, with dark trees and hills at its edge (alone: `node scripts/lighting/sky.mjs $SKY .`) |
 | `open-sea.mjs` | used by `sky.mjs`: takes the city out of the photographed sky |
 | `detail-texture.mjs` | makes `surface-detail.webp`, the grain shared by all surfaces (run on its own: `node scripts/lighting/detail-texture.mjs .`) |

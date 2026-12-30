@@ -4,6 +4,7 @@ import { DECK, WALL_LEFT } from "../outdoor/yard";
 import { CAR_AROUND_WIDTH } from "../../loading/sceneAssets";
 import { carUniforms } from "./carUniforms";
 import { LAMPS, STEER } from "./place";
+import { layerUniforms, withLayers } from "../layers";
 
 // Black paint has no color of its own, it is a mirror. So all the work goes into what it mirrors:
 // every reflected ray is followed to the wall of the house (its pierced metal, the round window),
@@ -298,7 +299,7 @@ const fragmentShader = /* glsl */ `
     vec3 n = normalize( vLook );
     if ( dot( n, v ) < 0.0 ) n = normalize( n - v * ( dot( n, v ) - 0.02 ) ); // the last sliver of an edge
     #ifdef LENS
-      gl_FragColor = headlight( n, v );
+      gl_FragColor = layer < 4.0 ? vec4( mix( 0.8 * uSkyLight, headlight( n, v ).rgb, uCarLights ), 1.0 ) : headlight( n, v );
     #else
     vec4 look = LOOKS[ kind ];
     vec3 color = look.rgb;
@@ -411,6 +412,9 @@ const fragmentShader = /* glsl */ `
     // light from everywhere
     float sky = vShade.x;
     float ground = vShade.y;
+    #ifdef GLASS
+      if ( layer < 4.0 ) { sky = 0.8; ground = 0.15; } // what is behind the glass does not matter yet
+    #endif
     float faces = dot( n, OUTSIDE_SUN );
     float sun = 0.0;
     if ( faces > 0.0 && uFacadeNight < 0.98 ) sun = smoothstep( 0.0, 0.1, faces ) * SUN_ON_CAR * smoothstep( 0.12, 0.5, sky + ground );
@@ -534,14 +538,28 @@ const fragmentShader = /* glsl */ `
     #else
       gl_FragColor = vec4( result, 1.0 );
     #endif
+    if ( layer < 4.0 ) gl_FragColor = vec4( 0.8 * light, 1.0 ); // see ../layers.js
     #endif
   }
 `;
 
+// before it is paint and glass it is only a shape. How much sky and ground it sees is in its corners
+const inLayers = withLayers(
+  fragmentShader,
+  3,
+  /* glsl */ `
+      float seen = saturate( vShade.x + vShade.y );
+      #if defined( GLASS ) || defined( LENS )
+        seen = 0.94;
+      #endif
+      gl_FragColor = vec4( bareLayer( layer, ( viewMatrix * vec4( normalize( vLook ), 0.0 ) ).xyz, seen ), 1.0 );
+  `,
+);
+
 const materialOf = (name, defines, more) => {
-  const material = new ShaderMaterial({ name, vertexShader, fragmentShader, defines, ...more });
+  const material = new ShaderMaterial({ name, vertexShader, fragmentShader: inLayers, defines, ...more });
   // shared with the wall and the floor of the house, so not a copy
-  material.uniforms = { ...facadeUniforms, ...carUniforms };
+  material.uniforms = { ...facadeUniforms, ...carUniforms, ...layerUniforms };
   return material;
 };
 

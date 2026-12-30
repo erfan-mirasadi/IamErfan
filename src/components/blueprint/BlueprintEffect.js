@@ -1,7 +1,8 @@
 import { BlendFunction, Effect, EffectAttribute } from "postprocessing";
 import { Color, Matrix4, Uniform, Vector2, Vector3 } from "three";
 import { MAX_LENSES } from "./state";
-import { CREST, LINE, PAPER, SHADE } from "./colors";
+import { CREST, INK, LINE, PAPER, SHADE } from "./colors";
+import { FINAL, layerUniforms } from "../portfolio3d/scene/layers";
 
 // Draws the house as its own blueprint, from nothing but the depth of the finished picture:
 // no second render of the scene, no extra draw call. It shows through round lenses, or
@@ -28,6 +29,22 @@ const fragmentShader = /* glsl */ `
   uniform vec3 uShade;
   uniform vec3 uInk;
   uniform vec3 uCrest;
+  uniform vec3 uLayers; // how far the house is built, see portfolio3d/scene/layers.js
+  uniform float uExposure;
+  uniform vec3 uWipe;
+
+  // what comes out of the scene, before a camera and the grading: only bright enough to look at
+  vec3 unfinished( const in float layer, const in vec2 uv, const in bool sky ) {
+    vec3 raw = max( texture2D( inputBuffer, uv ).rgb, 0.0 );
+    if ( layer < 2.5 ) {
+      // nothing is that bright here: the edge of something, and half of that pixel is the sun behind it
+      if ( ! sky && max( max( raw.r, raw.g ), raw.b ) < ( layer < 0.5 ? 0.95 : layer < 1.5 ? 0.72 : 1.02 ) ) return raw;
+      return layer < 0.5 ? uPaper : layer < 1.5 ? mix( vec3( 0.13, 0.125, 0.12 ), vec3( 0.30, 0.29, 0.28 ), uv.y ) : vec3( 0.86 );
+    }
+    raw = min( raw * uExposure * ( layer < 3.5 ? 0.45 : 1.0 ), vec3( 60.0 ) ); // white walls need less
+    float top = max( max( raw.r, raw.g ), max( raw.b, 1e-4 ) );
+    return mix( raw * ( 1.0 - exp( - top ) ) / top, 1.0 - exp( - raw ), 0.6 );
+  }
 
   vec3 viewAt( const in vec2 uv, const in float depth ) {
     vec4 p = uUnproject * vec4( vec3( uv, depth ) * 2.0 - 1.0, 1.0 );
@@ -78,6 +95,16 @@ const fragmentShader = /* glsl */ `
     float kept = far > ${ REACH } ? 0.0 : uKeep * ( 1.0 - clamp( texture2D( inputBuffer, uv ).a, 0.0, 1.0 ) );
 
     vec3 color = inputColor.rgb;
+    if ( uLayers.x < ${FINAL}.0 ) {
+      float layer = floor( uLayers.x + 1.0 - uv.x );
+      if ( layer < ${FINAL}.0 ) color = unfinished( layer, uv, depth > 0.99999 );
+      float line = fract( uLayers.x );
+      if ( line > 0.002 && line < 0.998 ) {
+        float off = abs( uv.x - line ) * uSize.x;
+        color *= 1.0 - 0.45 * exp( - off / 5.0 );
+        color = mix( color, uWipe, 1.0 - smoothstep( 0.6, 1.5, off ) );
+      }
+    }
     if ( max( lensMask, waveMask ) > 0.001 ) {
       // 1 / distance is linear across a flat surface, so whatever is left after taking the
       // neighbours away is a fold or an outline. The depth buffer already stores 1 / distance.
@@ -153,6 +180,9 @@ export class BlueprintEffect extends Effect {
           uShade: new Color(SHADE),
           uInk: new Color(LINE),
           uCrest: new Color(CREST),
+          uLayers: layerUniforms.uLayers.value, // the same one as in all the materials
+          uExposure: 1,
+          uWipe: new Color(INK),
         }).map(([name, value]) => [name, new Uniform(value)]),
       ),
     });

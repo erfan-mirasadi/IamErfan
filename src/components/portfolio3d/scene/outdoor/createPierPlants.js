@@ -3,6 +3,7 @@ import { PLANTERS as SPOTS } from "./planters";
 import { facadeUniforms } from "../../daylight/facade";
 import { plainOf } from "../../daylight/bakedLight";
 import { inYardLight } from "../../daylight/yardLight";
+import { addLayers } from "../layers";
 import { PALM_LEAVES as PALM, PALM_PLANTER as PLANTER } from "../model/houseNodes";
 
 // Potted fan palms along the open edges of the front terrace, so the empty side of the
@@ -48,6 +49,7 @@ export function windyLeaves(material) {
       );
     shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vHousePlace;");
     inYardLight(shader, "vHousePlace");
+    addLayers(shader);
   };
   leaves.customProgramCacheKey = () => "terrace-palm-wind";
   return { material: leaves, time };
@@ -76,6 +78,7 @@ export function stonePlanter() {
         roughnessFactor = clamp( roughnessFactor + stone.z * 0.2, 0.3, 1.0 );`,
       );
     inYardLight(shader, "vPlace");
+    addLayers(shader);
   };
   material.customProgramCacheKey = () => "terrace-planter";
   return material;

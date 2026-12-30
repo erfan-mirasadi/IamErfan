@@ -78,6 +78,8 @@ export default function CameraDragOrbit() {
       if (e.pointerType === "touch") return;
       // keep the view still while a story is being read
       if (blueprint.focus.aim) return;
+      // and while a hand pulls the line over the picture (blueprint/making.js)
+      if (blueprint.making.held) return;
 
       const rect = gl.domElement.getBoundingClientRect();
       const dx = e.clientX - (rect.left + rect.width / 2);

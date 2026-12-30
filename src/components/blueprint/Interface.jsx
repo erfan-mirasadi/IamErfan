@@ -10,6 +10,8 @@ import { paintProgress } from "../portfolio3d/loading/pictures";
 import DayNight from "./DayNight";
 import MusicSwitch from "../sound/MusicSwitch";
 import Plan from "./Plan";
+import Making from "./Making";
+import { openMaking } from "./making";
 import { track } from "@/lib/track";
 import { INK, PAPER } from "./colors";
 import "./blueprint.css";
@@ -164,6 +166,11 @@ function Story({ thing }) {
               {thing.link.name}
             </a>
           )}
+          {thing.making && (
+            <button type="button" className="bp-solid" onClick={openMaking}>
+              See how I built this house
+            </button>
+          )}
           <button ref={back} type="button" className="bp-line" onClick={close}>
             Back to the house
           </button>
@@ -218,7 +225,8 @@ export default function Interface({ activeStep, ready, failed, sizes }) {
     return () => window.removeEventListener("pageshow", onShow);
   }, []);
 
-  const { phase, step, open, map, leaving } = ui;
+  const { phase, step, open, map, making, leaving } = ui;
+  const free = phase === "real" && !open && !map && !making;
   const loading = phase === "loading";
   const contact = phase === "real" && step === "contact" && arrived && !map && !open;
 
@@ -233,6 +241,9 @@ export default function Interface({ activeStep, ready, failed, sizes }) {
   useEffect(() => {
     if (open?.link) track("project_open", { project: open.title });
   }, [open]);
+  useEffect(() => {
+    if (making) track("making_open");
+  }, [making]);
 
   return (
     <div className="bp" data-phase={phase} data-leaving={leaving} style={COLORS} onWheel={open || map ? undefined : scrollOn}>
@@ -257,8 +268,8 @@ export default function Interface({ activeStep, ready, failed, sizes }) {
           </a>
         </div>
       )}
-      {phase === "real" && !open && !map && <Things step={step} last={last} />}
-      {phase === "real" && (!open || open.stand) && !map && (
+      {free && <Things step={step} last={last} />}
+      {(free || (phase === "real" && open?.stand)) && (
         <div id="answers" className="bp-answers" aria-hidden="true">
           <i />
           <i />
@@ -270,8 +281,8 @@ export default function Interface({ activeStep, ready, failed, sizes }) {
         </div>
       )}
       {phase === "lines" && <Painting />}
-      {phase === "real" && step === "intro" && !map && <ClimbIn />}
-      {phase === "real" && step === LAST_ROOM.id && arrived && !open && !map && <Onward />}
+      {phase === "real" && step === "intro" && !map && !making && <ClimbIn />}
+      {free && step === LAST_ROOM.id && arrived && <Onward />}
       {contact && (
         <section className="bp-contact" aria-label="Contact">
           <div>
@@ -286,9 +297,10 @@ export default function Interface({ activeStep, ready, failed, sizes }) {
         </section>
       )}
       {open && <Story key={open.node} thing={open} />}
+      {making && !map && <Making step={ui.made ?? 0} outside={step === "intro"} onGo={goTo} />}
       {map && <button type="button" className="bp-line bp-close" data-ui onClick={() => setUi({ map: false })}>Close</button>}
       {/* the house starts behind it, but the plan only leaves the middle when its last line is drawn */}
-      <Plan onDrawn={finish} view={loading || !drawn ? "loading" : map ? "large" : open ? "away" : "small"} step={step} sizes={sizes} onGo={goTo} />
+      <Plan onDrawn={finish} view={loading || !drawn ? "loading" : map ? "large" : open || making ? "away" : "small"} step={step} sizes={sizes} onGo={goTo} />
     </div>
   );
 }

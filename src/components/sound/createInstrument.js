@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Color, CustomBlending, Mesh, OneFactor, ShaderMaterial, SrcAlphaFactor, Vector3, ZeroFactor } from "three";
 import { look } from "../blueprint/state";
 import { known } from "../portfolio3d/touch";
+import { layerUniforms, withLayers } from "../portfolio3d/scene/layers";
 import { HELLO, createMelody } from "./melody";
 import { pluck } from "./sound";
 import { inTune } from "./strings";
@@ -50,7 +51,7 @@ function createBlur({ strings, across }) {
   geometry.setAttribute("aAlong", new BufferAttribute(new Float32Array(along), 3));
   geometry.setIndex(index);
   const material = new ShaderMaterial({
-    uniforms: { uSwing: { value: new Float32Array(4) }, uTime: { value: 0 }, uAcross: { value: new Vector3(...across) }, uColor: { value: new Color("#ffe2b0") } },
+    uniforms: { ...layerUniforms, uSwing: { value: new Float32Array(4) }, uTime: { value: 0 }, uAcross: { value: new Vector3(...across) }, uColor: { value: new Color("#ffe2b0") } },
     vertexShader: /* glsl */ `
       attribute vec3 aAlong; // along the string, side, which one
       uniform float uSwing[ 4 ];
@@ -65,7 +66,7 @@ function createBlur({ strings, across }) {
         gl_Position = projectionMatrix * modelViewMatrix * vec4( at, 1.0 );
       }
     `,
-    fragmentShader: /* glsl */ `
+    fragmentShader: withLayers(/* glsl */ `
       uniform vec3 uColor;
       varying vec2 vAcross;
       void main() {
@@ -73,7 +74,7 @@ function createBlur({ strings, across }) {
         float edge = 0.35 + 0.65 * smoothstep( 0.4, 0.95, abs( vAcross.x ) );
         gl_FragColor = vec4( uColor * 1.4, edge * min( vAcross.y * 3.0, 1.0 ) * 0.75 );
       }
-    `,
+    `, 4),
     transparent: true,
     depthWrite: false,
     side: 2,

@@ -15,10 +15,12 @@ export const look = {
   drawn: 0, // how much of the house the pen has drawn while its pictures arrive, 0..1
   scroll: { el: null, at: 0, goal: null },
   camera: { x: 0, z: 0, yaw: 0 },
+  // "See how I built this house" (making.js): how far it is built, 0..5, and where it goes by itself
+  making: { at: 5, goal: null, seconds: 1, held: false },
 };
 
 // ---------- what the interface shows ----------
-let ui = { phase: "loading", step: "intro", open: null, map: false, leaving: false };
+let ui = { phase: "loading", step: "intro", open: null, map: false, making: false, leaving: false };
 const listeners = new Set();
 export const getUi = () => ui;
 export const subscribeUi = (listener) => {

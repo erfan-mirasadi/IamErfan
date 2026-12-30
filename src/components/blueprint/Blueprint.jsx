@@ -22,6 +22,7 @@ import { BlueprintEffect } from "./BlueprintEffect";
 import { THINGS } from "./things";
 import { getUi, look, setUi, subscribeUi, UNDRAWING } from "./state";
 import { showAnswers } from "./answers";
+import { closeMaking, dragLine, dropLine, forgetMaking, stepMaking } from "./making";
 import { isWaiting, placeNow } from "../portfolio3d/journey";
 import { paintProgress } from "../portfolio3d/loading/pictures";
 import { daylight } from "../portfolio3d/daylight/daylight";
@@ -190,6 +191,7 @@ export default function Blueprint({ effect }) {
       const ui = getUi();
       const before = last;
       last = ui;
+      if (ui.making && ui.step === "contact") closeMaking(); // the last page is a drawing of its own
       if (ui.open !== before.open) {
         const parts = findAll(ui.open ?? before.open);
         const ball = ballOf(parts);
@@ -233,7 +235,8 @@ export default function Blueprint({ effect }) {
     let was;
     const lost = () => {
       was = getUi().phase;
-      setUi({ phase: "loading", open: null, map: false });
+      setUi({ phase: "loading", open: null, map: false, making: false });
+      forgetMaking();
       timer = setTimeout(() => setUi({ stuck: true }), 5000);
     };
     const back = () => {
@@ -246,12 +249,15 @@ export default function Blueprint({ effect }) {
       clearTimeout(timer);
       canvas.removeEventListener("webglcontextlost", lost);
       canvas.removeEventListener("webglcontextrestored", back);
+      setUi({ making: false });
+      forgetMaking();
     };
   }, [gl]);
 
   // the pointer
   useEffect(() => {
     const { pointer } = look;
+    let down = null;
     const move = (e) => {
       const canvas = gl.domElement.getBoundingClientRect();
       pointer.x = e.clientX - canvas.left;
@@ -259,21 +265,29 @@ export default function Blueprint({ effect }) {
       pointer.movedAt = performance.now();
       pointer.inside = !(e.target instanceof Element && e.target.closest("[data-ui]"));
       pointer.touch = e.pointerType === "touch";
+      if (!down || !getUi().making) return;
+      const [across, along] = [e.clientX - down.x, Math.abs(e.clientY - down.y)];
+      if (look.making.held || (Math.abs(across) > 6 && Math.abs(across) > along)) dragLine((e.clientX - canvas.left) / canvas.width, across);
     };
     const leave = (e) => {
       if (!e.relatedTarget) pointer.inside = false;
     };
     // a click on the thing itself opens it, not only its label
-    let down = null;
     const press = (e) => {
-      down = { x: e.clientX, y: e.clientY };
+      down = e.target instanceof Element && e.target.closest("[data-ui]") ? null : { x: e.clientX, y: e.clientY };
       move(e);
+    };
+    // a finger that goes up or down walks through the house: the browser takes it from here
+    const cancel = () => {
+      down = null;
+      dropLine();
     };
     const release = (e) => {
       const ui = getUi();
       const tapped = down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 8;
       down = null;
-      if (!tapped || ui.open || ui.map || ui.phase !== "real") return;
+      dropLine();
+      if (!tapped || ui.open || ui.map || ui.making || ui.phase !== "real") return;
       if (e.target instanceof Element && e.target.closest("[data-ui]")) return;
       const things = THINGS[ui.step] ?? [];
       const index = pick(things);
@@ -285,11 +299,13 @@ export default function Blueprint({ effect }) {
     window.addEventListener("pointermove", move, { passive: true });
     window.addEventListener("pointerdown", press, { passive: true });
     window.addEventListener("pointerup", release, { passive: true });
+    window.addEventListener("pointercancel", cancel);
     window.addEventListener("pointerout", leave);
     return () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerdown", press);
       window.removeEventListener("pointerup", release);
+      window.removeEventListener("pointercancel", cancel);
       window.removeEventListener("pointerout", leave);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -350,9 +366,9 @@ export default function Blueprint({ effect }) {
     }
 
     // lenses
-    const things = ui.phase === "real" && !ui.open && !ui.map ? (THINGS[ui.step] ?? []) : [];
+    const things = ui.phase === "real" && !ui.open && !ui.map && !ui.making ? (THINGS[ui.step] ?? []) : [];
     answer(dt);
-    const free = ui.phase === "real" && !ui.open && !ui.map;
+    const free = ui.phase === "real" && !ui.open && !ui.map && !ui.making;
     if (free && pointer.inside && (things.length || !pointer.touch) && now - lastPick.current > 60) {
       lastPick.current = now;
       hovered.current = pick(things);
@@ -405,7 +421,7 @@ export default function Blueprint({ effect }) {
     lead.x += (pointer.x - lead.x) * k;
     lead.y += (pointer.y - lead.y) * k;
     const awake = pointer.inside && !pointer.touch && now - pointer.movedAt < IDLE;
-    lead.aim = awake && hovered.current < 0 && wave.t < 0.5 ? 58 + Math.min(speed * 0.35, 46) : 0;
+    lead.aim = awake && !ui.making && hovered.current < 0 && wave.t < 0.5 ? 58 + Math.min(speed * 0.35, 46) : 0;
     lead.r = damp(lead.r, lead.aim, awake ? 0.14 : 0.35, dt);
 
     // the wave
@@ -439,6 +455,7 @@ export default function Blueprint({ effect }) {
     u("uDrawn").value = look.drawn < 1 ? 0.8 * 90 ** look.drawn : 1e4;
 
     facadeUniforms.uFacadeSketch.value = ui.phase === "real" ? 0 : 1; // the pen finds the holes in the wall by their light
+    stepMaking(dt, state);
     for (const [node, setReal] of alphas) setReal(keep.t > 0 && keep.nodes.includes(node));
     // for the small map
     camera.getWorldDirection(_point);

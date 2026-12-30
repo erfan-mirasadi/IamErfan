@@ -159,6 +159,7 @@ export function* mergeSlowly(root, keepNames, guest = null) {
       yield null;
     }
     geometry.userData.pieces = writeCorners(index, parts);
+    geometry.userData.madeOf = group.flatMap((mesh) => mesh.geometry.userData.madeOf ?? []);
     yield null;
 
     const mesh = new Mesh(geometry, material);

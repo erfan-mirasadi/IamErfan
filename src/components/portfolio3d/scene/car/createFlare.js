@@ -1,6 +1,7 @@
 import { AddEquation, BufferAttribute, CustomBlending, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor, ShaderMaterial, ZeroFactor } from "three";
 import { carUniforms } from "./carUniforms";
 import { LAMPS } from "./place";
+import { layerUniforms, withLayers } from "../layers";
 
 // What a strong light does inside a real lens, not in the scene: a veil of light around it, fine
 // uneven rays from the blades and the dust on the glass, a thin streak, and the light that bounces
@@ -80,8 +81,8 @@ export const flareMaterial = () =>
   new ShaderMaterial({
     name: "CarFlare",
     vertexShader,
-    fragmentShader,
-    uniforms: { uCarLights: carUniforms.uCarLights },
+    fragmentShader: withLayers(fragmentShader, 5),
+    uniforms: { ...layerUniforms, uCarLights: carUniforms.uCarLights },
     transparent: true,
     depthTest: false,
     depthWrite: false,

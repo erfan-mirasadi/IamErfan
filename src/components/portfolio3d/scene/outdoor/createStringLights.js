@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { push } from "../../touch";
 import { facadeUniforms } from "../../daylight/facade";
+import { addLayers } from "../layers";
 
 // Warm string lights hanging between the railing posts. Bulbs are one instanced mesh,
 // the wire is one line: two draw calls. By day they are plain glass bulbs, at night
@@ -18,14 +19,18 @@ function hang(a, b, s, out) {
   return out.lerpVectors(a, b, s).setY(out.y - SAG * 4 * s * (1 - s));
 }
 
-export const bulbMaterial = () =>
-  new THREE.MeshStandardMaterial({
+export function bulbMaterial() {
+  const material = new THREE.MeshStandardMaterial({
     color: "#f4efe6",
     roughness: 0.25,
     metalness: 0,
     emissive: "#ffb257",
     emissiveIntensity: 0,
   });
+  material.onBeforeCompile = (shader) => addLayers(shader);
+  material.customProgramCacheKey = () => "bulb";
+  return material;
+}
 
 export function createStringLights(anchors) {
   const spans = [];

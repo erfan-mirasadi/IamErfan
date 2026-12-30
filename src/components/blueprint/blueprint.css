@@ -322,15 +322,95 @@
   text-decoration: none;
   transition: background 0.2s, color 0.2s;
 }
-.bp a.bp-solid,
+.bp .bp-solid,
 .bp .bp-line:hover {
   background: var(--ink);
   color: var(--paper);
 }
-.bp a.bp-solid:hover {
+.bp .bp-solid:hover {
   background: none;
   color: var(--ink);
 }
+
+/* how the house is built: a title block under the picture, like on a drawing, and the grip of the line above it */
+.bp-making { position: absolute; inset: 0; }
+.bp-making section {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  column-gap: 32px;
+  padding: 0 var(--edge) calc(16px + env(safe-area-inset-bottom));
+  background: var(--paper);
+  animation: bp-in 0.7s 0.35s var(--ease) backwards;
+}
+.bp-making section h2 {
+  margin: 0;
+  --wide: 112%; /* written into the font it would be thrown away */
+  font: 900 clamp(26px, 3.1vw, 50px) / 1 "Anybody", "Arial Black", sans-serif;
+  font-stretch: var(--wide);
+  letter-spacing: -0.02em;
+}
+.bp-making p { margin: 0; font-size: 17px; line-height: 1.35; text-wrap: balance; }
+.bp-steps { grid-column: 1 / -1; display: flex; gap: 8px; margin-bottom: 8px; }
+.bp-steps button {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 48px;
+  padding: 16px 0 6px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+.bp-steps button span { opacity: 0.68; transition: opacity 0.2s; }
+.bp-steps button:is(:hover, [aria-current]) span { opacity: 1; }
+.bp-steps button::before,
+.bp-steps button::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 4px;
+  background: var(--ink);
+  transform-origin: 0 50%;
+}
+.bp-steps button::before { opacity: 0.28; }
+.bp-steps button::after { scale: clamp(0, var(--at, 0) - var(--i) + 1, 1) 1; }
+.bp-making .bp-story-actions { margin: 0; flex-wrap: nowrap; white-space: nowrap; }
+.bp-wipe { position: absolute; left: 0; top: 0; bottom: 0; width: 0; }
+.bp-wipe i {
+  position: absolute;
+  left: -23px;
+  top: calc(44% - 23px);
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 2px var(--paper);
+}
+/* two arrows: it goes both ways */
+.bp-wipe i::before,
+.bp-wipe i::after {
+  content: "";
+  position: absolute;
+  top: 18px;
+  left: 13px;
+  width: 9px;
+  height: 9px;
+  border: solid var(--paper);
+  border-width: 0 0 3px 3px;
+  rotate: 45deg;
+}
+.bp-wipe i::after { left: 24px; rotate: 225deg; }
 
 /* contact: three words, each stretches under the pointer */
 .bp-contact {
@@ -528,6 +608,24 @@
   .bp-story p { max-width: none; margin-bottom: 0.55em; font-size: 17px; line-height: 1.32; }
   .bp-story-actions { gap: 10px; margin-top: 16px; }
   .bp-solid, .bp-line { min-height: 44px; padding: 0 15px; font-size: 15px; }
+}
+/* the title block of the steps: less and less in one line */
+@media (max-width: 1180px) {
+  .bp-making section { grid-template-columns: 1fr auto; row-gap: 4px; }
+  .bp-making p { grid-area: 3 / 1; }
+  .bp-making .bp-story-actions { grid-area: 2 / 2 / span 2; }
+}
+@media (max-width: 900px) {
+  .bp-steps { gap: 4px; margin: 0; }
+  .bp-steps button { min-height: 32px; padding: 0; }
+  .bp-steps button span { position: absolute; inset: 0; clip-path: inset(50%); } /* the name of the step stands below */
+  .bp-making p { font-size: 16px; }
+}
+@media (max-width: 900px) and (max-aspect-ratio: 1) {
+  .bp-making section { grid-template-columns: 1fr; }
+  .bp-making p { min-height: 2.7em; text-wrap: pretty; }
+  .bp-making .bp-story-actions { grid-area: 4 / 1; margin-top: 8px; }
+  .bp-making .bp-line { flex: 1 1 0; justify-content: center; padding: 0 8px; font-size: 15px; }
 }
 /* a low window: the longest story still ends below the music button */
 @media (max-height: 760px) and (min-aspect-ratio: 1) {
