@@ -44,6 +44,13 @@ export function walkAt(time) {
   const mix = (key) => a[key] + (b[key] - a[key]) * t;
   return { x: mix("x"), z: mix("z"), part: mix("part") };
 }
+const START = WALK.find((point) => point.z <= NOSE);
+/** Where the visitor stands on the map. In front of the car the wide one is at its end already, so
+    whoever is still there stands at the start of the line. */
+export function standingAt(time, view) {
+  const spot = walkAt(time);
+  return view === "wide" && spot.z > START.z ? START : spot;
+}
 
 function unpack(numbers) {
   const pieces = [];

@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { PLACES } from "../things";
 import { flatIn, onScreen } from "../../pages/house/wire";
-import { loadLines, MapDrawing, walkAt } from "./drawing";
+import { loadLines, MapDrawing, standingAt, walkAt } from "./drawing";
 import { AREAS, FLOOR, HOUSE, NAMES, VIEWS, WAY, WINDOW } from "./views.mjs";
 
 const RISING = 1.15; // seconds the plan takes from its corner until the house stands
@@ -119,7 +119,7 @@ export default function HouseMap({ look, open, step, onGo, onLand, onFail }) {
         line.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${Math.atan2(dy, dx).toFixed(4)}rad)`;
         line.style.setProperty("--far", Math.hypot(dx, dy).toFixed(1));
       }
-      const spot = walkAt(me.at);
+      const spot = standingAt(me.at, me.view);
       const [o, a, b] = [[0, 0], [0.1, 0], [0, 0.1]].map(([x, z]) => onScreen(pose, [spot.x + x, FLOOR, spot.z + z]));
       const turn = [a[0] - o[0], a[1] - o[1], b[0] - o[0], b[1] - o[1], o[0], o[1]].map((v) => v.toFixed(4)).join(",");
       you.current.style.transform = `matrix(${turn}) rotate(${look.camera.yaw.toFixed(3)}rad) scale(0.72)`;
