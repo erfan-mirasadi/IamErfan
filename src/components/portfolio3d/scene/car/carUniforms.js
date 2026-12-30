@@ -15,4 +15,7 @@ export const carUniforms = {
   uSunLight: { value: new Color() },
   uSkyLight: { value: new Color() },
   uSkyDay: { value: 0.75 }, // how much of the sky the car mirrors
+  uTry: { value: 0 }, // TRY: which ideas are switched on, one bit each
 };
+if (typeof window !== "undefined") window.__car = carUniforms; // TRY
+

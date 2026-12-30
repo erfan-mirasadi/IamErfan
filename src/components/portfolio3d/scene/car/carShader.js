@@ -99,6 +99,8 @@ const fragmentHead = /* glsl */ `
   uniform sampler2D uAroundNight;
   #define AROUND_PIXELS ${(CAR_AROUND_WIDTH / Math.PI).toFixed(1)} // in one radian of it, twice
   uniform vec3 uEye;
+  uniform float uTry; // TRY
+  bool tryOn( float bit ) { return mod( floor( uTry / bit ), 2.0 ) > 0.5; }
   varying vec3 vPlace;
   varying vec3 vMeters;
   varying vec3 vLook;
@@ -264,9 +266,18 @@ const lens = /* glsl */ `
       float hot = ( 0.55 * bowl + 7.5 * glow * glow * glow + 1.3 * glow * ( 0.55 + ribs ) ) * ( 0.3 + 1.5 * grey + 0.5 * glow ) * ( 1.0 - 0.72 * smoothstep( 0.78, 1.0, edge ) ) * seam;
       color += uCarLights * mix( vec3( 1.0, 0.64, 0.31 ), vec3( 1.0, 0.91, 0.76 ), saturate( glow * 1.5 ) ) * hot * mix( 0.6, 6.0, smoothstep( 0.55, 1.0, v.z ) );
     }
+    if ( tryOn( 4.0 ) ) { // TRY 4: the lamp sits deep under the edge of the nose
+      float brow = smoothstep( 1.05, 0.1, q.y ); // 0 at the top
+      float corner = 1.0 - 0.55 * smoothstep( 0.55, 1.0, max( abs( q.x ), abs( q.y ) ) );
+      color *= mix( 1.0, mix( 0.22, 1.0, brow * brow ) * mix( 1.0, corner, 0.7 ) * 0.92, 1.0 - 0.8 * uCarLights );
+    }
     // the outside of the glass
     float shine = 0.04 + 0.96 * pow( 1.0 - saturate( dot( n, v ) ), 5.0 );
     color = color * ( 1.0 - shine ) + skyAt( reflect( - v, n ), 0.004 ) * shine * seam;
+    if ( tryOn( 4.0 ) ) { // TRY 4: and its glass mirrors the sky as one soft band
+      vec3 r = reflect( - v, normalize( n + vec3( q * vec2( 0.10, 0.16 ), 0.0 ) ) );
+      color += vec3( 0.80, 0.86, 1.0 ) * luminance( uSkyLight ) * 0.5 * smoothstep( 0.52, 0.80, r.y ) * seam * ( 1.0 - uCarLights );
+    }
     // satin black, round on top, and the ring of steel in it
     vec2 way = max( box, 0.0 );
     way = ( way.x + way.y > 0.0 ? normalize( way ) : ( box.x > box.y ? vec2( 1.0, 0.0 ) : vec2( 0.0, 1.0 ) ) ) * sign( from );
@@ -298,6 +309,8 @@ const fragmentShader = /* glsl */ `
     vec3 v = normalize( uEye - vPlace );
     vec3 n = normalize( vLook );
     if ( dot( n, v ) < 0.0 ) n = normalize( n - v * ( dot( n, v ) - 0.02 ) ); // the last sliver of an edge
+    bool lip = tryOn( 64.0 ) && kind == 0 && abs( vMeters.z ) > 0.78 && vMeters.x > - 0.2 && vMeters.x < 0.72 && n.z > 0.32; // TRY 64: the lip of the wheel arch, seen from in front
+    if ( lip ) n = normalize( vec3( - sign( vMeters.z ), 0.12, 0.3 ) );
     #ifdef LENS
       gl_FragColor = layer < 4.0 ? vec4( mix( 0.8 * uSkyLight, headlight( n, v ).rgb, uCarLights ), 1.0 ) : headlight( n, v );
     #else
@@ -306,6 +319,12 @@ const fragmentShader = /* glsl */ `
     float rough = look.a;
     float metal = METAL[ kind ];
     float coat = kind == 0 ? 1.0 : 0.0; // clear lacquer over everything painted
+    if ( tryOn( 1.0 ) ) { // TRY 1: four blacks
+      if ( kind == 1 ) color *= 2.6;
+      if ( kind == 2 ) color *= 3.0;
+      if ( kind == 3 ) color *= 3.2;
+      if ( kind == 10 ) color *= 2.0;
+    }
 
     // the wheels: how far from their axle, and which way that is
     bool wheel = false;
@@ -326,6 +345,7 @@ const fragmentShader = /* glsl */ `
           n += vec3( - ahead.x * at.y, at.x, - ahead.y * at.y ) * sin( atan( at.y, at.x ) * 150.0 ) * 0.25 * ribs;
           n = normalize( n );
           color *= 3.0 + 2.0 * smoothstep( 0.265, 0.215, r ); // rubbed grey next to the rim
+          if ( tryOn( 16.0 ) ) color *= 1.3; // TRY 16
         } else {
           // bare aluminium from the lathe with its fine grooves, or gold paint. Both under clear lacquer
           coat = 1.0;
@@ -412,6 +432,7 @@ const fragmentShader = /* glsl */ `
     // light from everywhere
     float sky = vShade.x;
     float ground = vShade.y;
+    if ( lip ) { sky = 0.6; ground = 0.4; }
     #ifdef GLASS
       if ( layer < 4.0 ) { sky = 0.8; ground = 0.15; } // what is behind the glass does not matter yet
     #endif
@@ -422,6 +443,10 @@ const fragmentShader = /* glsl */ `
     light += uSunLight * sun * max( faces, 0.0 ) * RECIPROCAL_PI;
     // the glow of the wall on whatever looks at it
     light += HALO * max( - n.z, 0.0 ) * 0.10;
+    if ( tryOn( 8.0 ) && vMeters.x < - 0.75 && vMeters.y > 0.72 && abs( vMeters.z ) < 0.74 && ( kind == 1 || kind == 2 || kind == 10 ) ) // TRY 8: what comes in through the windows
+      light += mix( vec3( 1.0, 0.86, 0.68 ) * 1.5, vec3( 0.5, 0.6, 1.0 ) * 0.2, uFacadeNight ) * ( 0.55 + 0.45 * n.y );
+    if ( ( tryOn( 1.0 ) && ( kind == 1 || kind == 2 || kind == 3 || kind == 10 ) ) || ( tryOn( 16.0 ) && kind == 7 ) ) // TRY 1, 16: the open sky above
+      light += vec3( 1.0, 0.95, 0.86 ) * 1.7 * sky * ( 0.3 + 0.7 * max( n.y, 0.0 ) ) * ( 1.0 - 0.75 * uFacadeNight ) * ( 1.0 - smoothstep( 1.1, 1.18, vMeters.y ) );
     // and what the headlights spill on everything right next to them
     if ( uCarLights > 0.0 && vMeters.x > 0.55 ) {
       vec3 lamp = vec3( abs( vMeters.x - 0.9 ), vMeters.y - 0.585, max( abs( abs( vMeters.z ) - 0.56 ) - 0.14, 0.0 ) );
@@ -481,6 +506,15 @@ const fragmentShader = /* glsl */ `
       soft = max( soft, 0.11 ); // it is bent and far away: no single branch in it
     #endif
     vec3 around1 = around( vPlace + n * 0.01, mirror, soft );
+    if ( tryOn( 2.0 ) ) { // TRY 2: the open sky right above, between the crowns
+      float gap = smoothstep( 0.972 - soft, 0.990 + soft, dot( mirror, vec3( 0.0, 0.9806, - 0.1961 ) ) );
+      gap *= smoothstep( 0.06, 0.3, facing ) * ( 1.0 - smoothstep( 1.08, 1.16, vMeters.y ) );
+      if ( kind == 0 && vMeters.x > 0.7 && vMeters.y > 0.6 ) gap *= smoothstep( 0.16, 0.5, abs( vMeters.z ) ) * 0.8;
+      #ifdef GLASS
+        gap *= 0.25;
+      #endif
+      around1 += mix( vec3( 1.0, 0.93, 0.82 ) * 4.2, vec3( 1.0, 0.82, 0.6 ) * 1.4, uFacadeNight ) * gap;
+    }
     // the open sky over the water next to the yard, and once more in the wet boards: long soft lines
     // along every edge of the side
     float line1 = exp( - pow2( ( mirror.y - 0.20 ) / ( 0.15 + soft ) ) ) + 0.6 * exp( - pow2( ( mirror.y + 0.30 ) / ( 0.20 + soft ) ) );
@@ -508,7 +542,7 @@ const fragmentShader = /* glsl */ `
     // the evening light and the house around it would turn everything black on the car into brown
     if ( kind == 0 || kind == 1 || kind == 2 || kind == 3 || kind == 7 ) result = mix( result, luminance( result ) * ( kind == 7 ? vec3( 1.03, 1.0, 0.95 ) : vec3( 0.94, 0.99, 1.08 ) ), ( kind == 7 ? 0.9 : 0.5 ) * ( 1.0 - uFacadeNight ) * ( 1.0 - min( metal * 1.9, 1.0 ) ) );
     // the gaps in front of the hood and in front of the wing
-    if ( kind <= 2 ) result *= 1.0 - 0.9 * smoothstep( 0.35, 1.1, spread ); // a fold thinner than a pixel would be a dotted line
+    if ( kind <= 2 && ! lip ) result *= 1.0 - 0.9 * smoothstep( 0.35, 1.1, spread ); // a fold thinner than a pixel would be a dotted line
     if ( kind == 0 ) {
       float side = abs( vMeters.z );
       float hood = vMeters.x - ( 0.884 + side * ( - 0.0207 + side * ( - 0.9605 + side * ( 2.9224 + side * ( - 3.7851 + side * 1.7559 ) ) ) ) );
@@ -533,12 +567,26 @@ const fragmentShader = /* glsl */ `
     }
     #ifdef GLASS
       float glassy = 0.05 + 0.95 * fresnel;
-      float alpha = 1.0 - 0.42 * ( 1.0 - glassy );
+      if ( tryOn( 8.0 ) ) around1 += mix( vec3( 0.80, 0.86, 1.0 ) * 0.9, vec3( 0.25, 0.34, 0.6 ) * 0.25, uFacadeNight ) * smoothstep( 0.30, 0.85, mirror.y ) * smoothstep( 0.1, - 0.5, mirror.z ) * mix( 0.45, 1.25, smoothstep( 0.95, 1.2, vMeters.y ) ) * smoothstep( 0.05, 0.3, facing );
+      float alpha = 1.0 - ( tryOn( 8.0 ) ? 0.6 : 0.42 ) * ( 1.0 - glassy );
       gl_FragColor = vec4( around1 * mix( vec3( 0.42, 0.47, 0.55 ), vec3( 0.45 ), uFacadeNight ) * glassy / alpha, alpha );
     #else
       gl_FragColor = vec4( result, 1.0 );
     #endif
     if ( layer < 4.0 ) gl_FragColor = vec4( 0.8 * light, 1.0 ); // see ../layers.js
+    #ifndef GLASS
+    if ( uTry > 4095.5 ) { // TRY: looking inside
+      float what = uTry - 4096.0;
+      vec3 raw = around( vPlace + n * 0.01, mirror, soft );
+      if ( what < 0.5 ) gl_FragColor = vec4( raw * 0.3, 1.0 );
+      else if ( what < 1.5 ) gl_FragColor = vec4( sky, ground, seen, 1.0 ) * 0.3;
+      else if ( what < 2.5 ) gl_FragColor = vec4( ( n * 0.5 + 0.5 ) * 0.3, 1.0 );
+      else if ( what < 3.5 ) gl_FragColor = vec4( vec3( float( kind ) / 12.0, fract( float( kind ) * 0.37 ), fract( float( kind ) * 0.71 ) ) * 0.3, 1.0 );
+      else if ( what < 4.5 ) gl_FragColor = vec4( vec3( spread ) * 0.3, 1.0 );
+      else if ( what < 5.5 ) gl_FragColor = vec4( dot( normalize( vLook ), v ) < 0.12 ? 0.5 : 0.0, kind == 0 ? 0.5 : 0.0, abs( vMeters.z ) > 0.78 ? 0.5 : 0.0, 1.0 );
+      else gl_FragColor = vec4( fract( vMeters.x * 10.0 ) * 0.5, fract( vMeters.y * 10.0 ) * 0.5, fract( abs( vMeters.z ) * 10.0 ) * 0.5, 1.0 );
+    }
+    #endif
     #endif
   }
 `;
