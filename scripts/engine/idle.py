@@ -19,6 +19,7 @@ BEGINS = (18.0, 19.6)  # seconds in the recording: the loop begins somewhere in 
 ENDS = (28.9, 30.2)  # and ends in here
 SEAM = 0.2  # seconds in which the end goes over into the beginning
 LEVEL = 2.0  # seconds: the loudness is only led slower than this, the beat of the engine stays
+SMALL = ["-ar", "32000", "-b:a", "48k"]  # half as large as 96k: above 14 kHz there is nothing in the recording
 AROUND = 0.25  # seconds of the loop once more before and after it: mp3 needs some air
 
 
@@ -74,13 +75,14 @@ if peak > 0.95:
 target = Path(sys.argv[2])
 target.parent.mkdir(parents=True, exist_ok=True)
 subprocess.run(
-    ["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(RATE), "-ac", "1", "-i", "-", "-map_metadata", "-1", "-b:a", "96k", target],
+    ["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(RATE), "-ac", "1", "-i", "-", "-map_metadata", "-1", *SMALL, target],
     input=sound.astype(np.float32).tobytes(),
 )
 # mp3 is never the same twice: of all places to come round, the one where both rounds are closest
 made = read(target)
-apart = np.abs(made[: 2 * around] - made[len(loop) : len(loop) + 2 * around])
-begins = 2000 + int(np.argmin(np.convolve(apart, np.ones(16), "same")[2000 : 2 * around - 2000]))
+apart = made[len(loop) : len(loop) + 2 * around] - made[: 2 * around]
+bend = np.abs(apart) + 4 * np.abs(np.gradient(apart)) + 8 * np.abs(np.gradient(np.gradient(apart)))  # no step, no corner
+begins = 2000 + int(np.argmin(bend[2000 : 2 * around - 2000]))
 print(
     f"seconds {(start + before) / RATE:.2f} to {(lies + before) / RATE:.2f}, loop {len(loop) / RATE:.6f} s, begins at {begins / RATE:.6f} s; "
     f"the seam: alike {alike:.2f}, colour {away:.1f} dB apart; peak {peak:.2f}; {target.stat().st_size} bytes"

@@ -1,13 +1,17 @@
 import { MathUtils, Vector3 } from "three";
 
 // The car in the yard idles: a real 1978 Trans Am, recorded at its exhaust and left as it is (scripts/engine,
-// credits in README.md). One hears it only outside, quietly under the music. It loads when the visitor has
-// sound and stands in the yard: nobody waits for it.
+// credits in README.md). It comes out of the exhaust, at the end that points to the window: quiet for somebody
+// who stands before the nose, louder with every step past the car, and gone once they have climbed in. It
+// loads when the visitor has sound and stands in the yard: nobody waits for it.
 
 const FILE = "/sounds/idle.mp3";
-const [FROM, LONG] = [0.324603, 11.556168]; // seconds: the loop inside the file, there is a little more of it on both sides
-const LOUD = 0.5; // under the music, the way an ear hears it
-const PLACE = new Vector3(-9.3, -0.6, 20.6); // the middle of the car
+const [FROM, LONG] = [0.119093, 11.556168]; // seconds: the loop inside the file, there is a little more of it on both sides
+const LOUD = 0.9; // at the window
+const PLACE = new Vector3(-8.6, -0.75, 14.8); // the exhaust
+const CLOSE = 6; // meters: nobody gets closer to it. Twice as far away it is half as loud
+const [NOSE, TAIL] = [27, 15]; // z, on the way past the car
+const BEHIND = 0.65; // how much of it comes around the car to somebody before its nose
 
 let file; // the bytes, then the sound
 let source = null; // what runs right now
@@ -57,10 +61,11 @@ export function idle(context, out, camera, outside) {
   }
   _to.copy(PLACE).sub(camera.position);
   const far = _to.length();
-  const goal = LOUD * outside * MathUtils.lerp(1, 0.6, MathUtils.smoothstep(far, 5, 16));
+  const free = 1 - MathUtils.smoothstep(camera.position.z, TAIL, NOSE);
+  const goal = LOUD * outside * Math.min(CLOSE / far, 1) * MathUtils.lerp(BEHIND, 1, free);
   if (Math.abs(goal - loudness) > 0.002 || (goal === 0 && loudness !== 0)) {
     loudness = goal;
-    gain.gain.setTargetAtTime(goal, now, 0.35);
+    gain.gain.setTargetAtTime(goal, now, 0.25);
     nextTurn = Math.min(nextTurn, now);
   }
   if (now < nextTurn) return;
