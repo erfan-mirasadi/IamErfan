@@ -104,7 +104,7 @@ Here it is a recording. In the house it is live. Every surface knows the step at
 | **Picture** | Developed like a photo: a lens that focuses on the nose of the car first, a short trace while one scrolls, air one can see, a little bloom, and a film curve at the end. |
 | **Camera** | A path made in Theatre.js, played back by a few lines of code of its own. Every part of it has its own scroll distance, so there is time where there is something to see. |
 | **Screens** | Short films as video textures. They load late and only play while someone is looking. |
-| **Sound** | The music has a place, the loudspeaker in the workshop: dull through the glass in the yard, open once you are inside, and thin like a radio while the house is a drawing. Its cone, the light behind the front wall and the string lights move with it, the light in the rooms stays calm. Outside, the car idles under it, so quiet that one hardly notices. |
+| **Sound** | The music has a place, the loudspeaker in the workshop: dull through the glass in the yard, open once you are inside, and thin like a radio while the house is a drawing. Its cone, the light behind the front wall and the string lights move with it, the light in the rooms stays calm. |
 | **Tar and setar** | Tuned do-sol-do. The hand and the speed are the visitor's: over the body it plays a small chahar mezrab, every stroke with its string and its direction, up the neck every spot is a note of the scale. Every note comes from a recording of a real tar and a real setar. |
 | **Loading** | The first download has only what one sees from the yard: 474 KB of shapes, while the 1.3 MB of the rooms follow later. Shaders are made before their shapes arrive, and everything new is drawn once where nobody sees it, so that the walk does not stop for it. |
 | **Sharpness** | A slow device keeps every light and every effect and gets fewer pixels. A fast one gets more, up to twice as many in each direction. |
@@ -154,14 +154,13 @@ Then open `http://localhost:3000`. `yarn build` and `yarn start` show it the way
 | `src/components/blueprint/corner` | the floor plan stands up in its corner and is a small model of the house: where one is, and the way to the map |
 | `src/components/blueprint/map` | the map: the small model grows into the house in lines, opened from above, with a name on every place |
 | `src/components/portfolio3d/scene/layers.js` | the six steps the house can be taken apart into, with `wireframe.js` and `occlusion.js` beside it |
-| `src/components/sound` | the music, the strings, the engine of the car and everything that moves with them |
+| `src/components/sound` | the music, the strings and everything that moves with them |
 | `src/content` | the case studies and articles (MDX), and the lists they are in |
 | `src/components/pages` | what the pages are made of, `house` is the drawing that leads back |
 | `src/app/seo.js` | titles, descriptions, structured data, and the ids of Google Analytics and Search Console |
 | `scripts/bicycle`, `scripts/tar`, `scripts/speaker` | build the bicycle, the tar and the loudspeaker out of their outlines |
 | `scripts/pontiac` | builds the car: a 1977 nose, hood and wheels on a body from 1970, its shadow on the floor and what its paint mirrors |
 | `scripts/strings` | cuts and balances the single notes of the tar and the setar |
-| `scripts/engine` | makes a loop without a seam out of the recording of an idling V8 |
 | `scripts/lighting` | calculates the light and the occlusion again after the model changes |
 | `scripts/wireframe` | writes the lines of the house for the pages (`public/models/wire.bin`) and for the map (`map-*.bin`) |
 | `scripts/pictures` | makes the pictures of the pages, each with its drawing, and the preview cards for links |
@@ -179,7 +178,6 @@ Then open `http://localhost:3000`. `yarn build` and `yarn start` show it the way
 - Light on the car: ["Forest Slope"](https://polyhaven.com/a/forest_slope) by day and ["Empty Warehouse 01"](https://polyhaven.com/a/empty_warehouse_01) at night, both from Poly Haven, CC0.
 - Tar: single strokes from the [Persian Tar Sample Pack](https://remix.berklee.edu/bisa-persian-tar/) of the Berklee Intersectional Soundbox Archive, Berklee College of Music. Played by Erfan Hessampour, recorded by Yangyang Hua, edited by Shuyi Xiong, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: cut to the single stroke, cleaned of hum, brought to the same loudness and played faster or slower to reach other notes. Used are String #01, #02 and #03, Forte (C3), (Bb3), (Ab4) and (Db5), Down Motion (Eb4).
 - Setar: single strokes from ["Setar, Alireza Farrokhzadi"](https://freesound.org/people/sonsbcnintercultural/sounds/256120/), played by Alireza Farrokhzadi, published by sonsbcnintercultural, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Changed: cut to the single stroke, cleaned of hiss, brought to the same loudness, short strokes ring out longer, and played faster or slower to reach other notes.
-- Engine of the car: ["080316 Dodge truck revving in driveway"](https://freesound.org/people/BoilingSand/sounds/49988/) by BoilingSand, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Changed: only the idle, put together to a loop, a little slower and clearer.
 
 ## Contact
 

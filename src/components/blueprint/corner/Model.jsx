@@ -16,6 +16,7 @@ const HERE = "242, 180, 92"; // the lamp light of the large map
 const GOLD = "#e0a94e"; // the bird on the car
 const SETTLED = 4; // so many pictures in a row the plan has to stay where it is before it stands up
 const PEEKS = 4; // so often it lifts by itself in a new room. Whoever opened the map knows
+const PEEK = 1150; // ms: meanwhile a light walks through its rooms, that is where a click leads
 
 const CAR_LINES = car.map((line) => Array.from({ length: line.length / 3 }, (_, i) => line.slice(i * 3, i * 3 + 3).map((v) => v / 100)));
 const RING = Array.from({ length: 33 }, (_, i) => {
@@ -169,8 +170,8 @@ function drawVisitor(ink, pose, time, yaw) {
 
 /**
  * The floor plan in the corner stands up and is a small model of the house: the same movement, only
- * smaller, that opens the large map (map/HouseMap.jsx). It lifts under the pointer, and on phones a
- * few times by itself, so one sees that it can be picked up.
+ * smaller, that opens the large map (map/HouseMap.jsx). It lifts under the pointer, and a few times by
+ * itself with a light walking through its rooms: without a word one sees that it can be picked up.
  * It draws only while something changes. look: where the visitor stands (blueprint/state.js), handed in
  * because that file needs three.js, see map/HouseMap.jsx.
  * isUp: it may stand. step: the place the visitor is at.
@@ -250,8 +251,9 @@ export default function Model({ look, isUp, step }) {
         if (Math.abs(near - me.near) < 0.004) me.near = near;
         me.isStale = true;
       }
+      const walks = (1 - (me.peekUntil - now) / PEEK) * (LIT.length + 1); // the room the light is in
       me.lights.forEach((light, i) => {
-        const aim = i === me.here ? 1 : 0;
+        const aim = i === me.here || (now < me.peekUntil && Math.abs(walks - i - 0.5) < 0.75) ? 1 : 0;
         if (light === aim) return;
         const next = light + (aim - light) * (1 - Math.exp(-dt / 0.2));
         me.lights[i] = Math.abs(aim - next) < 0.01 ? aim : next;
@@ -283,9 +285,7 @@ export default function Model({ look, isUp, step }) {
       clearTimeout(me.timer);
       me.timer = setTimeout(() => {
         if (!me.isUp) return;
-        me.peekUntil = performance.now() + 620;
-        root.dataset.peek = true;
-        me.timer = setTimeout(() => delete root.dataset.peek, 620);
+        me.peekUntil = performance.now() + PEEK;
       }, wait);
     };
     frame = requestAnimationFrame(tick);
@@ -310,7 +310,6 @@ export default function Model({ look, isUp, step }) {
       size.disconnect();
       for (const [name, answer] of listeners) root.removeEventListener(name, answer);
       delete root.dataset.stands;
-      delete root.dataset.peek;
     };
   }, [look]);
 

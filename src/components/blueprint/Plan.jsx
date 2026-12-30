@@ -203,14 +203,7 @@ export default function Plan({ view, step, sizes, isLeaving, onGo, onDrawn, onNe
           onFocus={onNear}
           onClick={() => setUi({ map: true })}
         >
-          <span className="sr-only">Open the floor plan. You are at: </span>
-          <span className="bp-plan-name">
-            {place.name}
-            <svg viewBox="0 0 12 12" aria-hidden="true">
-              <path d="M7 1.2H10.8V5M10.8 1.2L6.9 5.1" />
-              <path d="M5 10.8H1.2V7M1.2 10.8L5.1 6.9" />
-            </svg>
-          </span>
+          <span className="sr-only">Open the floor plan. You are at: {place.name}</span>
         </button>
       )}
       {view === "large" && (
