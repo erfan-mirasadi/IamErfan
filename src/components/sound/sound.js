@@ -218,7 +218,7 @@ const glide = (name, param, value, seconds) => {
   param.setTargetAtTime(value, graph.context.currentTime, seconds);
 };
 
-/** drawn: how much of the house is a drawing (0..1). hush: how much of the music steps back for the visitor's own. */
+/** drawn: how much of the house is a drawing (0..1). hush: the visitor plays an instrument themselves. */
 export function listen(camera, { drawn, hush }) {
   if (!graph || !state.playing) return;
   _to.copy(PLAYER).sub(camera.position);
@@ -233,7 +233,7 @@ export function listen(camera, { drawn, hush }) {
   glide("low", graph.low.frequency, MathUtils.lerp(tone, Math.min(tone, 2600), drawn), 0.12);
   glide("high", graph.high.frequency, Math.max(20 * 32 ** drawn, bassOff ? NO_BASS : 0), 0.08);
   if (graph.side.pan) glide("side", graph.side.pan, MathUtils.clamp(aside * 0.6, -0.6, 0.6) * inside, 0.1);
-  const quiet = 1 - hush;
+  const quiet = 1 - 0.75 * hush;
   glide("dry", graph.dry.gain, MathUtils.lerp(0.62, 1, near) * MathUtils.lerp(1.25, 1, inside) * (1 + 0.5 * drawn) * quiet, 0.15);
   glide("wet", graph.wet.gain, MathUtils.lerp(0.34, 0.1, near) * inside * quiet, 0.3);
 }
@@ -302,12 +302,9 @@ export const tune = () => {
   if (graph && wanted) tuneStrings(graph.context);
 };
 
-/** What time it is for the ear, in seconds, or null while there is no sound. */
-export const clock = () => (graph && wanted && graph.context.state === "running" ? graph.context.currentTime : null);
-
-/** One stroke on a string. step counts up the scale, 0 is the deepest. at: when, on that clock. up: see strings.js. */
-export function pluck({ kind, string, step, loudness = 1, at, up }) {
-  if (clock() === null) return false;
-  pluckString({ kind, string, frequency: hertz(step), loudness, at, up }, graph.context, graph.strings);
+/** One stroke on a string. step counts up the scale, 0 is the deepest. later: seconds from now. up: see strings.js. */
+export function pluck({ kind, string, step, loudness = 1, later = 0, up }) {
+  if (!graph || !wanted || graph.context.state !== "running") return false;
+  pluckString({ kind, string, frequency: hertz(step), loudness, later, up }, graph.context, graph.strings);
   return true;
 }
