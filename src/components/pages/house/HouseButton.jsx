@@ -4,7 +4,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { track } from "@/lib/track";
-import { FLAT, loadWire, PLAN, Wire } from "./wire";
+import { FLAT, flatIn, loadWire, PLAN, Wire } from "./wire";
 
 const FLIGHT = 1.55; // seconds from the corner to the front of the house
 const ARRIVAL = 1.7; // seconds the plan takes to stand up on a page with a stage
@@ -21,19 +21,6 @@ const inOut = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 const bend = (a, b, c, t) => mix(mix(a, b, t), mix(b, c, t), t); // from a to c, on the way past b
 const wholeTurn = (yaw) => Math.round(yaw / (2 * Math.PI)) * 2 * Math.PI;
 const mixPose = (a, b, t) => Object.fromEntries(Object.keys(b).map((key) => [key, mix(a[key], b[key], t)]));
-
-/** The house lying flat as the floor plan inside a box on the screen. */
-function flatIn({ left, top, width, height }) {
-  return {
-    x: left + width / 2,
-    y: top + height / 2,
-    scale: (width / PLAN.wide) * PLAN.perMeter,
-    yaw: 0,
-    pitch: FLAT,
-    deep: 0,
-    wide: 1,
-  };
-}
 
 /** Where the house draws its plan while it loads (blueprint.css, .bp-plan[data-view="loading"]). */
 function loadingPlan() {

@@ -430,7 +430,7 @@
 .bp .bp-pages { min-height: 44px; padding: 0 18px; border-radius: 22px; font-size: 17px; }
 /* on the way out everything goes but the plan: it is in the same corner of the next page */
 .bp-contact { transition: opacity 0.35s; }
-.bp[data-leaving="true"] :is(.bp-contact, .bp-head) { opacity: 0; transition: opacity 0.35s; pointer-events: none; }
+.bp[data-leaving="true"] :is(.bp-contact, .bp-head, .bp-close) { opacity: 0; transition: opacity 0.35s; pointer-events: none; }
 .bp-contact > a {
   --wide: 84%;
   font-family: "Anybody", "Arial Black", sans-serif;
@@ -573,7 +573,56 @@
   translate: -50% 0;
   z-index: 2;
 }
-.bp-stuck { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: max-content; max-width: calc(100vw - 2 * var(--edge)); }
+.bp-close { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: max-content; max-width: calc(100vw - 2 * var(--edge)); animation: bp-fade 0.4s 0.15s both; }
+.bp .bp-close .bp-pages { min-height: 48px; padding: 0 22px; border-radius: 24px; }
+
+/* the large map: the house in lines (map/HouseMap.jsx) on a clean sheet */
+.bp-map-paper { position: absolute; inset: 0; background: var(--paper); opacity: 0; visibility: hidden; transition: opacity 0.45s, visibility 0s 0.45s; }
+.bp-map-paper[data-on="true"] { opacity: 1; visibility: visible; transition: opacity 0.3s; }
+.bp-map { position: absolute; inset: 0; }
+.bp-map canvas { position: absolute; inset: 0; width: 100vw; height: var(--vh); visibility: hidden; }
+/* the part of the window that is free for it: the buttons stand under it */
+.bp-map nav { position: absolute; inset: 14px 10px calc(100vh - var(--vh) + var(--edge) + 58px); }
+.bp-map-place > * { position: absolute; left: 0; top: 0; }
+/* the line to the thing itself, and a dot on it */
+.bp-map-place > i { width: 0; height: 0; opacity: 0.6; }
+.bp-map-place > i::before { content: ""; position: absolute; left: -3.5px; top: -3.5px; width: 7px; height: 7px; border-radius: 50%; background: var(--ink); }
+.bp-map-place > i::after { content: ""; position: absolute; left: 0; top: -0.75px; width: 1px; height: 1.5px; background: var(--ink); transform: scaleX(var(--far, 0)); transform-origin: 0 50%; }
+/* the size of the names grows with the house, so that nothing ever runs into anything */
+.bp-map nav { --name: 2; }
+.bp-map nav[data-view="tall"] { --name: 2.35; }
+.bp-map-place:last-child { --name: 3.3; } /* contact: what all of this is for */
+.bp-map nav[data-view="tall"] .bp-map-place:last-child { --name: 3.15; }
+.bp-map-place button {
+  --wide: 100%;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  font-family: "Anybody", "Arial Black", sans-serif;
+  font-size: calc(var(--meter) * var(--name));
+  font-weight: 900;
+  font-stretch: var(--wide);
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 0 0 3px var(--paper), 0 0 5px var(--paper), 0 0 8px var(--paper);
+  transition: font-stretch 0.4s var(--ease);
+}
+.bp-map-place button::after { content: ""; position: absolute; inset: min(0px, calc((1em - 44px) / 2)) 0; } /* room for a finger */
+.bp-map-place button:is(:hover, :focus-visible) { --wide: 118%; }
+.bp-map-place button[aria-current] { color: #f2b45c; }
+/* like a flag on its pole: beside the end of the line, above or below it, or at the end of a flat one */
+.bp-map-place[data-side="right"] button { translate: 0 -2px; }
+.bp-map-place[data-side="left"] button { translate: -100% -2px; }
+.bp-map-place[data-side="low"] button { translate: 0 calc(-100% + 2px); }
+.bp-map-place[data-side="end"] button { translate: 0 -50%; }
+.bp-map-place[data-side="under"] button { translate: -8px 4px; }
+.bp-map-place[data-side="over"] button { translate: -34% calc(-100% - 2px); }
+/* they come when the house stands, and leave before it lies down */
+.bp-map-place, .bp-map-you { opacity: 0; transition: opacity 0.18s; }
+.bp-map nav[data-on="true"] .bp-map-place, .bp-map-you[data-on="true"] { opacity: 1; transition: opacity 0.45s var(--late, 0s); }
+.bp-map-you { position: absolute; left: -40px; top: -40px; width: 80px; height: 80px; transform-origin: 40px 40px; overflow: visible; }
+.bp-map-you path { fill: #f2b45c; fill-opacity: 0.45; }
+.bp-map-you circle { fill: #f2b45c; stroke: var(--paper); stroke-width: 2px; }
 
 @keyframes bp-in { from { opacity: 0; transform: translateY(28px); } }
 @keyframes bp-fade { from { opacity: 0; } }

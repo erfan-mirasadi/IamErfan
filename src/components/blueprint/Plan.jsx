@@ -87,9 +87,10 @@ function Cased({ ref, className, ...line }) {
 
 /**
  * One drawing for three jobs: it draws itself while loading, shows where you are, and is the menu.
- * onDrawn: the pen has finished.
+ * onDrawn: the pen has finished. onNear: somebody is about to open the large map (map/HouseMap.jsx).
+ * The menu here is what a browser gets that cannot draw that one.
  */
-export default function Plan({ view, step, sizes, onGo, onDrawn }) {
+export default function Plan({ view, step, sizes, onGo, onDrawn, onNear }) {
   const inkRef = useRef(null);
   const walkedRef = useRef(null);
   const youRef = useRef(null);
@@ -178,7 +179,15 @@ export default function Plan({ view, step, sizes, onGo, onDrawn }) {
       </svg>
 
       {view === "small" && (
-        <button type="button" className="bp-plan-open" data-ui onClick={() => setUi({ map: true })}>
+        <button
+          type="button"
+          className="bp-plan-open"
+          data-ui
+          onPointerEnter={onNear}
+          onTouchStart={onNear}
+          onFocus={onNear}
+          onClick={() => setUi({ map: true })}
+        >
           <span className="sr-only">Open the floor plan. You are at: </span>
           <span className="bp-plan-name">{place.name}</span>
         </button>

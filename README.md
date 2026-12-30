@@ -105,7 +105,7 @@ Here it is a recording. In the house it is live. Every surface knows the step at
 | **Camera** | A path made in Theatre.js, played back by a few lines of code of its own. Every part of it has its own scroll distance, so there is time where there is something to see. |
 | **Screens** | Short films as video textures. They load late and only play while someone is looking. |
 | **Sound** | The music has a place, the loudspeaker in the workshop: dull through the glass in the yard, open once you are inside, and thin like a radio while the house is a drawing. Its cone, the light behind the front wall and the string lights move with it, the light in the rooms stays calm. |
-| **Tar and setar** | Tuned do-sol-do. While a hand moves over one of them it plays a small chahar mezrab, every stroke with its string and its direction, always in time and to the end of the bar. Every note comes from a recording of a real tar. |
+| **Tar and setar** | Tuned do-sol-do. The hand and the speed are the visitor's: over the body it plays a small chahar mezrab, every stroke with its string and its direction, up the neck every spot is a note of the scale. Every note comes from a recording of a real tar. |
 | **Loading** | The first download has only what one sees from the yard: 474 KB of shapes, while the 1.3 MB of the rooms follow later. Shaders are made before their shapes arrive, and everything new is drawn once where nobody sees it, so that the walk does not stop for it. |
 | **Sharpness** | A slow device keeps every light and every effect and gets fewer pixels. A fast one gets more, up to twice as many in each direction. |
 | **Weight** | About 540 meshes become one mesh per material while loading, and only the pieces in view are drawn. Geometry is compressed with Draco, pictures with WebP. |
@@ -151,6 +151,7 @@ Then open `http://localhost:3000`. `yarn build` and `yarn start` show it the way
 | `src/components/portfolio3d/scene/look.js` | how the house is lit and photographed, by day and at night |
 | `src/components/blueprint` | the drawing and everything written on top of it |
 | `src/components/blueprint/things.js` | the texts, the places and the projects |
+| `src/components/blueprint/map` | the map: the floor plan stands up as the house in lines, opened from above, with a name on every place |
 | `src/components/portfolio3d/scene/layers.js` | the six steps the house can be taken apart into, with `wireframe.js` and `occlusion.js` beside it |
 | `src/components/sound` | the music, the strings and everything that moves with them |
 | `src/content` | the case studies and articles (MDX), and the lists they are in |
@@ -160,7 +161,7 @@ Then open `http://localhost:3000`. `yarn build` and `yarn start` show it the way
 | `scripts/pontiac` | builds the car: a 1977 nose, hood and wheels on a body from 1970, its shadow on the floor and what its paint mirrors |
 | `scripts/strings` | cuts and balances the single notes of the tar |
 | `scripts/lighting` | calculates the light and the occlusion again after the model changes |
-| `scripts/wireframe` | writes the lines of the house for the pages (`public/models/wire.bin`) |
+| `scripts/wireframe` | writes the lines of the house for the pages (`public/models/wire.bin`) and for the map (`map-*.bin`) |
 | `scripts/pictures` | makes the pictures of the pages, each with its drawing, and the preview cards for links |
 
 ### A new article
