@@ -8,6 +8,7 @@ const SPRING = 2 * Math.PI * 6.5; // how fast it swings by itself
 const DAMPING = 0.55; // 1 = it does not swing at all
 const PUNCH = 3.4; // how much a beat has to stand out of the rest
 const STEP = 1 / 120; // seconds
+const POP = 1.7; // how hard it jumps when it is connected or disconnected
 
 export function createWoofer(cone) {
   const { position } = cone.geometry.attributes;
@@ -17,11 +18,14 @@ export function createWoofer(cone) {
   let at = 0;
   let speed = 0;
   let shown = 0;
+  let wasOff = false;
 
-  /** bass and dance (is there music, may it move): 0..1 */
-  return function update(dt, bass, dance) {
+  /** bass and dance (is there music, may it move): 0..1. off: somebody has switched it off */
+  return function update(dt, bass, dance, off) {
+    if (off !== wasOff) speed += (off ? -POP : POP) * SPRING * dance;
+    wasOff = off;
     usual += (bass - usual) * (1 - Math.exp(-dt / 1.5));
-    const goal = Math.tanh(PUNCH * (bass - usual)) * dance;
+    const goal = Math.tanh(PUNCH * (bass - usual)) * (off ? 0 : dance);
     const steps = Math.ceil(dt / STEP);
     for (let i = 0; i < steps; i++) {
       speed += ((goal - at) * SPRING * SPRING - 2 * DAMPING * SPRING * speed) * (dt / steps);

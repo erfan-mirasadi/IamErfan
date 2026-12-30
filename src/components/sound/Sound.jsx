@@ -66,7 +66,7 @@ export default function Sound({ effect }) {
     facadeUniforms.uBands.value.set(heard.bands);
     const { bands, bass } = heard;
     const works = isBassOff() ? 0 : dance;
-    woofer.current?.(dt, bass, works);
+    woofer.current?.(dt, bass, dance, isBassOff());
     effect.uniforms.get("uSound").value.set(10 * bass * works, 8 * bands[5] * dance, 4 * bands[8] * dance);
   });
 

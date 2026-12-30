@@ -15,7 +15,7 @@ const LOUD = 0.85;
 const PLAYER = new Vector3(-6.41, -2.58, 9.41); // the middle of its big cone, in the world
 const GLASS = 12.3; // z of the round window
 const OUTSIDE = 900; // Hz: what the glass lets through
-const NO_BASS = 400; // Hz: where the music begins while the woofer is switched off
+const NO_BASS = 650; // Hz: where the music begins while the woofer is switched off, small speakers let one hear it too
 
 export const BANDS = 11; // from the bass to the cymbals
 /** What the house hears, 0..1 each. All of it 0 while nothing plays. */
@@ -292,6 +292,8 @@ export function slideSound(seconds) {
 }
 
 /** A relay. */
+/** What a woofer says when somebody connects or disconnects it. */
+export const thumpSound = () => noise({ at: 0, seconds: 0.22, from: 130, to: 45, q: 1.2, loudness: 0.9, decay: 0.05 });
 export const tickSound = (at) => noise({ at, seconds: 0.03, from: 2600, to: 1800, q: 2, loudness: 0.22, decay: 0.006 });
 
 // ---------- the tar ----------
