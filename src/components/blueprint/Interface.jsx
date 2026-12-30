@@ -11,7 +11,7 @@ import DayNight from "./DayNight";
 import MusicSwitch from "../sound/MusicSwitch";
 import Plan from "./Plan";
 import Making from "./Making";
-import { openMaking } from "./making";
+import { openMaking } from "./takeApart";
 import { track } from "@/lib/track";
 import { INK, PAPER } from "./colors";
 import "./blueprint.css";

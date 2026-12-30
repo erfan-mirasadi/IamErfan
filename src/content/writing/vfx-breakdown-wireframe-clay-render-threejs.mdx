@@ -1,0 +1,136 @@
+In visual effects it is called a breakdown. A line wipes over a finished shot, and behind it stands the grey model, behind that the wireframe. It is the most honest way to show how a picture was made.
+
+[The house](/) has one now, and it is not a film. It is the house itself, while you stand in it, and you pull the line with your own hand. The picture above is the same view six times, one ray for every step. This one you can pull:
+
+<Figure size="wide" caption="The living room by day. Pull the line, or press a step.">
+  <Steps name="steps-living" alt="The living room of the 3D house in six steps, from the wireframe to the final render" />
+</Figure>
+
+In the browser there is no render farm that writes six passes to a disk. The house has to do it live, on a phone too, and it must not cost anything while nobody is looking at it. This is how it does that.
+
+## Two houses are one too many
+
+The obvious way is to render the house once for each step, with other materials every time, and to put two of the pictures next to each other. Then the phone draws two houses in every frame while the line moves.
+
+The second problem is worse. New materials mean new shaders, and compiling them is the moment in which a page stands still. The house has 38 shader programs. I did not want to add another one, let alone 38 for every step.
+
+It turned out that one render and the shaders that were already there are enough.
+
+## Every pixel knows its step
+
+How far the house is built is a single number, from 0 to 5. All materials share it as a uniform, and each pixel works out for itself on which side of the line it is:
+
+```glsl
+uniform vec3 uLayers; // x: how far it is built, y: one pixel
+
+float layerHere() {
+  return uLayers.x >= 5.0 ? 5.0
+    : floor( uLayers.x + 1.0 - gl_FragCoord.x * uLayers.y );
+}
+```
+
+At 2.4 this gives 3 for the left 40 percent of the picture and 2 for the rest. That is the whole wipe.
+
+The rest is leaving things out. `onBeforeCompile` puts a few lines into the materials of Three.js, right before the light is calculated:
+
+```glsl
+if ( layer < 4.0 ) {           // no materials yet
+  diffuseColor.rgb = vec3( 0.8 );
+  metalnessFactor = 0.0;
+  roughnessFactor = 1.0;
+  normal = nonPerturbedNormal; // the shape without its normal map
+}
+```
+
+So "Baked lighting" is not a picture of the light. It is the finished house, painted white. The light, the shadow of the sun and the colour that spills from the floor onto the wall are all still there, because nobody touched them.
+
+### Do not leave early
+
+My first version left the shader as soon as a step needed nothing more. That sounds like it should be quicker. In my test the view of the car became 15 to 20 percent slower, and that while the whole thing was closed. That was measured without a graphics card, where every instruction shows.
+
+Now each pixel goes all the way and picks its colour at the end. Closed, the house is as quick as it was before.
+
+## Clay: one lamp and no excuses
+
+A clay render needs nothing but the direction a surface looks in. The lamp hangs above the left shoulder of the camera, so it always shows the shape from its better side:
+
+```glsl
+vec3 clay( vec3 n ) { // n: the normal, as the camera sees it
+  float lamp = max( dot( n, vec3( -0.43, 0.70, 0.57 ) ), 0.0 );
+  float sky = 0.5 + 0.5 * n.y;
+  float rim = pow( 1.0 - clamp( n.z, 0.0, 1.0 ), 3.0 );
+  return vec3( 0.52, 0.485, 0.445 )
+    * ( 0.13 + 0.22 * sky + 0.92 * lamp + 0.16 * rim );
+}
+```
+
+It is the step in which nothing can hide. No texture tells you that something is round, it has to be round.
+
+## Occlusion: the only thing I had to bake
+
+Ambient occlusion answers one question for every spot: how much of the room can it see? The middle of the floor sees nearly everything, the corner behind the speaker almost nothing.
+
+<Figure size="wide" caption="The old loudspeaker in the workshop, before and after the corners know that they are corners.">
+  <Compare left="occlusion-clay" right="occlusion-seen" names={["Clay", "Occlusion"]} alt="The workshop of the 3D house as a clay render and as ambient occlusion" />
+</Figure>
+
+The house did not have that. Its light is [path traced and stored](/writing/baked-lighting-day-and-night-threejs/), and the dark corners are already in it. So a script sends 400 rays from every spot and writes down how far they get, for 722,000 pixels of the large surfaces and 202,000 corners of the small things. That takes about a minute.
+
+The large surfaces read it from one small picture. The small things already carried their baked light in their corners, three numbers each, and a graphics card likes to store such things in fours. The fourth byte was free, so that is where it went.
+
+In the first version the desk lamp had a black arm. It consists of two surfaces, one closely inside the other, and whoever sits in between sees nothing but the neighbour. Now a spot with something right in front of it asks again, from a few centimetres further out. One only finds such things by looking at the picture.
+
+All of it together is 331 KB, and it is downloaded when somebody opens the breakdown, not before.
+
+## The wireframe is the real one
+
+In [another article](/writing/wireframe-transition-post-processing-shader/) I wrote that a real wireframe is honest and ugly, and drew the house from its depth instead. Here honest is what I want: the triangles you were looking at all the time, more than 400,000 of them.
+
+<Figure size="wide" caption="The bicycle was built by a script, spoke by spoke. Here one can count them.">
+  <Compare left="wires-gym" right="wires-gym-final" names={["Wireframe", "Final"]} alt="The gym of the 3D house with a white road bike, as a wireframe and finished" />
+</Figure>
+
+The ugly part can be helped a little.
+
+- **Every edge once.** `material.wireframe` draws the edge between two triangles twice.
+- **No diagonal through a flat wall.** Where two triangles make a flat quad, the line between them goes. That is how it was modelled.
+- **Short lines are darker.** A wheel has hundreds of lines on the width of a hand. With full strength that would be one white blob.
+- **The same corners.** The lines are only a new list of numbers. They point into the shapes that are already on the graphics card, and wear the same material, so they need no new shader and the plants keep moving.
+
+Nobody needs any of this before the button is pressed, so it is made then, five milliseconds in every frame, the largest things first.
+
+They have to stay on their side of the wipe, and for that there is something very old in WebGL, the scissor:
+
+```js
+lines.onBeforeRender = () => {
+  gl.enable(gl.SCISSOR_TEST);
+  gl.scissor(from, 0, width - from, height);
+  gl.depthRange(0, 1 - 2.5e-5); // in front of their own surface
+};
+```
+
+## The last step is a camera
+
+Between "Materials" and "Final render" nothing in the house changes. What comes out of the scene is correct, and a bit boring. Then it goes through a lens and onto film: focus, haze, the glow around the lamps, the curve, the grain.
+
+These are [the nodes I know from Nuke](/writing/from-vfx-compositing-to-webgl/), in one effect at the end of the frame. That effect reads the same number as the materials. Left of the line it does its work, right of it the raw picture passes through.
+
+## What it costs
+
+| | Closed | Open |
+| --- | --- | --- |
+| Renders per frame | 1 | 1 |
+| Shader programs | 38 | 38 |
+| Download | 6 KB of code | 331 KB more, once |
+| Extra in the scene | nothing | the lines, while one can see them |
+
+## What to take with you
+
+- **Put the switch into the shaders you have.** A material that can leave something out is cheaper than a second material.
+- **A wipe is a subtraction.** One number and the position of the pixel, no second picture.
+- **Measure it closed.** What a feature costs the people who never open it is the more important number.
+- **Fetch late.** Data that only a few will see should wait until they ask.
+
+It is behind the button in the stories of Nuke, Maya and Three.js. Or [go straight to it](/#steps): the house opens in front of the car, and takes itself apart.
+
+The code is [open](https://github.com/erfan-mirasadi/IamErfan/tree/main/src/components/portfolio3d/scene), `layers.js`, `wireframe.js` and `occlusion.js` are the three files.

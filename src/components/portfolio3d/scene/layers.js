@@ -50,6 +50,7 @@ export const layerHead = /* glsl */ `
   vec3 wireHere() { return mix( uLayerPaper, uLayerLine, clamp( uWire * uLayers.z * gl_FragCoord.w / 11.0, 0.16, 1.0 ) ); }
   // grey clay under a soft lamp above the left shoulder of the camera. n: as the camera sees it
   vec3 clay( vec3 n ) {
+    if ( ! ( dot( n, n ) > 0.5 ) ) n = vec3( 0.0, 0.0, 1.0 ); // a few triangles are too thin to have one
     float lamp = max( dot( n, vec3( - 0.43, 0.70, 0.57 ) ), 0.0 );
     float sky = 0.5 + 0.5 * n.y;
     float rim = pow( 1.0 - clamp( n.z, 0.0, 1.0 ), 3.0 );

@@ -1,5 +1,12 @@
 <div align="center">
-  <a href="https://iamerfan.me"><img src="docs/house.jpg" width="100%" alt="The yard of the house at night: a black Trans Am with its headlights on, a glowing round window and the edge of a pool" /></a>
+  <a href="https://iamerfan.me">
+    <picture>
+      <source media="(prefers-color-scheme: light)" srcset="docs/house-day.jpg" />
+      <img src="docs/house.jpg" width="100%" alt="The yard of the house: a black Trans Am, a round window in a wall cut like the rays of a sun, and the edge of a pool" />
+    </picture>
+  </a>
+  <br />
+  <sub>The house follows the clock of its visitor. This page follows your theme: change GitHub from dark to light and the sun comes up.</sub>
   <br /><br />
   <img src="public/icons/icon.svg" width="64" alt="" />
   <h1>The House I Built.</h1>
@@ -75,9 +82,16 @@ Arrow keys walk as well. On a phone the view follows the way it is held.
 
 The stories of Nuke, Maya and Three.js have a button: **See how I built this house**. A line then wipes over the picture and builds the place the visitor stands in, step by step, and they can pull it anywhere themselves:
 
-<img src="docs/steps.jpg" alt="The same view of the Trans Am in front of the house six times: wireframe, clay render, ambient occlusion, baked lighting, materials and the final render" />
+<a href="https://iamerfan.me/#steps">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/steps.jpg" />
+    <img src="docs/steps.webp" width="100%" alt="The lab of the house. A line wipes over it, from the wireframe to clay, ambient occlusion, baked light, materials and the final render" />
+  </picture>
+</a>
 
-It is the live house, not a film. Every surface knows the step at its pixel and leaves out what comes later, so two steps next to each other cost no second render and no new shader. The lines are the real meshes, made on the spot. The occlusion (350 KB) is only downloaded when somebody opens this.
+**[Pull the line yourself](https://iamerfan.me/#steps)** · [How it works](https://iamerfan.me/writing/vfx-breakdown-wireframe-clay-render-threejs/)
+
+Here it is a recording. In the house it is live. Every surface knows the step at its pixel and leaves out what comes later, so two steps next to each other cost no second render and no new shader. The lines are the real meshes, made on the spot. The occlusion (331 KB) is only downloaded when somebody opens this.
 
 ## How it is made
 
@@ -106,6 +120,7 @@ The house has a door to a quieter part: plain, fast pages without Three.js.
 
 - [Work](https://iamerfan.me/work/): a case study of every project, the [house itself](https://iamerfan.me/work/3d-house/) included
 - [Writing](https://iamerfan.me/writing/): how all of this was made, with measured numbers and the code that is really running
+  - [A house you can take apart](https://iamerfan.me/writing/vfx-breakdown-wireframe-clay-render-threejs/)
   - [What a texture really costs in KTX2 and WebP](https://iamerfan.me/writing/ktx2-texture-compression-threejs/)
   - [A house that turns into its own drawing](https://iamerfan.me/writing/wireframe-transition-post-processing-shader/)
   - [Day and night in two small pictures](https://iamerfan.me/writing/baked-lighting-day-and-night-threejs/)
@@ -136,6 +151,7 @@ Then open `http://localhost:3000`. `yarn build` and `yarn start` show it the way
 | `src/components/portfolio3d/scene/look.js` | how the house is lit and photographed, by day and at night |
 | `src/components/blueprint` | the drawing and everything written on top of it |
 | `src/components/blueprint/things.js` | the texts, the places and the projects |
+| `src/components/portfolio3d/scene/layers.js` | the six steps the house can be taken apart into, with `wireframe.js` and `occlusion.js` beside it |
 | `src/components/sound` | the music, the strings and everything that moves with them |
 | `src/content` | the case studies and articles (MDX), and the lists they are in |
 | `src/components/pages` | what the pages are made of, `house` is the drawing that leads back |
@@ -143,7 +159,7 @@ Then open `http://localhost:3000`. `yarn build` and `yarn start` show it the way
 | `scripts/bicycle`, `scripts/tar`, `scripts/speaker` | build the bicycle, the tar and the loudspeaker out of their outlines |
 | `scripts/pontiac` | builds the car: a 1977 nose, hood and wheels on a body from 1970, its shadow on the floor and what its paint mirrors |
 | `scripts/strings` | cuts and balances the single notes of the tar |
-| `scripts/lighting` | calculates the light again after the model changes |
+| `scripts/lighting` | calculates the light and the occlusion again after the model changes |
 | `scripts/wireframe` | writes the lines of the house for the pages (`public/models/wire.bin`) |
 | `scripts/pictures` | makes the pictures of the pages, each with its drawing, and the preview cards for links |
 

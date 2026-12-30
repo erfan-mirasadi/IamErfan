@@ -131,7 +131,7 @@ export default function HouseButton({ plan, landing, files }) {
           true,
         );
         landed.current.style.opacity = smooth(clamp((t - 0.72) / 0.28));
-        if (t === 1) return window.location.assign(link.current.href);
+        if (t === 1) return window.location.assign(to);
         me.frame = requestAnimationFrame(tick);
         return;
       }
@@ -194,6 +194,7 @@ export default function HouseButton({ plan, landing, files }) {
         })
         .catch(() => {})); // no lines: the plan stays, and it is still a link
 
+    let to = "/"; // or a certain way into the house, like /#steps
     const enter = async () => {
       if (me.isGoing) return;
       me.isGoing = true;
@@ -203,7 +204,7 @@ export default function HouseButton({ plan, landing, files }) {
       if (!me.wire || me.calm.matches) {
         landed.current.style.opacity = 1;
         me.leaving = 1;
-        setTimeout(() => window.location.assign(link.current.href), me.calm.matches ? 60 : 420);
+        setTimeout(() => window.location.assign(to), me.calm.matches ? 60 : 420);
         return;
       }
       me.from = canvas.current.style.visibility === "visible" ? me.pose : flatIn(link.current.firstElementChild.getBoundingClientRect());
@@ -216,6 +217,7 @@ export default function HouseButton({ plan, landing, files }) {
       if (!door || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
       track("house_open", { from: window.location.pathname });
+      to = door.getAttribute("href");
       enter();
     };
 

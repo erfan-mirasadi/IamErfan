@@ -37,6 +37,14 @@ export function openMaking() {
   setUi({ open: null, map: false, making: true });
 }
 
+/** Something came into the house while it is taken apart: the rooms, or the bicycle. */
+export function takeNew() {
+  if (!getUi().making) return;
+  wire?.goOn();
+  spreading = null;
+  ready = false;
+}
+
 export function closeMaking() {
   goToStep(FINAL);
   look.making.seconds = Math.min(look.making.seconds, 0.9);

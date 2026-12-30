@@ -14,6 +14,7 @@
 
 - Scroll from the yard into the garden, the art corner, the gym, the lab and the workshop
 - Press the things in the rooms to read their stories, and watch projects play on the screens
+- Take the house apart: pull a line over the picture, from the wireframe to the final render (https://iamerfan.me/#steps)
 - Pluck the strings of a Persian tar, turn the music on, switch between day and night
 
 ## Technology
@@ -31,6 +32,7 @@ Next.js 16, React 19, Three.js, React Three Fiber 9, postprocessing, GLSL, Theat
 ## Articles
 
 - [KTX2 vs WebP in Three.js: what a texture really costs](https://iamerfan.me/writing/ktx2-texture-compression-threejs/): 92 real textures measured in WebP, ETC1S and UASTC, file size against GPU memory, quality and speed
+- [A live VFX breakdown in Three.js: wireframe to final render](https://iamerfan.me/writing/vfx-breakdown-wireframe-clay-render-threejs/): wireframe, clay render, ambient occlusion, baked lighting, materials and final render in one pass, with a wipe
 - [Real-time wireframe transition in Three.js with one shader](https://iamerfan.me/writing/wireframe-transition-post-processing-shader/): outlines from the depth buffer, a wave through real space, lenses
 - [Baked lighting for day and night in Three.js](https://iamerfan.me/writing/baked-lighting-day-and-night-threejs/): five lights in two small lightmaps, stored as logarithms
 - [How I optimized a heavy Three.js scene for mobile](https://iamerfan.me/writing/optimize-threejs-scene-for-mobile/): what the first picture needs, shader warm-up, texture upload, adaptive resolution

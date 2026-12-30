@@ -57,10 +57,16 @@ def occlusion(at, looks):
         seen = ask(at, looks, SKIN)
         # some surfaces of the model were made inside out: those are seen from their other side. Others lie
         # closely under a second one: a ray from further out gets away from both
-        for skin in (SKIN, 0.03, 0.08):
-            lost = np.flatnonzero(seen < DARK)
+        for skin in (SKIN, 0.03, 0.08, 0.16):
+            lost = np.flatnonzero((seen < DARK) | ((seen < 2 * DARK) & is_covered(at, looks)))
             seen[lost] = np.maximum.reduce([seen[lost], ask(at[lost], looks[lost], skin), ask(at[lost], -looks[lost], skin)])
     return seen
+
+
+def is_covered(at, looks):
+    """Is there something right in front of it? A corner is dark too, but there the way ahead is free."""
+    looks = looks / np.maximum(np.linalg.norm(looks, axis=1, keepdims=True), 1e-9)
+    return SCENE.run((at + looks * SKIN).astype(np.float32), looks.astype(np.float32), query="DISTANCE") < 0.15
 
 
 def spots(corners, looks, places, index):

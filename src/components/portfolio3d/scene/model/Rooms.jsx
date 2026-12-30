@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useThree } from "@react-three/fiber";
 import { prepareThings } from "../../../blueprint/Blueprint";
+import { takeNew } from "../../../blueprint/takeApart";
 import { openTheRooms } from "../../journey";
 import { depthSlowly, dropShade, loadBicycle, loadingProgress, loadRooms } from "../../loading/sceneLoader";
 import { mergeSlowly } from "../../loading/mergeStaticMeshes";
@@ -92,6 +93,7 @@ export default function Rooms({ house }) {
       gl.shadowMap.needsUpdate = true; // drawn once, so the new shadows have to be asked for
       loadingProgress.rooms = 1;
       openTheRooms();
+      takeNew();
 
       const bicycle = await loadBicycle();
       if (!bicycle || isGone()) return;
@@ -102,6 +104,7 @@ export default function Rooms({ house }) {
       await nextFrame();
       wheels.forEach(rehearsal.show);
       house.add(bicycle);
+      takeNew();
       gl.shadowMap.needsUpdate = true;
       rehearsal.end();
     })();

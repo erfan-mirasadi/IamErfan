@@ -4,10 +4,6 @@ Today I build 3D for the browser, and it is less of a change than it sounds. A f
 
 This is a map from the one to the other: which node becomes which shader, with the real ones from [my house](/).
 
-<Figure size="wide" caption="The workshop in the house. What is on the way from the renderer to your screen is a comp.">
-  <Drawn name="house-workshop" alt="The workshop of the 3D house with a loudspeaker and four screens" />
-</Figure>
-
 ## The node graph is still there
 
 In Nuke, everything after the render is a tree of small steps. In the house it is one list:
@@ -22,6 +18,18 @@ composer.addPass(
 It is the order of a comp, and for the same reasons. First what the **shutter** does, then what the **lens** does, then the **air**, then the light that glows inside the lens, and at the very end the **film**. Grain before the blur is wrong, because the grain sits on the film and not in the room. Every compositor knows that, and it is one of the most common mistakes in WebGL.
 
 The difference is the budget. A Nuke node may take a second. All of these together get a few milliseconds, on a phone. So the library melts them into a single shader, and every one has to be happy with what the others leave.
+
+## The passes are still there
+
+Clay, occlusion, light, colour: in Nuke those would be the layers of one EXR, and you multiply the light with the colour to get the picture back.
+
+In the house it is the same multiplication, only that it happens inside of the material and nobody ever sees the parts. Unless you ask for them. The shaders can stop at each of those steps, so the comp can be taken apart while it is running:
+
+<Figure size="wide" caption="The lab at night, layer by layer. Pull the line, or press a step.">
+  <Steps name="steps-lab" alt="The lab of the 3D house in six steps, from the wireframe to the final render" />
+</Figure>
+
+What you see between the last two steps is the subject of this article: everything a compositor would add. How the other steps are made is in [A house you can take apart](/writing/vfx-breakdown-wireframe-clay-render-threejs/), and you can [do it in the house itself](/#steps).
 
 ## Linear or nothing
 

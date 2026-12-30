@@ -22,7 +22,7 @@ import { BlueprintEffect } from "./BlueprintEffect";
 import { THINGS } from "./things";
 import { getUi, look, setUi, subscribeUi, UNDRAWING } from "./state";
 import { showAnswers } from "./answers";
-import { closeMaking, dragLine, dropLine, forgetMaking, stepMaking } from "./making";
+import { closeMaking, dragLine, dropLine, forgetMaking, openMaking, stepMaking } from "./takeApart";
 import { isWaiting, placeNow } from "../portfolio3d/journey";
 import { paintProgress } from "../portfolio3d/loading/pictures";
 import { daylight } from "../portfolio3d/daylight/daylight";
@@ -221,6 +221,8 @@ export default function Blueprint({ effect }) {
       } else if (ui.phase === "real" && before.phase !== "real") {
         firstPictureIsDone();
         sendWave(ahead(4.6), 0, 2.4); // the drawing pours back into the car at the gate: all of it is real
+        // an article sent the visitor: iamerfan.me/#steps
+        if (before.phase === "lines" && window.location.hash === "#steps") openMaking();
       }
       look.calm.aim = !ui.leaving && (ui.open || ui.map || (ui.step === "contact" && look.scroll.goal === null)) ? 1 : 0;
     });

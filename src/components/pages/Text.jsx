@@ -4,9 +4,14 @@ import Clip from "./Clip";
 import Compare from "./Compare";
 import Drawn from "./Drawn";
 import Memory from "./Memory";
+import Steps from "./Steps";
+import { MAKING } from "@/components/blueprint/things";
 import pictures from "@/content/pictures.json";
 
 const WIDE = "(max-width: 1240px) 100vw, 1100px";
+const isHouse = (href) => href === "/" || href.startsWith("/#"); // or a certain way into it
+const TRIANGLES = "413,703"; // of the whole house, the live one counts its own
+const STEPS = MAKING.map(({ name, text }) => ({ name, text: text.replace("#", TRIANGLES) }));
 
 /** A figure in a text. size: "wide" goes over the edge of the column, "full" over the whole page. */
 function Figure({ size, caption, children }) {
@@ -43,10 +48,10 @@ export const PARTS = {
       <a href={href} target="_blank" rel="noopener noreferrer">
         {children}
       </a>
-    ) : href.startsWith("/") && href !== "/" ? (
+    ) : href.startsWith("/") && !isHouse(href) ? (
       <Link href={href}>{children}</Link>
     ) : (
-      <a href={href} data-house={href === "/" ? "" : undefined}>
+      <a href={href} data-house={isHouse(href) ? "" : undefined}>
         {children}
       </a>
     ),
@@ -69,6 +74,7 @@ export const PARTS = {
   Picture,
   Drawn: (options) => <Drawn sizes={WIDE} {...options} />,
   Compare,
+  Steps: ({ name, alt, sizes = WIDE }) => <Steps name={name} alt={alt} steps={STEPS} size={pictures[`${name}-5`]} sizes={sizes} />,
   Clip,
   Bars,
   Memory,

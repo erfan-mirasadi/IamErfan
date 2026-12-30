@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect } from "react";
-import { closeMaking, goToStep, playMaking, triangles } from "./making";
+import { closeMaking, goToStep, playMaking, triangles } from "./takeApart";
 import { look } from "./state";
 import { MAKING, PLACES } from "./things";
 
 const [CAR, LAB] = ["intro", "laboratory"].map((name) => PLACES.find(({ id }) => id === name));
 
-/** What stands on the picture while the house is taken apart (making.js moves the line). */
+/** What stands on the picture while the house is taken apart (takeApart.js moves the line). */
 export default function Making({ step, outside, onGo }) {
   useEffect(() => {
     const onKey = ({ key }) => {
@@ -51,7 +51,7 @@ export default function Making({ step, outside, onGo }) {
         <p>{text.replace("#", () => triangles().toLocaleString("en-US"))}</p>
         <div className="bp-story-actions">
           <button type="button" className="bp-line" data-ui onClick={walk}>
-            {outside ? "Back to the lab" : "See it on the car"}
+            {outside ? "See it in the lab" : "See it on the car"}
           </button>
           <button type="button" className="bp-line" data-ui onClick={closeMaking}>
             Back to the house

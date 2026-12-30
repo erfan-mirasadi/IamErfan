@@ -5,7 +5,7 @@ import { breadcrumb, pageMetadata, PERSON, SITE, WEBSITE } from "../../seo";
 
 const TITLE = "Articles on Three.js, WebGL and WebGPU";
 const DESCRIPTION =
-  "Long, measured articles from real projects: KTX2 against WebP, a wireframe transition in one shader, baked light for day and night, a heavy Three.js scene on a phone, fire in WebGPU.";
+  "Long, measured articles from real projects: KTX2 against WebP, a house that takes itself apart, a wireframe transition in one shader, baked light for day and night, a heavy Three.js scene on a phone, fire in WebGPU.";
 
 export const metadata = pageMetadata({ path: "/writing/", title: TITLE, description: DESCRIPTION, card: "writing" });
 

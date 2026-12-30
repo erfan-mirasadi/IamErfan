@@ -34,6 +34,16 @@ Touch something, and the whole house around it turns into a drawing while the th
 
 The whole shader is taken apart in [A house that turns into its own drawing](/writing/wireframe-transition-post-processing-shader/).
 
+### A house that shows how it was made
+
+In visual effects, a finished shot is taken apart again to show what is in it. The house does that live, wherever you stand. A line wipes over the picture, from the wireframe over the clay model, the dark corners and the bare light to the final render.
+
+<Figure size="wide" caption="The car at night. Pull the line, or press a step.">
+  <Steps name="steps-car" alt="A black Trans Am in front of the house in six steps, from the wireframe to the final render" />
+</Figure>
+
+It is no second model and no second render, every surface only leaves out what comes later. How that works is in [A house you can take apart](/writing/vfx-breakdown-wireframe-clay-render-threejs/). You can also [take it apart yourself](/#steps).
+
 ### A phone has to carry it
 
 When you arrive, only the yard and what one can see through the window is loaded. The rooms come while you look at the car. Shaders are compiled before their shapes are there, large textures are handed over in strips, and the resolution follows what the device can do. The details are in [A whole house on a phone](/writing/optimize-threejs-scene-for-mobile/).

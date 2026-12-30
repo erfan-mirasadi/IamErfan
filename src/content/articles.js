@@ -13,6 +13,18 @@ export const ARTICLES = [
     topics: ["KTX2", "Basis Universal", "Texture compression", "WebP", "Three.js", "WebGL performance"],
   },
   {
+    id: "vfx-breakdown-wireframe-clay-render-threejs",
+    name: "A house you can take apart",
+    title: "A Live VFX Breakdown in Three.js: Wireframe to Final Render",
+    description:
+      "How a 3D house takes itself apart in the browser: wireframe, clay render, ambient occlusion, baked lighting, materials and final render, live, in one pass, with a line one can pull.",
+    short: "Wireframe, clay, occlusion, light, materials, final. One line wipes through all of them, live, without a second render and without a new shader.",
+    published: "2026-12-30",
+    picture: "making-cover",
+    alt: "The round window of the 3D house, cut into six rays: each one shows the next step from the wireframe to the final render.",
+    topics: ["VFX breakdown", "Three.js", "Clay render", "Ambient occlusion", "Wireframe", "GLSL", "Render passes"],
+  },
+  {
     id: "wireframe-transition-post-processing-shader",
     name: "A house that turns into its own drawing",
     title: "Real-Time Wireframe Transition in Three.js with One Shader",

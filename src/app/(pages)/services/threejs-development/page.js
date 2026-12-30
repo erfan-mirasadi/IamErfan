@@ -91,8 +91,9 @@ export default function ThreejsDevelopment() {
           <h2 id="shaders-and-effects">Shaders and effects</h2>
           <p>
             Transitions, materials, post-processing, simulation. In WebGL, or in WebGPU where it needs more.{" "}
-            <Link href="/writing/wireframe-transition-post-processing-shader/">The wireframe transition</Link> of the house and the
-            fire of <Link href="/work/voleryn-labs/">Voleryn Labs</Link> show the range.
+            <Link href="/writing/wireframe-transition-post-processing-shader/">The wireframe transition</Link> of the house, the way
+            it <Link href="/writing/vfx-breakdown-wireframe-clay-render-threejs/">takes itself apart</Link> and the fire of{" "}
+            <Link href="/work/voleryn-labs/">Voleryn Labs</Link> show the range.
           </p>
           <h2 id="a-scene-that-is-too-slow">A scene that is too slow</h2>
           <p>

@@ -18,7 +18,7 @@ const VFX = {
     "Back then, I decided where the camera moved and when.",
     "Now you do.",
   ],
-  making: true, // with the button that takes the house apart, see making.js
+  making: true, // with the button that takes the house apart, see takeApart.js
 };
 
 // and so do the two JavaScript and Next.js stations
@@ -200,7 +200,7 @@ export const CLIPS = {
   Project_5: { code: true }, // written live, see liveCode.js
 };
 
-// "See how I built this house", step by step (making.js). # is how many triangles there are
+// "See how I built this house", step by step (takeApart.js). # is how many triangles there are
 export const MAKING = [
   { name: "Wireframe", text: "# triangles, and nothing else yet." },
   { name: "Clay render", text: "One grey material and one lamp. If a shape is wrong, it shows here." },
