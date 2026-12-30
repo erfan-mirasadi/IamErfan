@@ -27,7 +27,7 @@ Next.js 16, React 19, Three.js, React Three Fiber 9, postprocessing, GLSL, Theat
 - [Menu 3D](https://iamerfan.me/work/menu-3d/): a QR menu with scanned 3D dishes, AR and orders, up to the kitchen screen
 - [Voleryn Labs](https://iamerfan.me/work/voleryn-labs/): fire, smoke and explosions simulated in WebGPU compute shaders, with multilayer EXR export for Nuke
 - [Sably](https://iamerfan.me/work/sably/): a Persian shop for digital subscriptions with prices that follow the exchange rate
-- [Paper Menu](https://iamerfan.me/work/paper-menu/): a scroll story on paper that behaves like paper, in React Three Fiber
+- [Velin Dor Luxury Menu](https://iamerfan.me/work/velin-dor-luxury-menu/): a scroll story on paper that behaves like paper, in React Three Fiber
 
 ## Articles
 
@@ -53,3 +53,4 @@ Next.js 16, React 19, Three.js, React Three Fiber 9, postprocessing, GLSL, Theat
 - [Discussion on the three.js forum](https://discourse.threejs.org/t/cinematic-3d-house-three-js/89836)
 - [Hire Erfan Mirasadi on Upwork](https://www.upwork.com/freelancers/erfanmirasadi/)
 - [LinkedIn](https://www.linkedin.com/in/erfan-mirasadi)
+- [Post on LinkedIn](https://www.linkedin.com/feed/update/urn:li:ugcPost:7426551377704841216/)

@@ -60,11 +60,15 @@ export default function Work() {
       </section>
 
       <section className="projects" aria-label="Projects">
-        {PROJECTS.map(({ id, name, short, picture, alt }, i) => (
+        {PROJECTS.map(({ id, name, rows = [name], short, picture, alt }, i) => (
           <article key={id} className="project">
             <Link href={`/work/${id}/`}>
               <Drawn name={picture} alt={alt} sizes={WIDTHS[i]} />
-              <h2 className="big">{name}</h2>
+              <h2 className="big">
+                {rows.map((row) => (
+                  <span key={row}>{row} </span>
+                ))}
+              </h2>
               <p>{short}</p>
             </Link>
           </article>

@@ -42,7 +42,7 @@ It starts as an architect's drawing: thin lines on matte black. Then a wave of l
 | :-- | :-- |
 | **Yard** | A black Trans Am, a wall of dark metal cut like the rays of a sun, ivy, palms, string lights and a pool. The camera passes the headlights and flies through the middle of the round window. |
 | **Garden** | Plants, and a door that slides. |
-| **Art** | A tar, a setar and a book on the floor. The camera sits down in front of the tar, and its strings can be played. |
+| **Art** | A tar, a setar and a book on the floor. The camera sits down in front of the tar and the setar, and both can be played. |
 | **Gym** | A white race bike and a rack of weights. |
 | **Lab** | Screens with the tools behind all of it: Nuke, Maya, Three.js, React and Next.js. |
 | **Workshop** | Five screens. Every project plays a short film of itself, and on the last one somebody types, live. The music comes out of the old loudspeaker beside them. |
@@ -54,7 +54,7 @@ It starts as an architect's drawing: thin lines on matte black. Then a wave of l
   </tr>
   <tr>
     <td><strong>Night.</strong> The house follows the clock of the visitor. The little clock made of light turns day into night.</td>
-    <td><strong>Workshop.</strong> Menu 3D, Sably, Voleryn Labs and Paper Menu, and the next one being typed.</td>
+    <td><strong>Workshop.</strong> Menu 3D, Sably, Voleryn Labs and the Velin Dor Luxury Menu, and the next one being typed.</td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/gym.jpg" alt="The gym at night: a white race bike and a rack of weights" /></td>
@@ -105,7 +105,7 @@ Here it is a recording. In the house it is live. Every surface knows the step at
 | **Camera** | A path made in Theatre.js, played back by a few lines of code of its own. Every part of it has its own scroll distance, so there is time where there is something to see. |
 | **Screens** | Short films as video textures. They load late and only play while someone is looking. |
 | **Sound** | The music has a place, the loudspeaker in the workshop: dull through the glass in the yard, open once you are inside, and thin like a radio while the house is a drawing. Its cone, the light behind the front wall and the string lights move with it, the light in the rooms stays calm. |
-| **Tar** | The strokes are the visitor's. Over the body they carry a small piece in Abu Ata, up the neck every spot is a note of its scale. Every note comes from a recording of a real tar. |
+| **Tar and setar** | Tuned do-sol-do. The hand and the speed are the visitor's: over the body it plays a small chahar mezrab, every stroke with its string and its direction, up the neck every spot is a note of the scale. Every note comes from a recording of a real tar. |
 | **Loading** | The first download has only what one sees from the yard: 474 KB of shapes, while the 1.3 MB of the rooms follow later. Shaders are made before their shapes arrive, and everything new is drawn once where nobody sees it, so that the walk does not stop for it. |
 | **Sharpness** | A slow device keeps every light and every effect and gets fewer pixels. A fast one gets more, up to twice as many in each direction. |
 | **Weight** | About 540 meshes become one mesh per material while loading, and only the pieces in view are drawn. Geometry is compressed with Draco, pictures with WebP. |

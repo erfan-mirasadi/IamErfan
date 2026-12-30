@@ -192,6 +192,11 @@ export const JSON_LD = {
           name: "Erfan Mirasadi at the Web Design Awards",
           url: "https://www.webdesignawards.io/nominees/erfan-mirasadi",
         },
+        {
+          "@type": "WebPage",
+          name: "Erfan Mirasadi's post on LinkedIn",
+          url: "https://www.linkedin.com/feed/update/urn:li:ugcPost:7426551377704841216/",
+        },
       ],
     },
   ],

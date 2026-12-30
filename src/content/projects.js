@@ -66,20 +66,21 @@ export const PROJECTS = [
     link: { name: "Visit sably.ir", url: "https://www.sably.ir/" },
   },
   {
-    id: "paper-menu",
-    name: "Paper Menu",
-    title: "Paper Menu: a Scroll Story on Real Looking Paper",
+    id: "velin-dor-luxury-menu",
+    name: "Velin Dor Luxury Menu",
+    rows: ["Velin Dor", "Luxury Menu"], // on the work page
+    title: "Velin Dor Luxury Menu: a Scroll Story on Real Looking Paper",
     description:
-      "Case study of Paper Menu: the menu of a restaurant that does not exist, on paper that behaves like paper. Wine soaks through the sheet, the cover unfolds, light moves over the pages.",
-    lead: "The menu of a restaurant that does not exist, on paper that behaves like paper. You scroll, wine soaks through the sheet and the cover unfolds.",
-    short: "The menu of a restaurant that does not exist, on paper that behaves like paper.",
+      "Case study of the Velin Dor Luxury Menu: a restaurant menu on paper that behaves like paper. Wine soaks through the sheet, the cover unfolds, light moves over the pages.",
+    lead: "A luxury restaurant menu on paper that behaves like paper. You scroll, wine soaks through the sheet and the cover unfolds.",
+    short: "A luxury restaurant menu on paper that behaves like paper.",
     facts: {
       "What I did": "Idea, design and code",
       "Built with": "React Three Fiber, GLSL, Next.js",
     },
     picture: "paper-menu",
-    alt: "An unfolded paper menu with a drawing of a dish, lit from the side.",
+    alt: "The unfolded menu of Velin Dor with a drawing of a dish, lit from the side.",
     // only on its button, not in the search data (blueprint/things.js)
-    link: { name: "Visit Paper Menu", url: "https://velin-dor.vercel.app/", unlisted: true },
+    link: { name: "Visit Velin Dor Luxury Menu", url: "https://velin-dor.vercel.app/", unlisted: true },
   },
 ];
