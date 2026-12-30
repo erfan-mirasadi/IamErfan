@@ -2,6 +2,7 @@ import { useEffect, useMemo } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { BlendFunction, BloomEffect, EffectComposer, EffectPass, RenderPass } from "postprocessing";
 import { HalfFloatType, NoToneMapping } from "three";
+import { look as interfaceState } from "../../blueprint/state";
 import { FocusEffect } from "./FocusEffect";
 import { HazeEffect } from "./HazeEffect";
 import { LookEffect } from "./LookEffect";
@@ -62,7 +63,9 @@ export function useFilm(blueprint) {
   }, [gl]);
 
   // a priority above 0: this draws the scene, not the canvas itself
-  useFrame((state, delta) => film.composer.render(delta), 1);
+  useFrame((state, delta) => {
+    if (!interfaceState.isCovered) film.composer.render(delta);
+  }, 1);
 
   return film;
 }

@@ -151,6 +151,7 @@ Then open `http://localhost:3000`. `yarn build` and `yarn start` show it the way
 | `src/components/portfolio3d/scene/look.js` | how the house is lit and photographed, by day and at night |
 | `src/components/blueprint` | the drawing and everything written on top of it |
 | `src/components/blueprint/things.js` | the texts, the places and the projects |
+| `src/components/blueprint/map` | the map: the floor plan stands up as the house in lines, opened from above, with a name on every place |
 | `src/components/portfolio3d/scene/layers.js` | the six steps the house can be taken apart into, with `wireframe.js` and `occlusion.js` beside it |
 | `src/components/sound` | the music, the strings and everything that moves with them |
 | `src/content` | the case studies and articles (MDX), and the lists they are in |
@@ -160,7 +161,7 @@ Then open `http://localhost:3000`. `yarn build` and `yarn start` show it the way
 | `scripts/pontiac` | builds the car: a 1977 nose, hood and wheels on a body from 1970, its shadow on the floor and what its paint mirrors |
 | `scripts/strings` | cuts and balances the single notes of the tar |
 | `scripts/lighting` | calculates the light and the occlusion again after the model changes |
-| `scripts/wireframe` | writes the lines of the house for the pages (`public/models/wire.bin`) |
+| `scripts/wireframe` | writes the lines of the house for the pages (`public/models/wire.bin`) and for the map (`map-*.bin`) |
 | `scripts/pictures` | makes the pictures of the pages, each with its drawing, and the preview cards for links |
 
 ### A new article

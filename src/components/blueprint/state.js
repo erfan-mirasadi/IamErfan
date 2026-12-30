@@ -13,6 +13,7 @@ export const look = {
   keep: { nodes: [], t: 0 }, // the one thing that stays real
   focus: { ball: null, eye: null, play: null, t: 0, aim: 0 },
   onStrings: () => false, // is this spot of the page on an instrument one can play? (sound/Sound.jsx)
+  isCovered: false, // the map lies over the whole picture (Interface.jsx): nothing has to be drawn
   drawn: 0, // how much of the house the pen has drawn while its pictures arrive, 0..1
   scroll: { el: null, at: 0, goal: null },
   camera: { x: 0, z: 0, yaw: 0 },

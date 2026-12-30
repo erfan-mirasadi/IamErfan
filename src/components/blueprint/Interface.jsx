@@ -16,6 +16,23 @@ import { track } from "@/lib/track";
 import { INK, PAPER } from "./colors";
 import "./blueprint.css";
 
+const PATIENCE = 900; // ms the large map may take to arrive, for fingers that never rested on the small one
+
+// The large map is a drawing of its own. It is not part of the first download: it comes when the
+// visitor is inside and nothing else is going on, or when the pointer goes to the small one.
+let coming;
+const bringMap = () =>
+  (coming ??= import("./map/HouseMap")
+    .then(async (map) => {
+      await map.loadMap();
+      return map.default;
+    })
+    .catch((error) => {
+      coming = undefined; // the next try starts over
+      throw error;
+    }));
+const bringMapEarly = () => bringMap().catch(() => {});
+
 const COLORS = { "--paper": PAPER, "--ink": INK };
 
 const useUi = () => useSyncExternalStore(subscribeUi, getUi, getUi);
@@ -97,8 +114,9 @@ function Onward() {
 }
 
 /** The way to the pages around the house: the pen takes the house back, line by line, and only its
-    plan stays in the corner. There it stands up again (components/pages/house). */
-function PagesLink() {
+    plan stays in the corner. There it stands up again (components/pages/house). From the map it is
+    the same: the house lies down in its corner, and stands up on the next page. */
+function PagesLink({ className = "bp-line" }) {
   const leave = (e) => {
     if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -108,7 +126,7 @@ function PagesLink() {
     setTimeout(() => window.location.assign(href), UNDRAWING * 1000 + 60);
   };
   return (
-    <a className="bp-line bp-pages" data-ui href="/work/" onClick={leave}>
+    <a className={`${className} bp-pages`} data-ui href="/work/" onClick={leave}>
       Work &amp; writing
     </a>
   );
@@ -222,7 +240,7 @@ export default function Interface({ activeStep, ready, failed, sizes }) {
 
   // back with the back button: the browser may show the house exactly as it was left
   useEffect(() => {
-    const onShow = (e) => e.persisted && setUi({ leaving: false });
+    const onShow = (e) => e.persisted && setUi({ leaving: false, map: false });
     window.addEventListener("pageshow", onShow);
     return () => window.removeEventListener("pageshow", onShow);
   }, []);
@@ -232,10 +250,60 @@ export default function Interface({ activeStep, ready, failed, sizes }) {
   const loading = phase === "loading";
   const contact = phase === "real" && step === "contact" && arrived && !map && !open;
 
+  // the large map: the house in lines, or the floor plan itself where that does not work
+  const [HouseMap, setHouseMap] = useState(null);
+  const [flat, setFlat] = useState(false);
+  const [isMapUp, setMapUp] = useState(false); // it has not landed in its corner yet
+  const covered = map && !flat;
+  const noLines = useCallback(() => {
+    setHouseMap(null);
+    setMapUp(false);
+    setFlat(true);
+  }, []);
+  const landed = useCallback(() => setMapUp(false), []);
+  useEffect(() => {
+    if (!map) return setFlat(false);
+    if (HouseMap) return setMapUp(true);
+    let isLate = false;
+    const timer = setTimeout(() => {
+      isLate = true;
+      setFlat(true);
+    }, PATIENCE);
+    bringMap().then(
+      (it) => {
+        clearTimeout(timer);
+        if (isLate) return;
+        setHouseMap(() => it);
+        setMapUp(true);
+      },
+      () => setFlat(true),
+    );
+    return () => {
+      isLate = true;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map]);
+  // behind it nobody sees the house: its pictures can wait
+  useEffect(() => {
+    if (!covered) return;
+    const timer = setTimeout(() => (look.isCovered = true), 340);
+    return () => {
+      clearTimeout(timer);
+      look.isCovered = false;
+    };
+  }, [covered]);
+
   // for the statistics
   const inside = phase === "real" && step !== "intro";
   useEffect(() => {
     if (inside) track("house_enter");
+  }, [inside]);
+  useEffect(() => {
+    if (!inside || navigator.connection?.saveData) return;
+    const wait = window.requestIdleCallback ?? ((then) => setTimeout(then, 2000));
+    const timer = setTimeout(() => wait(bringMapEarly), 2500);
+    return () => clearTimeout(timer);
   }, [inside]);
   useEffect(() => {
     if (contact) track("contact_view");
@@ -300,9 +368,25 @@ export default function Interface({ activeStep, ready, failed, sizes }) {
       )}
       {open && <Story key={open.node} thing={open} />}
       {making && !map && <Making step={ui.made ?? 0} outside={step === "intro"} onGo={goTo} />}
-      {map && <button type="button" className="bp-line bp-close" data-ui onClick={() => setUi({ map: false })}>Close</button>}
+      <div className="bp-map-paper" data-on={covered} aria-hidden="true" />
+      {HouseMap && <HouseMap look={look} open={covered && !leaving} step={step} onGo={goTo} onLand={landed} onFail={noLines} />}
+      {map && (
+        <div className="bp-close">
+          <PagesLink className="bp-solid" />
+          <button type="button" className="bp-line" data-ui onClick={() => setUi({ map: false })}>
+            Close
+          </button>
+        </div>
+      )}
       {/* the house starts behind it, but the plan only leaves the middle when its last line is drawn */}
-      <Plan onDrawn={finish} view={loading || !drawn ? "loading" : map ? "large" : open || making ? "away" : "small"} step={step} sizes={sizes} onGo={goTo} />
+      <Plan
+        onDrawn={finish}
+        view={loading || !drawn ? "loading" : map && flat ? "large" : open || making || isMapUp ? "away" : "small"}
+        step={step}
+        sizes={sizes}
+        onGo={goTo}
+        onNear={bringMapEarly}
+      />
     </div>
   );
 }
