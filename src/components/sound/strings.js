@@ -1,24 +1,36 @@
-// The tar sounds like a real one, because it is: single strokes of a recorded tar (scripts/strings,
-// credits in README.md). Whatever note is asked for, the nearest recording is only a hair faster or
-// slower. They load once the visitor stands in front of the instruments. The setar has the same tuning
-// and borrows them: what makes it a setar is the thin wood and the fingernail, see KINDS.
+// The tar and the setar sound like real ones, because they are: single strokes of a recorded tar and of a
+// recorded setar (scripts/strings, credits in README.md). Whatever note is asked for, the nearest recording
+// is only a little faster or slower. They load once the visitor stands in front of the instruments.
 
 // the file and how high it really sounds
-const RECORDINGS = [
-  ["c3", 130.9],
-  ["c3-open", 130.8],
-  ["g3", 195.7],
-  ["bb3", 232.6],
-  ["c4", 261.4],
-  ["eb4", 310.7],
-  ["ab4", 412.3],
-  ["db5", 553.7],
-];
+const RECORDINGS = {
+  tar: [
+    ["c3", 130.9],
+    ["c3-open", 130.8],
+    ["g3", 195.7],
+    ["bb3", 232.6],
+    ["c4", 261.4],
+    ["eb4", 310.7],
+    ["ab4", 412.3],
+    ["db5", 553.7],
+  ],
+  setar: [
+    ["setar/b2", 121.4],
+    ["setar/a3", 217.5],
+    ["setar/b3", 244.9],
+    ["setar/b3-up", 245.0],
+    ["setar/cis4", 274.5],
+    ["setar/e4", 325.1],
+    ["setar/fis4", 370.9],
+    ["setar/gis4", 404.9],
+    ["setar/a4", 437.3],
+    ["setar/b4", 495.1],
+  ],
+};
 const LEVEL = 0.62;
 const DEEP = 190; // Hz: below this it is the deep do pair. The microphone heard mostly the octave string of it
-// the setar has no skin under its bridge: less body, more wire, and it is quieter and shorter
-const KINDS = { tar: {}, setar: { level: 0.8, body: 230, wire: [2400, 5], rings: 0.55 } };
-const REACH = 4.2; // semitones: a recording further away than this no longer sounds like a tar
+const KINDS = { tar: { deep: 11 }, setar: { level: 0.8 } }; // a setar is played with one fingernail: quieter
+const REACH = 4.4; // semitones: a recording further away than this no longer sounds like the instrument
 
 // Abu Ata: the scale of Shur on G, but everything circles around the C, which is the open high string of
 // a tar tuned do-sol-do. In cents above C. The A lies between the keys of a piano.
@@ -29,10 +41,10 @@ export const hertz = (step) => LOWEST * 2 ** (Math.floor(step / 7) + MODE[((step
 
 const files = new Map(); // name -> its bytes, then its sound
 
-/** Brings the recordings into the house, about 145 KB. Can be asked as often as one likes. */
+/** Brings the recordings into the house, about 270 KB for the two. Can be asked as often as one likes. */
 export function loadStrings() {
   if (files.size) return;
-  for (const [name] of RECORDINGS) {
+  for (const [name] of Object.values(RECORDINGS).flat()) {
     const file = { buffer: null, opening: false };
     file.bytes = fetch(`/strings/${name}.mp3`)
       .then((answer) => (answer.ok ? answer.arrayBuffer() : null))
@@ -71,8 +83,8 @@ let turn = 1; // the pick goes down and up again
 let count = 0;
 
 /** The recording for a stroke. Down and up never use the same one twice in a row if there is a choice. */
-function recordingFor(frequency, down) {
-  const near = RECORDINGS.map(([name, pitch]) => ({ file: files.get(name), pitch, apart: Math.abs(12 * Math.log2(frequency / pitch)) }))
+function recordingFor(kind, frequency, down) {
+  const near = RECORDINGS[kind].map(([name, pitch]) => ({ file: files.get(name), pitch, apart: Math.abs(12 * Math.log2(frequency / pitch)) }))
     .filter(({ file }) => file?.buffer)
     .sort((a, b) => a.apart - b.apart);
   if (!near.length || near[0].apart > REACH) return null; // the right one has not arrived yet
@@ -85,13 +97,13 @@ function recordingFor(frequency, down) {
 export function pluckString({ kind, string, frequency, loudness, later, up }, context, out) {
   turn = -turn;
   const down = up === undefined ? turn > 0 : !up;
-  const recording = recordingFor(frequency, down);
+  const recording = recordingFor(kind, frequency, down);
   if (!recording) return;
   const { file, pitch } = recording;
   const now = context.currentTime + later;
   // no two strokes are the same: a hair of pitch, of force and of where the pick hits
   const speed = (frequency / pitch) * 2 ** ((Math.random() * 6 - 3) / 1200);
-  const { level = 1, body, wire, rings } = KINDS[kind];
+  const { level = 1, deep } = KINDS[kind];
   const force = LEVEL * level * (0.35 + 0.65 * loudness) * (down ? 1 : 0.86) * (0.94 + Math.random() * 0.12);
   const tone = context.createBiquadFilter();
   tone.type = "lowpass";
@@ -103,10 +115,7 @@ export function pluckString({ kind, string, frequency, loudness, later, up }, co
   source.buffer = file.buffer;
   source.playbackRate.value = speed;
   let end = source.connect(tone);
-  if (frequency < DEEP) end = end.connect(new BiquadFilterNode(context, { type: "peaking", frequency, Q: 1.1, gain: 11 }));
-  if (body) end = end.connect(new BiquadFilterNode(context, { type: "highpass", frequency: Math.min(body, frequency), Q: 0.6 }));
-  if (wire) end = end.connect(new BiquadFilterNode(context, { type: "peaking", frequency: wire[0], Q: 0.8, gain: wire[1] }));
-  if (rings) gain.gain.setTargetAtTime(0, now + 0.12, rings);
+  if (deep && frequency < DEEP) end = end.connect(new BiquadFilterNode(context, { type: "peaking", frequency, Q: 1.1, gain: deep }));
   end.connect(gain).connect(out);
   source.start(now, file.start);
   // a string can only do one thing at a time: the new stroke ends the last one
