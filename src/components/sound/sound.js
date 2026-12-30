@@ -296,15 +296,15 @@ export function slideSound(seconds) {
 export const thumpSound = () => noise({ at: 0, seconds: 0.22, from: 130, to: 45, q: 1.2, loudness: 0.9, decay: 0.05 });
 export const tickSound = (at) => noise({ at, seconds: 0.03, from: 2600, to: 1800, q: 2, loudness: 0.22, decay: 0.006 });
 
-// ---------- the tar ----------
-/** The visitor comes near it: time to fetch and to tune its strings. */
+// ---------- the tar and the setar ----------
+/** The visitor comes near them: time to fetch and to tune their strings. */
 export const tune = () => {
   if (graph && wanted) tuneStrings(graph.context);
 };
 
-/** One stroke on a string. step counts up the scale, 0 is the deepest. later: seconds from now. */
-export function pluck({ kind, string, step, loudness = 1, later = 0 }) {
+/** One stroke on a string. step counts up the scale, 0 is the deepest. later: seconds from now. up: see strings.js. */
+export function pluck({ kind, string, step, loudness = 1, later = 0, up }) {
   if (!graph || !wanted || graph.context.state !== "running") return false;
-  pluckString({ kind, string, frequency: hertz(step), loudness, later }, graph.context, graph.strings);
+  pluckString({ kind, string, frequency: hertz(step), loudness, later, up }, graph.context, graph.strings);
   return true;
 }

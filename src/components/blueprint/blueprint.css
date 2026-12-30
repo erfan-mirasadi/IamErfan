@@ -290,24 +290,14 @@
   text-wrap: pretty;
   white-space: pre-line; /* a \n in a text is a new line */
 }
+/* the one line that asks for something: in the colour of the strings */
+.bp-story .bp-invite { color: #f2b45c; font-size: clamp(21px, 2vw, 31px); font-weight: 800; }
 .bp-story-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
   margin-top: 26px;
 }
-.bp-story .bp-credits {
-  flex: 1 1 0;
-  align-self: center;
-  min-width: 130px;
-  max-width: 230px;
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.4;
-  white-space: normal;
-}
-.bp-credits a { display: block; text-decoration: none; opacity: 0.75; transition: opacity 0.2s; }
-.bp-credits a:hover, .bp-credits a:focus-visible { opacity: 1; text-decoration: underline; }
 .bp-solid,
 .bp-line {
   display: inline-flex;

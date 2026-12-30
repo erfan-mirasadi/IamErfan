@@ -54,6 +54,8 @@ export const THINGS = {
       node: "setar",
       with: "tar", // they lie side by side and open together
       label: "Tar & Setar",
+      // two thin necks far away: from end to end, in the space of each node. Close to that line is close enough
+      grip: { tar: [[0, 60, 0], [0, 870, 0]], setar: [[0, 0, 0.8], [0, 0, -8.3]] },
       // where one sits to play: in front of the tar and above it, the setar lies behind. Millimeters in the
       // space of the tar: the eye, what it looks at, how much of it it sees, and the strings one can try
       stand: { by: "tar", eye: [-400, 170, 820], at: [70, 400, 0], reach: 350, play: [0, 215, 17] },
@@ -61,13 +63,8 @@ export const THINGS = {
       text: [
         "In Persian music, an instrument can answer a singer.",
         "Sometimes it repeats the melody. Sometimes it has something of its own to say.",
-        "Try the strings. Slide across them to play.",
       ],
-      // the licence of its sound asks for this
-      credits: [
-        { name: "Tar played by Erfan Hessampour, Berklee BISA", url: "https://remix.berklee.edu/bisa-persian-tar/" },
-        { name: "CC BY 4.0, edited", url: "https://creativecommons.org/licenses/by/4.0/" },
-      ],
+      invite: "Try the strings.",
     },
     {
       node: "Book",
@@ -154,6 +151,7 @@ export const THINGS = {
     {
       node: "Project_3",
       pin: [0.9, 0.74],
+      slim: [0.6, 0.74], // on a phone the right side of the screen is outside the page
       label: "Voleryn Labs",
       zoom: 1.35,
       title: "Voleryn Labs",
@@ -167,16 +165,16 @@ export const THINGS = {
     {
       node: "Project_4",
       pin: [0.2, 0.12],
-      label: "Paper Menu",
+      label: "Velin Dor Luxury Menu",
       side: "left",
       zoom: 1.2,
-      title: "Paper Menu",
+      title: "Velin Dor Luxury Menu",
+      rows: ["Velin Dor", "Luxury Menu"], // how it breaks, the size of the letters comes from it
       text: [
-        "A restaurant that doesn’t exist.",
-        "A little experiment in making digital paper feel real. Wine seeps into the page, the cover unfolds, and light follows every crease.",
+        "A luxury restaurant menu, on digital paper that feels real. Wine seeps into the page, the cover unfolds, and light follows every crease.",
         "Designed and developed by me using React Three Fiber.",
       ],
-      link: { name: "Visit Paper Menu", url: "https://velin-dor.vercel.app/", unlisted: true }, // only on its button, not in the search data
+      link: { name: "Visit Velin Dor Luxury Menu", url: "https://velin-dor.vercel.app/", unlisted: true }, // only on its button, not in the search data
     },
     {
       node: "Project_5",

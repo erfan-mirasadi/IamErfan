@@ -65,6 +65,7 @@ const chair = { t: 1, part: null, at: new Matrix4() };
 const BOX = new Box3(new Vector3(-181, 0, -346), new Vector3(181, 597, 4));
 const SPEAKER = new Matrix4().compose(new Vector3(-7.56, -0.94, 9.1), new Quaternion(0, 0.98325, 0, -0.18224), new Vector3().setScalar(0.0025));
 const INTO_BOX = SPEAKER.clone().invert();
+const seesSpeaker = (place) => (place > 2.7 && place < 5) || (place > 9.2 && place < 9.92); // from the book, and from the workshop itself
 
 // the car hides what is behind it: all of it up to the hood, and the cabin on top
 const CAR_BODY = [
@@ -84,6 +85,7 @@ export const SIGNS = [
   { what: "door", at: new Vector3(0.9, 1.5, -10.2), from: 2.1, to: 2.5 },
   { what: "sky", at: new Vector3(WINDOW.x, WINDOW.y + 0.4, WALL.z), from: 3, to: 3.8, night: true },
   { what: "speaker", at: new Vector3(0, 184, 0).applyMatrix4(SPEAKER), from: 2.9, to: 4.1 },
+  { what: "speaker", at: new Vector3(0, 184, 0).applyMatrix4(SPEAKER), from: 9.5, to: 9.9 },
   { what: "chair", at: new Vector3(2.26, 0.4, 7.73), from: 2.9, to: 3.6 },
 ];
 for (const { at } of SIGNS) at.add(new Vector3(...HOUSE_AT));
@@ -91,6 +93,15 @@ for (const { at } of SIGNS) at.add(new Vector3(...HOUSE_AT));
 const _ray = new Ray();
 const _inBox = new Ray();
 const _hit = new Vector3();
+
+/** Does the speaker stand in front of something that far away on this ray? */
+export function speakerCovers(ray, distance, place) {
+  if (!seesSpeaker(place)) return false;
+  _ray.copy(ray);
+  _ray.origin.sub(_hit.fromArray(HOUSE_AT));
+  const hit = _inBox.copy(_ray).applyMatrix4(INTO_BOX).intersectBox(BOX, _hit);
+  return Boolean(hit) && hit.applyMatrix4(SPEAKER).distanceTo(_ray.origin) < distance;
+}
 
 /** What is under this ray (from the camera, in the world)? */
 function under(ray, place, night) {
@@ -103,7 +114,7 @@ function under(ray, place, night) {
     _ray.origin.z += door.at;
     if (hit) return "door";
   }
-  if (place > 2.7 && place < 5 && _inBox.copy(_ray).applyMatrix4(INTO_BOX).intersectsBox(BOX)) return "speaker";
+  if (seesSpeaker(place) && _inBox.copy(_ray).applyMatrix4(INTO_BOX).intersectsBox(BOX)) return "speaker";
   if (origin.z < WALL.z && place > 2.8 && place < 6.4 && _ray.intersectsBox(SEAT)) return "chair";
   if (origin.z > WALL.z && place < 0.5) {
     if (lamps.some((lamp) => _ray.intersectsSphere(lamp))) return "lamps";

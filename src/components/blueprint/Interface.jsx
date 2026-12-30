@@ -143,16 +143,26 @@ function Things({ step, last }) {
 
 function Story({ thing }) {
   const back = useRef(null);
+  const born = useRef(Infinity);
   const close = () => setUi({ open: null });
+  // beside the thing. A hand that plays is not on its way out, not even when it slips off the strings
+  const leave = (e) => {
+    const { pressedAt, pressedX, pressedY } = look.pointer;
+    if (pressedAt < born.current) return; // the tap that opened it: on a phone its click lands here
+    if (look.onStrings(e.clientX, e.clientY) || (thing.invite && Math.hypot(e.clientX - pressedX, e.clientY - pressedY) > 8)) return;
+    close();
+  };
   useEffect(() => {
+    born.current = performance.now();
     back.current?.focus({ preventScroll: true });
     const onKey = (e) => e.key === "Escape" && close();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  const longest = Math.max(...thing.title.split(" ").map((word) => word.length + (word.includes("m") ? 0.4 : 0))); // an m is a wide one
+  const rows = thing.rows ?? thing.title.split(" ");
+  const longest = Math.max(...rows.map((row) => row.length + (row.includes("m") ? 0.4 : 0))); // an m is a wide one
   return (
-    <section className="bp-story" data-ui data-node={thing.node} role="dialog" aria-modal="true" aria-label={thing.title} onClick={close} onWheel={close}>
+    <section className="bp-story" data-ui data-node={thing.node} role="dialog" aria-modal="true" aria-label={thing.title} onClick={leave} onWheel={close}>
       <div onClick={(e) => e.stopPropagation()}>
         <h2 style={{ "--letters": Math.max(longest, 4), "--wide": longest > 6 ? "112%" : "150%", "--em": longest > 6 ? 0.74 : 1.04 }}>
           {thing.title}
@@ -160,6 +170,7 @@ function Story({ thing }) {
         {thing.text.map((line) => (
           <p key={line}>{line}</p>
         ))}
+        {thing.invite && <p className="bp-invite">{thing.invite}</p>}
         <div className="bp-story-actions">
           {thing.link && (
             <a className="bp-solid" href={thing.link.url} target="_blank" rel="noopener noreferrer">
@@ -174,15 +185,6 @@ function Story({ thing }) {
           <button ref={back} type="button" className="bp-line" onClick={close}>
             Back to the house
           </button>
-          {thing.credits && (
-            <p className="bp-credits">
-              {thing.credits.map(({ name, url }) => (
-                <a key={name} href={url} target="_blank" rel="noopener noreferrer">
-                  {name}
-                </a>
-              ))}
-            </p>
-          )}
         </div>
       </div>
     </section>

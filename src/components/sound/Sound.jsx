@@ -6,23 +6,29 @@ import { MathUtils } from "three";
 import { getUi, look, subscribeUi } from "../blueprint/state";
 import { facadeUniforms } from "../portfolio3d/daylight/facade";
 import { getMusic, hear, heard, houseIsReady, isBassOff, listen, tune } from "./sound";
-import { createInstrument } from "./createInstrument";
+import { SLACK, createInstrument } from "./createInstrument";
 import { createWoofer } from "./createWoofer";
 import { loadBicycle } from "../portfolio3d/loading/sceneLoader";
 import { SPEAKER_CONE } from "../portfolio3d/scene/model/houseNodes";
+
+const isOpen = (kind) => {
+  const { open } = getUi();
+  return kind === open?.node || kind === open?.with;
+};
 
 /** Ties the music to the house: what the visitor hears depends on where they are, and a few things
  *  move to it: the rays around the window, the string lights, the speaker it comes from. The light
  *  in the rooms stays calm. Only uniforms and the few points of one cone change: next to no cost. */
 export default function Sound({ effect }) {
-  const { scene, camera, size } = useThree();
-  const instruments = useMemo(() => ["tar"].map((kind) => ({ kind, ...createInstrument(kind) })), []);
+  const { scene, camera, size, get } = useThree();
+  const instruments = useMemo(() => ["tar", "setar"].map((kind) => ({ kind, ...createInstrument(kind) })), []);
   const calm = useRef(false);
   const on = useRef(0);
   const hush = useRef(0);
   const woofer = useRef(null);
+  const hand = useRef(null); // the instrument it is on
 
-  // the tar comes last, with the bicycle: its strings join it before the shaders are compiled (Rooms.jsx)
+  // the tar comes last, with the bicycle: the strings join them before the shaders are compiled (Rooms.jsx)
   useLayoutEffect(() => {
     let left = false;
     loadBicycle().then((late) => {
@@ -31,14 +37,20 @@ export default function Sound({ effect }) {
       if (cone) woofer.current ??= createWoofer(cone);
       for (const { kind, object } of instruments) (late?.getObjectByName(kind) ?? scene.getObjectByName(kind))?.add(object);
     });
+    // a click beside an instrument leaves the story, one on it does not, nor one that just missed it
+    look.onStrings = (x, y) => {
+      const { camera, size } = get();
+      return instruments.some(({ kind, spotOf }) => isOpen(kind) && spotOf(x, y, camera, size, SLACK.touch + 10));
+    };
     return () => {
       left = true;
+      look.onStrings = () => false;
       for (const { object, dispose } of instruments) {
         object.removeFromParent();
         dispose();
       }
     };
-  }, [scene, instruments]);
+  }, [scene, instruments, get]);
 
   // the music may only load once the house has: it never makes anybody wait
   useEffect(() => {
@@ -50,16 +62,31 @@ export default function Sound({ effect }) {
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.1);
-    const { open, step } = getUi();
+    const { step } = getUi();
     const playing = getMusic().playing;
-    const held = instruments.filter(({ kind }) => kind === open?.node || kind === open?.with);
-    if (held.length || step === "Art") tune();
+    const holds = instruments.some(({ kind }) => isOpen(kind));
+    if (holds || step === "Art") tune();
     on.current = MathUtils.damp(on.current, playing ? 1 : 0, 3, dt);
     if (on.current < 0.002) on.current = 0;
-    hush.current = MathUtils.damp(hush.current, held.length ? 1 : 0, 3, dt);
+    hush.current = MathUtils.damp(hush.current, holds ? 1 : 0, 3, dt);
     hear(dt);
     listen(camera, { drawn: look.wave.t, hush: hush.current });
-    for (const instrument of instruments) instrument.update(dt, state.clock.elapsedTime, held.includes(instrument), camera, size);
+    // they lie side by side: the hand is on the one it is nearer to, and a hand that plays stays with its own
+    const { x, y, touch, movedAt } = look.pointer;
+    let [mine, spot] = [null, null];
+    if (holds) {
+      const plays = performance.now() - movedAt < 400;
+      for (const instrument of instruments) {
+        const here = instrument.spotOf(x, y, camera, size, touch ? SLACK.touch : SLACK.mouse);
+        if (here && plays && instrument === hand.current) here.far = -1;
+        if (here && here.far < (spot?.far ?? 2)) [mine, spot] = [instrument, here];
+      }
+    }
+    for (const instrument of instruments) instrument.update(dt, state.clock.elapsedTime, holds, instrument === mine ? spot : null);
+    if (hand.current !== mine) {
+      hand.current = mine;
+      document.body.style.cursor = mine ? "pointer" : "";
+    }
 
     const dance = calm.current ? 0 : on.current;
     facadeUniforms.uMusic.value = dance;

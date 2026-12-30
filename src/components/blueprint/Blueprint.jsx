@@ -29,7 +29,7 @@ import { daylight } from "../portfolio3d/daylight/daylight";
 import { facadeUniforms } from "../portfolio3d/daylight/facade";
 import { copyOf } from "../portfolio3d/daylight/bakedLight";
 import { firstPictureIsDone } from "../portfolio3d/loading/sceneLoader";
-import { answer, touch, wouldAnswer } from "../portfolio3d/touch";
+import { answer, speakerCovers, touch, wouldAnswer } from "../portfolio3d/touch";
 
 const WAVE_REACH = 58; // meters: further than anything in the house
 const IDLE = 2600; // ms without moving, then the lens closes and leaves the picture alone
@@ -76,7 +76,8 @@ function ballOf(nodes) {
  */
 function spotOf(node, pin) {
   if (!pin) return boundsOf(node).center;
-  if (node.userData.spot) return node.userData.spot;
+  if (node.userData.pin === pin) return node.userData.spot;
+  node.userData.pin = pin;
   if (pin.length === 3) return (node.userData.spot = new Vector3(...pin).applyMatrix4(node.matrixWorld));
   const { uv, position } = node.geometry.attributes;
   const u = Array.from({ length: uv.count }, (_, i) => uv.getX(i));
@@ -278,6 +279,7 @@ export default function Blueprint({ effect }) {
     const press = (e) => {
       down = e.target instanceof Element && e.target.closest("[data-ui]") ? null : { x: e.clientX, y: e.clientY };
       move(e);
+      Object.assign(pointer, { pressedAt: pointer.movedAt, pressedX: e.clientX, pressedY: e.clientY });
     };
     // a finger that goes up or down walks through the house: the browser takes it from here
     const cancel = () => {
@@ -336,7 +338,24 @@ export default function Blueprint({ effect }) {
         best = i;
       }
     });
-    return best;
+    if (best >= 0) return speakerCovers(_raycaster.ray, closest, look.scroll.at) ? -1 : best;
+    return things.findIndex((thing, i) => thing.grip && lenses[i + 1].aim > 0 && isNear(thing.grip));
+  }
+
+  /** Is the pointer close to one of these lines on the page? */
+  function isNear(grip) {
+    const { pointer } = look;
+    return Object.entries(grip).some(([name, ends]) => {
+      const node = find(name);
+      if (!node) return false;
+      const [a, b] = ends.map((end) => {
+        const { x, y } = _point.fromArray(end).applyMatrix4(node.matrixWorld).project(camera);
+        return [(x * 0.5 + 0.5) * size.width, (0.5 - y * 0.5) * size.height];
+      });
+      const [along, down] = [b[0] - a[0], b[1] - a[1]];
+      const t = MathUtils.clamp(((pointer.x - a[0]) * along + (pointer.y - a[1]) * down) / (along * along + down * down), 0, 1);
+      return Math.hypot(pointer.x - a[0] - along * t, pointer.y - a[1] - down * t) < (pointer.touch ? 30 : 20);
+    });
   }
 
   const lastPick = useRef(0);
@@ -392,7 +411,7 @@ export default function Blueprint({ effect }) {
       const node = things[i - 1] && find(things[i - 1].node);
       lens.aim = 0;
       if (node) {
-        _point.copy(spotOf(node, things[i - 1].pin)).project(camera);
+        _point.copy(spotOf(node, (size.width < size.height && things[i - 1].slim) || things[i - 1].pin)).project(camera);
         const { from = -1, to = 99 } = things[i - 1];
         const faces = place >= from && place <= to;
         const seen = faces && _point.z < 1 && Math.abs(_point.x) < 1.05 && Math.abs(_point.y) < 1.05;
