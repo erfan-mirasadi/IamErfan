@@ -369,7 +369,7 @@ export default function Interface({ activeStep, ready, failed, sizes }) {
       {open && <Story key={open.node} thing={open} />}
       {making && !map && <Making step={ui.made ?? 0} outside={step === "intro"} onGo={goTo} />}
       <div className="bp-map-paper" data-on={covered} aria-hidden="true" />
-      {HouseMap && <HouseMap look={look} open={covered && !leaving} step={step} onGo={goTo} onLand={landed} onFail={noLines} />}
+      {HouseMap && <HouseMap look={look} open={covered && !leaving} isLeaving={leaving} step={step} onGo={goTo} onLand={landed} onFail={noLines} />}
       {map && (
         <div className="bp-close">
           <PagesLink className="bp-solid" />
@@ -382,6 +382,7 @@ export default function Interface({ activeStep, ready, failed, sizes }) {
       <Plan
         onDrawn={finish}
         view={loading || !drawn ? "loading" : map && flat ? "large" : open || making || isMapUp ? "away" : "small"}
+        isLeaving={leaving}
         step={step}
         sizes={sizes}
         onGo={goTo}

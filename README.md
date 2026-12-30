@@ -151,7 +151,8 @@ Then open `http://localhost:3000`. `yarn build` and `yarn start` show it the way
 | `src/components/portfolio3d/scene/look.js` | how the house is lit and photographed, by day and at night |
 | `src/components/blueprint` | the drawing and everything written on top of it |
 | `src/components/blueprint/things.js` | the texts, the places and the projects |
-| `src/components/blueprint/map` | the map: the floor plan stands up as the house in lines, opened from above, with a name on every place |
+| `src/components/blueprint/corner` | the floor plan stands up in its corner and is a small model of the house: where one is, and the way to the map |
+| `src/components/blueprint/map` | the map: the small model grows into the house in lines, opened from above, with a name on every place |
 | `src/components/portfolio3d/scene/layers.js` | the six steps the house can be taken apart into, with `wireframe.js` and `occlusion.js` beside it |
 | `src/components/sound` | the music, the strings and everything that moves with them |
 | `src/content` | the case studies and articles (MDX), and the lists they are in |

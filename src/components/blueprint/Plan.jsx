@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import plan from "./plan.json";
 import { PLACES } from "./things";
 import { look, setUi } from "./state";
@@ -87,19 +87,30 @@ function Cased({ ref, className, ...line }) {
 
 /**
  * One drawing for three jobs: it draws itself while loading, shows where you are, and is the menu.
+ * In its corner it stands up and is a small model of the house (corner/Model.jsx), which comes after
+ * the first download. Until then, and wherever that does not work, the flat plan does the same.
  * onDrawn: the pen has finished. onNear: somebody is about to open the large map (map/HouseMap.jsx).
- * The menu here is what a browser gets that cannot draw that one.
+ * The menu here is what a browser gets that cannot draw that one. isLeaving: the next page has the
+ * flat plan in this corner, so it lies down again.
  */
-export default function Plan({ view, step, sizes, onGo, onDrawn, onNear }) {
+export default function Plan({ view, step, sizes, isLeaving, onGo, onDrawn, onNear }) {
+  const rootRef = useRef(null);
   const inkRef = useRef(null);
   const walkedRef = useRef(null);
   const youRef = useRef(null);
   const birdRef = useRef(null);
   const percentRef = useRef(null);
 
+  const [Model, setModel] = useState(null);
+  const isLoading = view === "loading";
+  useEffect(() => {
+    if (!isLoading) import("./corner/Model").then((model) => setModel(() => model.default), () => {});
+  }, [isLoading]);
+
   useEffect(() => {
     let frame = 0;
     let shown = 0;
+    let written = ""; // what the drawing shows: written again only when it changes
     let doneAt = 0;
     let left = false;
     const startedAt = performance.now();
@@ -121,19 +132,21 @@ export default function Plan({ view, step, sizes, onGo, onDrawn, onNear }) {
         left = true;
         onDrawn();
       }
-      for (const [i, line] of Array.from(inkRef.current?.children ?? []).entries()) {
-        const [, from, to] = INK[i];
-        line.style.strokeDashoffset = 1 - Math.min(Math.max((shown - from) / (to - from), 0), 1);
+      if (inkRef.current) {
+        for (const [i, line] of Array.from(inkRef.current.children).entries()) {
+          const [, from, to] = INK[i];
+          line.style.strokeDashoffset = 1 - Math.min(Math.max((shown - from) / (to - from), 0), 1);
+        }
+        birdRef.current.style.fillOpacity = 0.32 + 0.68 * shown; // from pencil to ink with the download
       }
-      birdRef.current.style.fillOpacity = 0.32 + 0.68 * shown; // from pencil to ink with the download
-      const time = look.scroll.at;
-      const here = along(time);
-      youRef.current.setAttribute(
-        "transform",
-        `translate(${here.x.toFixed(1)} ${here.y.toFixed(1)}) rotate(${((look.camera.yaw * 180) / Math.PI).toFixed(1)})`,
-      );
-      walkedRef.current.style.strokeDashoffset = ROUTE_LENGTH - here.length;
       frame = requestAnimationFrame(tick);
+      if (rootRef.current.dataset.stands === "true") return; // the model shows it
+      const here = along(look.scroll.at);
+      const turn = `translate(${here.x.toFixed(1)} ${here.y.toFixed(1)}) rotate(${((look.camera.yaw * 180) / Math.PI).toFixed(1)})`;
+      if (turn === written) return;
+      written = turn;
+      youRef.current.setAttribute("transform", turn);
+      walkedRef.current.style.strokeDashoffset = ROUTE_LENGTH - here.length;
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
@@ -141,7 +154,7 @@ export default function Plan({ view, step, sizes, onGo, onDrawn, onNear }) {
 
   const place = PLACES.find(({ id }) => id === step) ?? PLACES[0];
   return (
-    <div className="bp-plan" data-view={view}>
+    <div ref={rootRef} className="bp-plan" data-view={view}>
       <svg viewBox={`0 0 ${WIDE} ${HIGH}`} aria-hidden="true">
         {/* there from the first paint, before any script: the pencil lines under the ink */}
         {view === "loading" && <path className="bp-plan-pencil" d={plan.walls + plan.rooms + plan.yard + plan.car} />}
@@ -178,6 +191,8 @@ export default function Plan({ view, step, sizes, onGo, onDrawn, onNear }) {
         </g>
       </svg>
 
+      {Model && <Model look={look} isUp={(view === "small" || view === "away") && !isLeaving} step={step} />}
+
       {view === "small" && (
         <button
           type="button"
@@ -189,7 +204,13 @@ export default function Plan({ view, step, sizes, onGo, onDrawn, onNear }) {
           onClick={() => setUi({ map: true })}
         >
           <span className="sr-only">Open the floor plan. You are at: </span>
-          <span className="bp-plan-name">{place.name}</span>
+          <span className="bp-plan-name">
+            {place.name}
+            <svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M7 1.2H10.8V5M10.8 1.2L6.9 5.1" />
+              <path d="M5 10.8H1.2V7M1.2 10.8L5.1 6.9" />
+            </svg>
+          </span>
         </button>
       )}
       {view === "large" && (

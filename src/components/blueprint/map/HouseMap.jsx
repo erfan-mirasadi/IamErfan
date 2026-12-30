@@ -3,10 +3,12 @@
 import { useEffect, useRef } from "react";
 import { PLACES } from "../things";
 import { flatIn, onScreen } from "../../pages/house/wire";
-import { loadLines, MapDrawing, standingAt, walkAt } from "./drawing";
+import { cornerPose } from "../corner/pose";
+import { loadLines, MapDrawing, standingAt } from "./drawing";
+import { walkAt } from "./walk";
 import { AREAS, FLOOR, HOUSE, NAMES, VIEWS, WAY, WINDOW } from "./views.mjs";
 
-const RISING = 1.15; // seconds the plan takes from its corner until the house stands
+const RISING = 1.15; // seconds it takes from its corner until the house stands
 const LANDING = 0.8; // and back
 const NAMES_AT = 0.62; // the names come when it has come this far
 const LEAN = { yaw: 0.05, pitch: 0.035 }; // how far the pointer turns it
@@ -35,15 +37,16 @@ function isIn(corners, x, y) {
 }
 
 /**
- * The map: the floor plan leaves its corner, stands up and is the house, opened from above. Every
- * place has its name, lights up under the pointer, and a click walks there. Closed, it lies down
- * again. It draws only while something changes.
+ * The map: the small model leaves its corner and is the house, opened from above. Every place has its
+ * name, lights up under the pointer, and a click walks there. Closed, it goes back into its corner.
+ * It draws only while something changes.
  * look: where the visitor stands (blueprint/state.js). It is handed in and not imported, because
  * that file needs three.js: a part that loads later and shares three.js with the house would keep
  * it from being packed as tightly, and the first download would grow by 10 KB.
- * onLand: the plan is back in its corner. onFail: this browser cannot draw it.
+ * isLeaving: the next page has the flat plan in this corner. onLand: it is back in its corner.
+ * onFail: this browser cannot draw it.
  */
-export default function HouseMap({ look, open, step, onGo, onLand, onFail }) {
+export default function HouseMap({ look, open, isLeaving, step, onGo, onLand, onFail }) {
   const canvas = useRef(null);
   const nav = useRef(null);
   const you = useRef(null);
@@ -61,7 +64,7 @@ export default function HouseMap({ look, open, step, onGo, onLand, onFail }) {
       drawing: null,
       view: null,
       open: false,
-      up: 0, // 0 = the plan in its corner, 1 = the house
+      up: 0, // 0 = small in its corner, 1 = the house
       over: -1, // the place under the pointer
       lit: new Float32Array(AREAS.length),
       inks: new Float32Array(WAY + 1).fill(1),
@@ -90,9 +93,15 @@ export default function HouseMap({ look, open, step, onGo, onLand, onFail }) {
       };
     };
 
-    /** Where the plan lies in its corner, and the part of the window that is free for the house. */
+    /** Where the small model stands in its corner, or the plan lies there. */
+    me.findCorner = () => {
+      const plan = document.querySelector(".bp-plan");
+      const box = plan.getBoundingClientRect();
+      me.corner = plan.dataset.stands === "true" && !me.isLeaving ? cornerPose(box) : flatIn(box);
+    };
+    /** That, and the part of the window that is free for the house. */
     const measure = () => {
-      me.flat = flatIn(document.querySelector(".bp-plan svg").getBoundingClientRect());
+      me.findCorner();
       me.box = nav.current.getBoundingClientRect();
     };
     /** The names, large, on their places around the house. They only move when the window changes. */
@@ -167,7 +176,7 @@ export default function HouseMap({ look, open, step, onGo, onLand, onFail }) {
       me.inks[HOUSE] = mix(0.5, 0.28, some);
       me.inks[WINDOW] = mix(0.95, 0.4, some);
       me.inks[WAY] = mix(0.3, 1, me.lit[CONTACT]); // to the end of the walk
-      const pose = me.up === 1 ? standing() : mixPose(me.flat, standing(), inOut(me.up));
+      const pose = me.up === 1 ? standing() : mixPose(me.corner, standing(), inOut(me.up));
       const alpha = smooth(clamp(me.up * 5));
       canvas.current.style.visibility = "visible";
       me.drawing.draw({ ...pose, alpha, solid: alpha, lit: me.lit, inks: me.inks, walked: walkAt(me.at).part });
@@ -237,14 +246,17 @@ export default function HouseMap({ look, open, step, onGo, onLand, onFail }) {
   useEffect(() => {
     const me = map.current;
     me.open = open;
+    me.isLeaving = isLeaving;
     me.hasLanded = false;
     me.over = -1;
     document.documentElement.style.cursor = "";
     if (open) me.fit().catch(onFail);
     else {
       nav.current.dataset.on = you.current.dataset.on = false;
-      if (me.frame) me.wake();
-      else onLand(); // it never took off
+      if (me.frame) {
+        me.findCorner();
+        me.wake();
+      } else onLand(); // it never took off
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);

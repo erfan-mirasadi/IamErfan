@@ -479,7 +479,7 @@
   /* fades where it is, then waits in its corner */
   transition: opacity 0.4s, visibility 0s 0.4s, left 0s 0.4s, top 0s 0.4s, width 0s 0.4s, height 0s 0.4s;
 }
-.bp-plan svg {
+.bp-plan > svg {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -514,21 +514,49 @@
 .bp-plan-you circle { fill: var(--ink); stroke: var(--paper); stroke-width: calc(2px * var(--thin)); paint-order: stroke; }
 .bp-plan[data-view="loading"] :is(.bp-plan-rooms, .bp-plan-car, .bp-plan-things, .bp-plan-route, .bp-plan-walked, .bp-plan-stop, .bp-plan-you) { opacity: 0 !important; }
 .bp-plan :is(.bp-plan-rooms, .bp-plan-glass, .bp-plan-bird-full, .bp-plan-things, .bp-plan-route, .bp-plan-walked, .bp-plan-stop, .bp-plan-you) { transition: opacity 0.6s; }
+/* the small model it becomes in its corner (corner/Model.jsx): higher than the plan is wide, and with room to lift */
+.bp-plan-model {
+  position: absolute;
+  left: -68%;
+  top: -3%;
+  width: 206%;
+  height: 109%;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.bp-plan:is([data-view="small"], [data-view="away"])[data-stands="true"] .bp-plan-model { opacity: 1; }
+.bp-plan:is([data-view="small"], [data-view="away"])[data-stands="true"] > svg { opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0s 0.3s; }
+.bp-plan > svg { transition: opacity 0.3s; }
 .bp-plan-open {
   position: absolute;
-  inset: 0 -6px -36px;
+  inset: 14% -20% -40px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
   padding: 0;
   border: 0;
   background: none;
-  font: 900 16px/28px "Anybody", "Arial Black", sans-serif;
-  font-stretch: 100%;
-  text-shadow: var(--halo);
-  transition: font-stretch 0.5s var(--ease);
 }
-.bp-plan-open:hover { font-stretch: 140%; }
+/* where one is, on a button like all the others: the arrows say that it gets larger */
+.bp-plan-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 1px 11px 0 13px;
+  border: 2px solid var(--ink);
+  border-radius: 17px;
+  background: var(--paper);
+  font: 900 15px/27px "Anybody", "Arial Black", sans-serif;
+  white-space: nowrap;
+  transition: background 0.2s, color 0.2s;
+}
+.bp-plan-name svg { margin-top: -1px; width: 11px; height: 11px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2px; }
+.bp-plan-name path { transition: translate 0.35s var(--ease); }
+.bp-plan-open:focus-visible { outline: none; }
+.bp-plan-open:focus-visible .bp-plan-name { outline: 2px solid var(--ink); outline-offset: 3px; }
+.bp-plan-open:is(:hover, :focus-visible) .bp-plan-name { background: var(--ink); color: var(--paper); }
+.bp-plan:is([data-peek], :hover, :focus-within) .bp-plan-name path:first-child { translate: 1.6px -1.6px; }
+.bp-plan:is([data-peek], :hover, :focus-within) .bp-plan-name path:last-child { translate: -1.6px 1.6px; }
 /* the number stands in the middle of the largest room: x 10 to 131, y 8 to 268 in Plan.jsx */
 .bp-plan-percent {
   position: absolute;
@@ -682,7 +710,7 @@
 }
 @media (max-width: 700px), (max-aspect-ratio: 1), (max-height: 500px) {
   .bp { --instrument: 78px; }
-  .bp-plan-open { font-size: 14px; }
+  .bp-plan-name { padding: 1px 9px 0 11px; font-size: 13px; line-height: 24px; }
   .bp-onward { font-size: 17px; }
 }
 @media (prefers-reduced-motion: reduce) {
