@@ -1,4 +1,5 @@
 import { MathUtils, Vector3 } from "three";
+import { idle } from "./engine";
 import { loadPieces, playPiece } from "./pieces";
 
 // The music plays inside the house, out of the old speaker in the workshop, and the visitor hears it
@@ -188,8 +189,10 @@ export function waitForClick() {
   // nobody wants music out of a page they don't see
   const seen = () => {
     if (!state.playing) return;
-    if (document.hidden) audio.pause();
-    else {
+    if (document.hidden) {
+      audio.pause();
+      graph?.context.suspend(); // the car as well
+    } else {
       graph?.context.resume();
       audio.play().catch(() => show(false));
     }
@@ -239,6 +242,7 @@ export function listen(camera, { drawn, hush }) {
   const quiet = 1 - hush;
   glide("dry", graph.dry.gain, MathUtils.lerp(0.62, 1, near) * MathUtils.lerp(1.25, 1, inside) * (1 + 0.5 * drawn) * quiet, 0.15);
   glide("wet", graph.wet.gain, MathUtils.lerp(0.34, 0.1, near) * inside * quiet, 0.3);
+  idle(graph.context, graph.music, camera, (1 - inside) * (1 - drawn));
 }
 
 // ---------- what the house hears ----------
