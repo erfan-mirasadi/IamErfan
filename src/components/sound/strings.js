@@ -67,28 +67,26 @@ export function tuneStrings(context) {
 export const inTune = () => files.size > 0 && [...files.values()].every(({ buffer, failed }) => buffer || failed);
 
 const ringing = new Map(); // instrument and string -> what still sounds on it
-let turn = 1; // the pick goes down and up again
 let count = 0;
 
-/** The recording for a stroke. Down and up never use the same one twice in a row if there is a choice. */
-function recordingFor(frequency, down) {
+/** The recording for a stroke: the nearest, and never the same one twice in a row if there is a choice. */
+function recordingFor(frequency) {
   const near = RECORDINGS.map(([name, pitch]) => ({ file: files.get(name), pitch, apart: Math.abs(12 * Math.log2(frequency / pitch)) }))
     .filter(({ file }) => file?.buffer)
     .sort((a, b) => a.apart - b.apart);
   if (!near.length || near[0].apart > REACH) return null; // the right one has not arrived yet
   const same = near.filter(({ apart }) => apart < near[0].apart + 0.3);
   if (same.length > 1) return same[count++ % same.length];
-  return !down && near[1]?.apart < REACH ? near[1] : near[0];
+  return near[0];
 }
 
-/** up: which way the pick goes. Left out, it goes down and up in turn. */
-export function pluckString({ kind, string, frequency, loudness, later, up }, context, out) {
-  turn = -turn;
-  const down = up === undefined ? turn > 0 : !up;
-  const recording = recordingFor(frequency, down);
+/** at: when, on the clock of the context. up: the pick goes back up, that is the lighter stroke. */
+export function pluckString({ kind, string, frequency, loudness, at, up }, context, out) {
+  const down = !up;
+  const recording = recordingFor(frequency);
   if (!recording) return;
   const { file, pitch } = recording;
-  const now = context.currentTime + later;
+  const now = Math.max(at, context.currentTime);
   // no two strokes are the same: a hair of pitch, of force and of where the pick hits
   const speed = (frequency / pitch) * 2 ** ((Math.random() * 6 - 3) / 1200);
   const { level = 1, body, wire, rings } = KINDS[kind];
