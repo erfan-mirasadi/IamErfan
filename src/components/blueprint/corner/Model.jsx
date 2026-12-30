@@ -6,7 +6,7 @@ import { INK, PAPER, SHADE } from "../colors";
 import { PLACES } from "../things";
 import { onScreen, PLAN } from "../../pages/house/wire";
 import { walkAt } from "../map/walk";
-import { cornerPose, END } from "./pose";
+import { cornerPose, dropOf, END } from "./pose";
 import { BIRD, FLOOR, HOOD, HOUSE, INNER, LIT, THINGS, WALL, WINDOW } from "./shapes";
 import car from "./car.json";
 
@@ -205,6 +205,7 @@ export default function Model({ look, isUp, step }) {
       }
       me.sharp = sharp;
       me.box = { left: -offsetLeft, top: -offsetTop, width: root.clientWidth, height: root.clientHeight };
+      me.drop = dropOf(root);
       me.isStale = true;
     };
 
@@ -253,7 +254,7 @@ export default function Model({ look, isUp, step }) {
       const { yaw } = look.camera;
       if (!me.isStale && Math.abs(at - me.time) < 0.004 && Math.abs(yaw - me.yaw) < 0.02) return;
 
-      const pose = cornerPose(me.box, inOut(me.up), me.near);
+      const pose = cornerPose(me.box, me.drop, inOut(me.up), me.near);
       if (me.isStale) {
         me.isStale = false;
         stillInk.setTransform(me.sharp, 0, 0, me.sharp, 0, 0);

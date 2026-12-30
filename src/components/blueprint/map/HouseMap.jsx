@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { PLACES } from "../things";
 import { flatIn, onScreen } from "../../pages/house/wire";
-import { cornerPose } from "../corner/pose";
+import { cornerPose, dropOf } from "../corner/pose";
 import { loadLines, MapDrawing, standingAt } from "./drawing";
 import { walkAt } from "./walk";
 import { AREAS, FLOOR, HOUSE, NAMES, VIEWS, WAY, WINDOW } from "./views.mjs";
@@ -97,7 +97,7 @@ export default function HouseMap({ look, open, isLeaving, step, onGo, onLand, on
     me.findCorner = () => {
       const plan = document.querySelector(".bp-plan");
       const box = plan.getBoundingClientRect();
-      me.corner = plan.dataset.stands === "true" && !me.isLeaving ? cornerPose(box) : flatIn(box);
+      me.corner = plan.dataset.stands === "true" && !me.isLeaving ? cornerPose(box, dropOf(plan)) : flatIn(box);
     };
     /** That, and the part of the window that is free for the house. */
     const measure = () => {

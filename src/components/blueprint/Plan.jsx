@@ -193,6 +193,12 @@ export default function Plan({ view, step, sizes, isLeaving, onGo, onDrawn, onNe
 
       {Model && <Model look={look} isUp={(view === "small" || view === "away") && !isLeaving} step={step} />}
 
+      {/* beside the car: where one is */}
+      {(view === "small" || view === "away") && (
+        <span key={place.id} className="bp-plan-name" aria-hidden="true">
+          {place.name}
+        </span>
+      )}
       {view === "small" && (
         <button
           type="button"

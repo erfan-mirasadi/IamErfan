@@ -29,6 +29,16 @@
   .bp { --vh: 100dvh; } /* phones: without the address bar */
 }
 
+/* every short text on the picture: the letters of the contact page, in one size */
+.bp { --word: clamp(17px, 1.3vw, 19px); }
+.bp-scroll, .bp-painting, .bp-thing span, .bp-answers span, .bp-plan-name {
+  font: 900 var(--word) / 1.15 "Anybody", "Arial Black", sans-serif;
+  font-stretch: 84%;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  text-shadow: var(--halo);
+}
+
 /* solid colour while loading: the drawing of the house has the same colour behind it */
 .bp-cover {
   position: absolute;
@@ -78,9 +88,6 @@
   bottom: calc(var(--edge) + 34px);
   margin: 0;
   translate: -50% 0;
-  font-weight: 700;
-  white-space: nowrap;
-  text-shadow: var(--halo);
   animation: bp-in 0.7s 1.2s var(--ease) both;
 }
 .bp-painting {
@@ -89,10 +96,7 @@
   bottom: calc(var(--edge) + 34px);
   margin: 0;
   translate: -50% 0;
-  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  text-shadow: var(--halo);
   animation: bp-in 0.7s 1.8s var(--ease) both;
 }
 .bp-scroll::after {
@@ -113,9 +117,6 @@
   margin-bottom: -10px;
   border: 0;
   background: none;
-  font: inherit;
-  font-size: clamp(20px, 1.8vw, 30px);
-  font-weight: 700;
   transition: opacity 0.5s, visibility 0.5s;
   animation: bp-nudge 2.6s ease-in-out infinite;
 }
@@ -155,8 +156,6 @@
   padding: 0;
   border: 0;
   background: none;
-  font: inherit;
-  font-weight: 600;
 }
 .bp-thing::before {
   content: "";
@@ -186,10 +185,6 @@
   left: var(--out);
   bottom: calc(var(--out) - 1px);
   padding: 8px 4px 6px;
-  font-weight: 700;
-  line-height: 1.15;
-  white-space: nowrap;
-  text-shadow: var(--halo);
 }
 .bp-thing span::after {
   content: "";
@@ -242,15 +237,11 @@
 .bp-answers[data-around="true"] i:nth-child(4) { --turn: 118deg; --late: 0.3s; }
 .bp-answers[data-around="true"] i:nth-child(5) { --turn: 90deg; --late: 0.36s; width: calc(10px + 1.3vmin); }
 .bp-answers[data-around="true"] i:nth-child(6) { --turn: 62deg; --late: 0.42s; }
-.bp-answers[data-around="true"] span { left: auto; right: calc(24px + var(--far) * 0.6); bottom: calc(18px + var(--far) * 0.9); font-size: max(14px, 1.9vmin); }
+.bp-answers[data-around="true"] span { left: auto; right: calc(24px + var(--far) * 0.6); bottom: calc(18px + var(--far) * 0.9); }
 .bp-answers span {
   position: absolute;
   left: 25px;
   bottom: 17px;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1;
-  text-shadow: var(--halo);
 }
 .bp-answers[data-first="false"] span { display: none; }
 .bp-answers[data-on="true"] i { animation: bp-tink 3s var(--late) var(--ease) both; }
@@ -451,8 +442,11 @@
   --wide: 146%;
 }
 
-/* the plan: loading, small, large */
+/* the plan: loading, small, large. --drop: the model in the corner stands so much lower than the plan lies,
+   14px above the end of the window. Registered, so that the scripts read pixels (corner/pose.js) */
+@property --drop { syntax: "<length>"; inherits: true; initial-value: 46px; }
 .bp-plan {
+  --drop: calc(var(--edge) + 30px);
   --w: calc(var(--instrument) * 0.86);
   --h: calc(var(--w) * 476 / 214); /* as in Plan.jsx */
   position: absolute;
@@ -520,15 +514,19 @@
   left: -68%;
   top: -3%;
   width: 206%;
-  height: calc(109% + 34px);
+  height: calc(103% + var(--drop) + 10px);
   opacity: 0;
   transition: opacity 0.25s;
 }
 .bp-plan:is([data-view="small"], [data-view="away"])[data-stands="true"] .bp-plan-model { opacity: 1; }
 .bp-plan:is([data-view="small"], [data-view="away"])[data-stands="true"] > svg { opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0s 0.3s; }
 .bp-plan > svg { transition: opacity 0.3s; }
-/* nothing is written on it: the model itself lifts (corner/Model.jsx) */
-.bp-plan-open { position: absolute; inset: 14% -20% -40px; padding: 0; border: 0; border-radius: 16px; background: none; }
+/* beside the car, in front of the house */
+.bp-plan-name { position: absolute; left: 24%; bottom: calc(-1 * var(--drop) + 4px); opacity: 0; transition: opacity 0.3s; animation: bp-fade 0.5s both; }
+.bp-plan[data-stands="true"] .bp-plan-name { opacity: 1; }
+.bp[data-leaving="true"] .bp-plan-name { opacity: 0; }
+/* no button to be seen: the model itself lifts (corner/Model.jsx) */
+.bp-plan-open { position: absolute; inset: 22% -28% calc(-1 * var(--drop) - 6px); padding: 0; border: 0; border-radius: 16px; background: none; }
 .bp-plan-open:focus-visible { outline: 2px solid var(--ink); outline-offset: 0; }
 /* the number stands in the middle of the largest room: x 10 to 131, y 8 to 268 in Plan.jsx */
 .bp-plan-percent {
@@ -635,6 +633,9 @@
   .bp-plan[data-view="large"] { --w: 40vh; --up: 0px; }
 }
 
+@media (max-width: 480px) {
+  .bp-onward { margin-left: -24px; } /* the small house stands beside it */
+}
 @media (max-aspect-ratio: 1) {
   .bp-contact { justify-content: center; }
   .bp-contact > a { font-size: 21vw; line-height: 1.06; }
@@ -682,8 +683,8 @@
   .bp-solid, .bp-line { min-height: 44px; padding: 0 16px; font-size: 15px; }
 }
 @media (max-width: 700px), (max-aspect-ratio: 1), (max-height: 500px) {
-  .bp { --instrument: 78px; }
-  .bp-onward { font-size: 17px; }
+  .bp { --instrument: 78px; --word: 16px; }
+  .bp-plan-name { left: 10%; font-stretch: 78%; } /* the longest one ends before the window does */
 }
 @media (prefers-reduced-motion: reduce) {
   .bp *, .bp-plan { animation: none !important; transition-duration: 0.01s !important; }
