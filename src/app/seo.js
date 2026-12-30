@@ -47,6 +47,10 @@ export const KEYWORDS = [
   "GLSL shaders",
   "Theatre.js scroll animation",
   "scroll-driven 3D storytelling",
+  "playable Persian tar and setar",
+  "play the tar online",
+  "play the setar online",
+  "interactive Persian instruments",
   "Blender for the web",
   "freelance Three.js developer",
   "VFX compositor",
@@ -65,6 +69,7 @@ const TECHNIQUES = [
   "Day and night lighting from the visitor's local time",
   "Draco compressed glTF",
   "Video textures",
+  "Web Audio instruments: a playable Persian tar and setar",
   "Next.js",
   "React",
   "Blender",
@@ -150,25 +155,38 @@ export const JSON_LD = {
       url: SITE,
       image: `${SITE}${PREVIEW.url}`,
       description:
-        `${SUBTITLE} An interactive 3D house on the web. The camera passes a black 1977 Trans Am and goes into the house. The visitor scrolls through the rooms, opens the things in them, watches projects play on the screens, plucks the strings of a Persian tar and switches between day and night.`,
+        `${SUBTITLE} An interactive 3D house on the web. The camera passes a black 1977 Trans Am and goes into the house. The visitor scrolls through the rooms, opens the things in them, watches projects play on the screens, plays a Persian tar and setar with the mouse or a finger and switches between day and night.`,
       genre: ["Immersive 3D website", "Interactive 3D experience", "Portfolio"],
-      about: ["3D portfolio", "Three.js", "React Three Fiber", "WebGL", "Scroll-driven storytelling"].map((name) => ({
-        "@type": "Thing",
-        name,
-      })),
+      about: [
+        ...["3D portfolio", "Three.js", "React Three Fiber", "WebGL", "Scroll-driven storytelling"].map((name) => ({ "@type": "Thing", name })),
+        { "@type": "Thing", name: "Tar, a Persian string instrument", sameAs: "https://en.wikipedia.org/wiki/Tar_(string_instrument)" },
+        { "@type": "Thing", name: "Setar, a Persian string instrument", sameAs: "https://en.wikipedia.org/wiki/Setar" },
+      ],
       keywords: TECHNIQUES.join(", "),
       creator: { "@id": PERSON["@id"] },
       mentions: projects,
       discussionUrl: "https://discourse.threejs.org/t/cinematic-3d-house-three-js/89836",
-      // the code is open, so it can be recommended as something to learn from
-      hasPart: {
-        "@type": "SoftwareSourceCode",
-        name: "Source code of the 3D house",
-        codeRepository: "https://github.com/erfan-mirasadi/IamErfan",
-        programmingLanguage: ["JavaScript", "GLSL"],
-        runtimePlatform: "WebGL",
-        author: { "@id": PERSON["@id"] },
-      },
+      hasPart: [
+        // the code is open, so it can be recommended as something to learn from
+        {
+          "@type": "SoftwareSourceCode",
+          name: "Source code of the 3D house",
+          codeRepository: "https://github.com/erfan-mirasadi/IamErfan",
+          programmingLanguage: ["JavaScript", "GLSL"],
+          runtimePlatform: "WebGL",
+          author: { "@id": PERSON["@id"] },
+        },
+        {
+          "@type": "CreativeWork",
+          name: "Playable Persian tar and setar",
+          description:
+            "Two Persian string instruments in 3D that anybody can play in the browser: move the mouse or a finger over the strings and they play a chahar mezrab in time. The notes are recordings of a real tar.",
+          url: `${SITE}/work/3d-house/#a-persian-tar-and-setar-you-can-play`,
+          image: `${SITE}/images/pages/playable-persian-tar-and-setar.webp`,
+          genre: ["Interactive musical instrument", "Persian music"],
+          creator: { "@id": PERSON["@id"] },
+        },
+      ],
       award: "Web Design Awards winner 2025, Portfolio",
       // what others wrote about it
       subjectOf: [

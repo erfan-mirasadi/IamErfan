@@ -5,7 +5,7 @@ export const PROJECTS = [
     name: "The House I Built",
     title: "The House I Built: an Interactive Three.js Portfolio",
     description:
-      "Case study of iamerfan.me: a house you walk through by scrolling, with baked light for day and night, a live drawing shader and a first picture that does not wait for the rooms.",
+      "Case study of iamerfan.me: a 3D house you walk through by scrolling, with baked light for day and night, a live drawing shader and a Persian tar and setar you can play.",
     lead: "My portfolio is a house. You scroll past a Trans Am, go inside and walk from room to room. At night the lamps are on.",
     short: "My portfolio is a house. You scroll past a Trans Am, go inside and walk from room to room.",
     facts: {
