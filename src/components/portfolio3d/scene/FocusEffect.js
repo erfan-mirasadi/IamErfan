@@ -9,7 +9,7 @@ import { LAMPS, fromCar } from "./car/place";
 // is a little soft. While the visitor walks past the car the lens lets go of it and closes: the round
 // window and the rooms behind it get sharp together, never one after the other. Once the car is left
 // behind nothing is soft any more, and it costs nothing.
-const OPEN = 0.0027; // of the height of the picture: how far a point very far away is spread
+const OPEN = 0.0019; // of the height of the picture: how far a point very far away is spread
 const NEAR = 0.7; // things in front of the focus never get softer than this part of it
 const LET_GO = [0.1, 0.4]; // of the flight
 const SAMPLES = 9; // every one of them reads four pixels

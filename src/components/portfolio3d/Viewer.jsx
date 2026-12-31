@@ -111,7 +111,10 @@ export default function PortfolioViewer({ assetBytes, drawing }) {
       shadows: { enabled: true, type: THREE.PCFShadowMap },
       camera: createPathCamera(OPENING_END),
       gl: {
+        // the canvas only gets the finished picture (scene/film.js): nothing shines through it, nothing is sorted in it
         antialias: false,
+        alpha: false,
+        depth: false,
         preserveDrawingBuffer: false,
         powerPreference: "high-performance",
         // Drawn by the processor the page freezes for many seconds, and Google's crawler has nothing

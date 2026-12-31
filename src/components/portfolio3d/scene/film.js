@@ -4,6 +4,8 @@ import { BlendFunction, BloomEffect, EffectComposer, EffectPass, RenderPass } fr
 import { HalfFloatType, NoToneMapping } from "three";
 import { look as interfaceState } from "../../blueprint/state";
 import { FocusEffect } from "./FocusEffect";
+import { FringeEffect } from "./FringeEffect";
+import { GrainEffect } from "./GrainEffect";
 import { HazeEffect } from "./HazeEffect";
 import { LookEffect } from "./LookEffect";
 import { MotionBlurEffect } from "./MotionBlurEffect";
@@ -44,8 +46,9 @@ export function useFilm(blueprint) {
     // multisampling: smooth edges, paid for by the lights and the refraction pass that are gone
     const composer = new EffectComposer(gl, { multisampling: 4, frameBufferType: HalfFloatType });
     composer.addPass(new RenderPass(scene, camera));
-    // the blueprint comes last, so the drawing keeps its exact colour
-    composer.addPass(new EffectPass(camera, motionBlur, focus, haze, bloom, look, blueprint));
+    // the fringe of the lens comes first: it reads the scene itself, two more looks in the pass that is there
+    // anyway. The blueprint comes after the look, so the drawing keeps its exact colour, and the grain lies on all of it
+    composer.addPass(new EffectPass(camera, new FringeEffect(), motionBlur, focus, haze, bloom, look, blueprint, new GrainEffect()));
     return { composer, motionBlur, focus, haze, bloom, look };
   }, [gl, scene, camera, blueprint]);
 
