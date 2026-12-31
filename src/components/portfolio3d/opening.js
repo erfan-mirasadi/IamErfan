@@ -10,11 +10,11 @@ export const OPENING_END = 0.566; // on the path: the camera is in the window
 export const opening = { place: 0 };
 
 const WINDOW = { x: -2.61, y: -0.19, z: 12.36 };
-const START = { x: -6.495, y: -0.852, z: 31.66, yaw: 0, pitch: -0.0864 };
+const START = { x: -6.495, y: -0.477, z: 32.35, yaw: 0, pitch: -0.096 };
 // The very first picture stands a little more to the right and looks further right, so the lit window
 // comes to the middle. Not on a phone held upright: there the car would leave the picture. All of it
 // is gone long before the camera reaches the window, from there on the flight is what it was
-const FIRST = { x: 0.31, yaw: -0.0765, gone: 0.5 };
+const FIRST = { x: 0.8, yaw: -0.0595, gone: 0.5 };
 // how fast everything moves at both ends, for the whole flight. The end is the speed with which the
 // path goes on, so nobody feels the joint
 const LEAVE = { x: 6.4, y: 0.2, z: -9, yaw: -0.1, pitch: 0.02 };

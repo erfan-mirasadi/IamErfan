@@ -40,7 +40,7 @@ const KINDS = {
 const GROUND = -44; // millimeters: the floor under the tires
 // where the camera stands and flies, in millimeters of the car: [from, to], every one with its freedom
 const EYES = [
-  [[2400, 300, -1500], [3900, 1300, 300], 40], // the opening, wide screens and phones
+  [[2400, 300, -1500], [6100, 1300, 300], 60], // the opening, wide screens and phones
   [[1000, 550, -1150], [2500, 1100, -650], 30], // past the corner
   [[-4600, 720, -2500], [1000, 1250, -1250], 34], // along its left side
 ];
@@ -134,7 +134,7 @@ const io = new NodeIO().registerExtensions([KHRDracoMeshCompression]).registerDe
 });
 
 // ---------- the finished car: without its wheels, or only its cabin ----------
-// everything that is this near to an axle and stands outside, steered or not
+// everything that is this near to an axle and stands outside
 const WHEEL = { axle: 299, reach: 368, from: 430, kinds: [1, 2, 3, 4, 5, 6, 7, 8] };
 const CABIN = 10;
 if (onlyWheels || onlyModel) {

@@ -1,7 +1,8 @@
 /**
- * Which surfaces of the house can be seen from the terrace? Most of the rooms are behind walls
- * there, but the graphics card still worked through every triangle of them, twice, and the
- * opening waited for their pictures. Used by step 5.
+ * Which surfaces of the house can be seen from the terrace, and from how far away? Most of the
+ * rooms are behind walls there, and by the car even most of what is left, but the graphics card
+ * still worked through every triangle of them, twice, and the opening waited for their pictures.
+ * Used by step 5.
  *
  * Millions of lines of sight, from everywhere the camera stands on its way to the round
  * window: whatever they meet is seen. One of them is enough to keep a whole surface.
@@ -11,30 +12,23 @@ import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import draco3d from "draco3dgltf";
 import { BufferAttribute, BufferGeometry, DoubleSide, Matrix4, Ray, Vector3 } from "three";
 import { MeshBVH, SAH } from "three-mesh-bvh";
+import { createPathCamera } from "../../src/components/portfolio3d/cameraPath.js";
+import { OPENING_END, flyIn, opening } from "../../src/components/portfolio3d/opening.js";
+import { HOUSE_AT } from "../../src/components/portfolio3d/place.js";
 
-// The flight outside, in house coordinates: from the nose of the car to the window (opening.js).
-// loading/gateView.js trusts the result as long as the camera is within STRAY of it.
-const WALK = [
-  [-7.66, 0.69, 31.40],
-  [-7.04, 0.74, 30.29],
-  [-6.47, 0.84, 28.81],
-  [-5.95, 0.99, 27.02],
-  [-5.48, 1.16, 25.01],
-  [-5.05, 1.34, 22.84],
-  [-4.67, 1.52, 20.58],
-  [-4.33, 1.69, 18.31],
-  [-4.04, 1.84, 16.09],
-  [-3.84, 1.92, 14.41],
-  [-3.70, 1.97, 13.22],
-  [-3.65, 1.98, 12.75],
-];
-const OPENING = 3; // up to here the visitor sees the first picture
-const STRAY = 0.26; // the cursor moves the camera a little
-const WINDOW = { x: -3.77, y: 1.91, z: 12, radius: 1.4 };
-const LINES = 3e6;
+const STEPS = 25; // the flight outside in so many parts, all the same time for the visitor
+const OPENING = 7; // up to here they see the first picture
+const LEAN = { yaw: 0.42, pitch: 0.22 }; // the cursor moves the camera a little
+const WINDOW = { x: -3.77, y: 1.91, z: 12, radius: 1.8 }; // with its rim
+const FRAME = 11; // what reaches further than this is a part of it, and shows in the hairlines between its rings
+const LINES = 12e6;
 const THROUGH_WINDOW = 0.85; // the rest looks everywhere
 
-/** "mesh/primitive" (numbers in the file) -> { triangles, hits, opening: its part of the first picture } */
+/**
+ * "mesh/primitive" (numbers in the file) -> { triangles, opening, seenFrom }
+ * opening: its part of the first picture. seenFrom: how far in front of the house the camera can be to
+ * see it (z in house coordinates), 0 = the terrace never shows it, Infinity = always
+ */
 export async function seenFromGate(path) {
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
     "draco3d.decoder": await draco3d.createDecoderModule(),
@@ -52,13 +46,14 @@ export async function seenFromGate(path) {
     mesh.listPrimitives().forEach((prim, i) => {
       const index = prim.getIndices().getArray();
       const from = prim.getAttribute("POSITION");
-      const surface = { triangles: index.length / 3, hits: 0, opening: 0 };
+      const surface = { triangles: index.length / 3, opening: 0, first: STEPS, front: -Infinity };
       surfaces.set(`${meshes.indexOf(mesh)}/${i}`, surface);
       const { position, owner } = groups[prim.getMaterial().getAlphaMode() === "OPAQUE" ? 0 : 1];
       const corner = [];
       for (const v of index) {
         at.fromArray(from.getElement(v, corner)).applyMatrix4(toWorld);
         position.push(at.x, at.y, at.z);
+        surface.front = Math.max(surface.front, at.z);
       }
       for (let t = 0; t < index.length; t += 3) owner.push(surface);
     });
@@ -71,31 +66,42 @@ export async function seenFromGate(path) {
 
   let state = 7;
   const random = () => (state = (state * 16807) % 2147483647) / 2147483647;
-  const stray = () => (random() * 2 - 1) * STRAY;
-  const OUTSIDE = 12.2; // never stray through the wall
+  const either = (most) => (random() * 2 - 1) * most;
+  const home = new Vector3(...HOUSE_AT);
+  const start = createPathCamera(OPENING_END);
+  const turn = start.quaternion.clone();
+  const LAST = 0.965; // of the flight: right in front of the window
+  const farthest = new Array(STEPS).fill(0);
   const ray = new Ray();
   let openings = 0;
   for (let i = 0; i < LINES; i++) {
-    const along = random() * (WALK.length - 1);
+    const along = random() * STEPS;
     const step = Math.floor(along);
-    ray.origin.fromArray(WALK[step]).lerp(at.fromArray(WALK[step + 1]), along - step);
-    ray.origin.set(ray.origin.x + stray(), ray.origin.y + stray(), Math.max(ray.origin.z + stray(), OUTSIDE));
+    opening.place = (along / STEPS) * LAST * OPENING_END;
+    ray.origin.copy(start.position);
+    flyIn(ray.origin, turn.copy(start.quaternion), { yaw: either(LEAN.yaw), pitch: either(LEAN.pitch) }, random() < 0.5 ? 1.8 : 0.5);
+    ray.origin.sub(home);
+    farthest[step] = Math.max(farthest[step], ray.origin.z);
     const through = random() < THROUGH_WINDOW;
     if (through) {
       const [turn, r] = [random() * Math.PI * 2, Math.sqrt(random()) * WINDOW.radius];
       ray.direction.set(WINDOW.x + Math.cos(turn) * r, WINDOW.y + Math.sin(turn) * r, WINDOW.z).sub(ray.origin);
     } else ray.direction.set(random() - 0.5, random() - 0.5, random() - 0.5);
     ray.direction.normalize();
-    const opening = through && step < OPENING;
-    if (opening) openings++;
+    const early = through && step < OPENING;
+    if (early) openings++;
     const see = (surface) => {
-      surface.hits++;
-      if (opening) surface.opening++;
+      surface.first = Math.min(surface.first, step);
+      if (early) surface.opening++;
     };
     const hit = walls.tree.raycastFirst(ray, DoubleSide);
     if (hit) see(walls.owner[hit.faceIndex]);
     for (const pane of panes.tree.raycast(ray, DoubleSide, 0, hit?.distance ?? Infinity)) see(panes.owner[pane.faceIndex]);
   }
-  for (const surface of surfaces.values()) surface.opening /= openings;
+  for (const surface of surfaces.values()) {
+    surface.opening /= openings;
+    // one step earlier, a line can miss something small
+    surface.seenFrom = surface.first === STEPS ? 0 : surface.first < 2 || surface.front > FRAME ? Infinity : Number(farthest[surface.first - 1].toFixed(1));
+  }
   return surfaces;
 }

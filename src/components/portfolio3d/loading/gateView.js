@@ -1,15 +1,17 @@
 import { Frustum, Matrix4, Sphere, Vector3 } from "three";
+import { piecesOf } from "./mergeStaticMeshes";
 
 // Every merged surface reaches through the whole house, so none of them was ever out of the
 // picture as a whole and the graphics card worked through all the rooms. This looks at the pieces
 // they were put together from and draws only the ones the camera can see. From the terrace the
 // rooms are only seen through the round window. As long as the camera is out there this also
 // leaves out
-// - what no line of sight reaches (found out offline, scripts/lighting/seen-from-gate.mjs)
+// - what no line of sight reaches from that far away (found out offline, scripts/lighting/seen-from-gate.mjs):
+//   by the car that is five of six triangles
 // - things of their own (bicycle, screens, plants) that are beside the view through the window.
 
 // house coordinates. The camera path outside: seen-from-gate.mjs looked from everywhere in here
-const STAND = { min: new Vector3(-7.95, 0.4, 12.95), max: new Vector3(-3.3, 2.3, 31.7) };
+const STAND = { min: new Vector3(-7.95, 0.4, 12.95), max: new Vector3(-3.3, 2.3, 32.4) };
 const WINDOW = new Sphere(new Vector3(-3.77, 1.91, 11.9), 1.5);
 const WALL_Z = 12; // whatever reaches further than this is not only seen through the window
 const NEAR_ENOUGH = 600; // corners: a gap this small is drawn too, that is less work than a new start
@@ -75,7 +77,7 @@ function drawInPieces(mesh, pieces) {
 /** Returns what has to run right before the scene is drawn, with the camera where it will be. */
 export function createGateView(house) {
   let surfaces = []; // merged ones, in pieces
-  let things = []; // { mesh, sphere }, sphere: null = never seen from the terrace
+  let things = []; // { mesh, sphere, seenFrom }, sphere: null = it reaches out of the window
   const toHouse = new Matrix4();
   const place = new Matrix4();
   const eye = new Vector3();
@@ -101,19 +103,20 @@ export function createGateView(house) {
     house.traverse((mesh) => {
       if (!mesh.isMesh || mesh.isInstancedMesh || mesh.layers.mask !== 1) return;
       const { geometry } = mesh;
-      const { pieces, behind } = geometry.userData;
+      const pieces = piecesOf(geometry);
       // (not the plants: they can be picked up)
-      if (pieces && mesh.parent === house) return surfaces.push(drawInPieces(mesh, pieces));
+      if (geometry.userData.pieces && mesh.parent === house) return surfaces.push(drawInPieces(mesh, pieces));
       if (!geometry.boundingSphere) geometry.computeBoundingSphere();
       const sphere = geometry.boundingSphere.clone().applyMatrix4(place.multiplyMatrices(toHouse, mesh.matrixWorld));
-      if (behind || pieces?.every((piece) => piece.behind)) things.push({ mesh, sphere: null });
-      else if (sphere.center.z + sphere.radius < WALL_Z) things.push({ mesh, sphere });
+      const seenFrom = Math.max(...pieces.map((piece) => piece.seenFrom));
+      const isInside = sphere.center.z + sphere.radius < WALL_Z;
+      if (isInside || seenFrom < Infinity) things.push({ mesh, sphere: isInside ? sphere : null, seenFrom });
     });
   };
   // the rooms and the bicycle come later
   for (const event of ["childadded", "childremoved"]) house.addEventListener(event, () => (changed = true));
 
-  const isSeen = ({ sphere, behind }) => !(outside && behind) && view.intersectsSphere(sphere);
+  const isSeen = ({ sphere, seenFrom }) => !(outside && eye.z > seenFrom) && view.intersectsSphere(sphere);
 
   // is any of it inside the cone from the eye through the window?
   const throughWindow = ({ center, radius }) => {
@@ -136,6 +139,6 @@ export function createGateView(house) {
     for (const surface of surfaces) surface.show(isSeen);
     if (!outside) return;
     toWindow.subVectors(WINDOW.center, eye);
-    for (const { mesh, sphere } of things) mesh.layers.mask = sphere && throughWindow(sphere) ? 1 : 0;
+    for (const { mesh, sphere, seenFrom } of things) mesh.layers.mask = eye.z <= seenFrom && (!sphere || throughWindow(sphere)) ? 1 : 0;
   };
 }

@@ -8,18 +8,18 @@ import { mix, mixAll } from "../daylight/lighting";
 // One value, or two: [day, night]. Or { rooms, yard } with any of these, where it differs.
 export const LOOK = {
   // The photo (LookEffect.js)
-  gain: { rooms: [[1.3, 1.31, 1.28], [2.3, 2.24, 2.1]], yard: [[2, 1.97, 1.93], [2.3, 2.3, 2.3]] }, // exposure and white balance
+  gain: { rooms: [[1.3, 1.31, 1.28], [2.3, 2.24, 2.1]], yard: [[1.9, 1.97, 2.06], [2.3, 2.3, 2.3]] }, // exposure and white balance
   outside: [1.7, 1.1], // how much longer the yard is exposed
-  contrast: { rooms: [1.72, 1.8], yard: [1.82, 1.68] },
+  contrast: { rooms: [1.72, 1.8], yard: [2.0, 1.68] },
   saturation: { rooms: [1.1, 1.14], yard: [1.12, 1.08] },
-  gold: { rooms: [0.1, 0.22], yard: [0.2, 0.2] }, // how far bright orange goes to yellow
+  gold: { rooms: [0.1, 0.22], yard: [0.04, 0.2] }, // how far bright orange goes to yellow
   teal: { rooms: [0.6, 0.3], yard: [0, 0] }, // and blue to green
-  mute: { rooms: [0.9, 1], yard: [0.7, 0.8] }, // how much is left of the weak colours, while the strong ones stay
+  mute: { rooms: [0.9, 1], yard: [0.8, 0.8] }, // how much is left of the weak colours, while the strong ones stay
   reach: { rooms: [0.3, 0.3], yard: [0.3, 0.12] }, // up to which brightness: a small one takes only the tint out of black things
   falloff: 0.75,
   grain: 0.02,
   black: { rooms: [[0.02, 0.021, 0.021], [0.016, 0.017, 0.02]], yard: [[0.012, 0.012, 0.014], [0.010, 0.011, 0.014]] }, // what is left where there is no light
-  shadows: { rooms: [[0.98, 1, 1], [0.97, 1, 1.03]], yard: [[0.98, 1, 1.03], [0.97, 1, 1.05]] }, // the colour of dark things, around 1
+  shadows: { rooms: [[0.98, 1, 1], [0.97, 1, 1.03]], yard: [[0.95, 1, 1.05], [0.97, 1, 1.05]] }, // the colour of dark things, around 1
   lights: { rooms: [[1.03, 0.995, 0.93], [1.05, 0.99, 0.85]], yard: [[1.02, 1, 0.96], [1.03, 1, 0.92]] }, // and of bright ones
   bloom: { rooms: [0.5, 0.42], yard: [0.3, 0.34] },
 
@@ -36,12 +36,12 @@ export const LOOK = {
 
   // Sun and sky for everything in front of the house (daylight/yardLight.js)
   outdoors: {
-    sun: [[17, 10.2, 5.2], [1.0, 1.3, 2.1]],
-    sky: [[0.33, 0.38, 0.47], [0.075, 0.105, 0.20]],
+    sun: [[29, 17.4, 9.4], [1.0, 1.3, 2.1]],
+    sky: [[0.335, 0.36, 0.39], [0.075, 0.105, 0.20]],
     behind: 0.3, // how much is left of the sky of the model behind the painted one
   },
 
-  // The air (HazeEffect.js), colours in linear light
+  // The air (HazeEffect.js, paintedSky.js), colours in linear light
   air: {
     low: { rooms: [[0.56, 0.7, 0.84], [0.03, 0.055, 0.11]], yard: [[0.80, 0.66, 0.56], [0.034, 0.052, 0.10]] }, // its colour at the horizon
     high: { rooms: [[0.17, 0.4, 0.7], [0.042, 0.085, 0.18]], yard: [[0.20, 0.36, 0.60], [0.016, 0.034, 0.085]] }, // and above
@@ -50,10 +50,10 @@ export const LOOK = {
     cover: { rooms: [0.8, 0.3], yard: [1, 0.35] }, // how much of the sky it hides high up
     fade: { rooms: [0.45, 0.2], yard: [0.95, 0.9] }, // and how high that is
     // the clear sky over the roof, from there up
-    roof: [[1.05, 0.80, 0.62], [0.030, 0.046, 0.092]],
-    middle: [[0.34, 0.54, 0.80], [0.016, 0.030, 0.074]],
+    roof: [[0.62, 0.81, 1.06], [0.030, 0.046, 0.092]],
+    middle: [[0.27, 0.43, 0.68], [0.016, 0.030, 0.074]],
     top: [[0.10, 0.28, 0.56], [0.007, 0.015, 0.046]],
-    glow: [[0.30, 0.12, 0.02], [0.012, 0.010, 0.010]], // more light on the side of the sun
+    glow: [[0.0, 0.0, 0.0], [0.012, 0.010, 0.010]], // more light on the side of the sun
   },
 };
 

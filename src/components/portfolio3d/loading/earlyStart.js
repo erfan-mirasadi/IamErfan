@@ -31,6 +31,7 @@ import { poolMaterial } from "../scene/outdoor/createPool";
 import { gullMaterial } from "../scene/outdoor/createSeagulls";
 import { bulbMaterial } from "../scene/outdoor/createStringLights";
 import { yardLightMaterials } from "../scene/outdoor/createTerraceRail";
+import { paintedSkyMaterial } from "../scene/paintedSky";
 import { unpackPicturesWith } from "./pictures";
 import { loadDescription, loadEnvironmentMap, loadRoomViews } from "./sceneLoader";
 
@@ -107,6 +108,7 @@ async function prepare(gl, scene, camera, film) {
   add(poolMaterial());
   add(skyMaterial());
   add(starsMaterial(), Points);
+  add(paintedSkyMaterial());
   add(gullMaterial(), InstancedMesh);
   for (const material of Object.values(createCarMaterials())) add(material);
   add(flareMaterial());
@@ -117,9 +119,9 @@ async function prepare(gl, scene, camera, film) {
   behind.envMap = scene.background;
   add(behind);
 
-  const { bloom, focus, composer } = film;
+  const { bloom, composer } = film;
   const glow = new Scene();
-  for (const material of [focus.material, bloom.luminancePass.fullscreenMaterial, bloom.mipmapBlurPass.downsamplingMaterial, bloom.mipmapBlurPass.upsamplingMaterial]) {
+  for (const material of [bloom.luminancePass.fullscreenMaterial, bloom.mipmapBlurPass.downsamplingMaterial, bloom.mipmapBlurPass.upsamplingMaterial]) {
     glow.add(new Mesh(nothing, material));
   }
   const last = new Scene().add(new Mesh(nothing, composer.passes.at(-1).fullscreenMaterial));

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-// The wooden yard in front of the house and its terrace. The car stands on it.
+// The paved yard in front of the house and its terrace. The car stands on it.
 // House coordinates: left and right are x, back and front are z.
 export const DECK = { left: -24.6, right: -1.2, back: 10.84, front: 35 };
 export const WALL_LEFT = -24; // the wall of the house runs on to here, so there is house behind the car
@@ -75,6 +75,11 @@ export function createYard(house) {
   // the bright side of a panel in front of the wall, so thin that its depth is not exact: both covered with the same wall
   upright(wall, FLOOR_Y - 0.03, WALL.under + 0.02, WALL.front + 0.1, JOINT - 0.06, JOINT + 0.06);
   upright(wall, FLOOR_Y - 0.03, WALL.under + 0.02, WALL.front + 0.1, WALL.right - 0.06, WALL.right + 0.06);
+  // at the other end the baked light stops a little too early and leaves a dark line
+  upright(wall, FLOOR_Y, 4.33, 10.85, 8.24, 8.333);
+  // and a white panel of a ceiling looks out from under the ledge there, seen from as far as the first picture
+  const [x0, x1, y, z0, z1] = [8.3, 8.82, 4.322, 10.2, 11.05];
+  add(ledge, [0, -1, 0], [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]]);
 
   const object = new THREE.Group();
   for (const [material, piece] of pieces) {

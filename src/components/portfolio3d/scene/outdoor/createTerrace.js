@@ -3,6 +3,7 @@ import { createPierPlants } from "./createPierPlants";
 import { createTerraceRail } from "./createTerraceRail";
 import { createStringLights } from "./createStringLights";
 import { createHangingVines } from "./createHangingVines";
+import { createCanopy } from "./createCanopy";
 import { createYard } from "./yard";
 import { createPool } from "./createPool";
 import { createCar } from "../car/createCar";
@@ -19,6 +20,7 @@ export function createTerrace(house, car, sky) {
   const rail = createTerraceRail(house);
   const lights = createStringLights(rail.postTops);
   const vines = createHangingVines();
+  const canopy = (facadeUniforms.uCanopy.value = createCanopy());
   const yard = createYard(house);
   const pontiac = createCar(house, car, sky); // null if it did not arrive
   const pool = pontiac && createPool(); // it mirrors the same sky as the car
@@ -52,6 +54,7 @@ export function createTerrace(house, car, sky) {
     },
     dispose() {
       parts.forEach((part) => part.dispose());
+      canopy.dispose();
     },
   };
 }

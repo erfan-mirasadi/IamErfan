@@ -68,6 +68,7 @@ const fragmentShader = /* glsl */ `
       vec3 lens = uLens[ i ];
       if ( lens.z < 0.5 ) continue;
       vec2 off = at - lens.xy;
+      if ( dot( off, off ) > ( 2.0 * lens.z + 140.0 ) * ( 2.0 * lens.z + 140.0 ) ) continue; // out here it can't be felt
       float turn = atan( off.y, off.x );
       float r = lens.z * ( 1.0 + 0.022 * sin( turn * 3.0 + uTime * 1.7 + float( i ) ) + 0.02 * sin( turn * 5.0 - uTime * 2.3 ) );
       r += min( lens.z / 90.0, 1.0 ) * ( uSound.x * sin( turn * 3.0 + uTime * 2.6 ) * sin( turn * 2.0 - uTime * 1.9 ) + uSound.y * sin( turn * 5.0 - uTime * 4.3 ) * sin( turn * 4.0 + uTime * 3.1 ) + uSound.z * sin( turn * 11.0 + uTime * 7.0 ) * sin( turn * 3.0 - uTime * 2.2 ) );
@@ -77,22 +78,6 @@ const fragmentShader = /* glsl */ `
     float edge = field > 0.0 ? - 16.0 * log( field ) : 1e4;
     float lensMask = 1.0 - smoothstep( - 0.6, 0.6, edge );
     float rim = 1.0 - smoothstep( 0.7, 1.9, abs( edge + 1.2 ) );
-
-    // 2. the wave: everything closer to its start than uWave
-    vec3 view = viewAt( uv, depth );
-    float far = - view.z;
-    if ( far > ${ REACH } + 2.0 ) view *= ( ${ REACH } + 2.0 ) / far;
-    vec3 place = ( uCameraWorld * vec4( view, 1.0 ) ).xyz;
-    float fromStart = distance( place, uWaveFrom );
-    fromStart += 0.05 * min( fromStart, 3.0 ) * ( sin( place.x * 2.1 + uTime ) + sin( place.y * 2.7 - uTime ) + sin( place.z * 1.9 ) );
-    float front = uWave - fromStart;
-    float waveMask = smoothstep( 0.0, max( 0.02, 0.012 * uWave ), front );
-
-    vec3 eye = uCameraWorld[ 3 ].xyz;
-    float crest = uWave > 0.001 && uWave < 60.0 ? exp( - abs( front ) / ( 0.03 + 0.02 * uWave ) ) : 0.0;
-
-    // 3. the one thing that stays real wrote its place into the alpha of the picture (keepReal)
-    float kept = far > ${ REACH } ? 0.0 : uKeep * ( 1.0 - clamp( texture2D( inputBuffer, uv ).a, 0.0, 1.0 ) );
 
     vec3 color = inputColor.rgb;
     if ( uLayers.x < ${FINAL}.0 ) {
@@ -105,7 +90,28 @@ const fragmentShader = /* glsl */ `
         color = mix( color, uWipe, 1.0 - smoothstep( 0.6, 1.5, off ) );
       }
     }
+
+    // 2. the wave: everything closer to its start than uWave
+    float crest = 0.0;
+    float waveMask = 0.0;
+    vec3 view, place;
+    float far;
+    if ( uWave > 0.0 || lensMask > 0.001 ) {
+      view = viewAt( uv, depth );
+      far = - view.z;
+      if ( far > ${ REACH } + 2.0 ) view *= ( ${ REACH } + 2.0 ) / far;
+      place = ( uCameraWorld * vec4( view, 1.0 ) ).xyz;
+      float fromStart = distance( place, uWaveFrom );
+      fromStart += 0.05 * min( fromStart, 3.0 ) * ( sin( place.x * 2.1 + uTime ) + sin( place.y * 2.7 - uTime ) + sin( place.z * 1.9 ) );
+      float front = uWave - fromStart;
+      waveMask = smoothstep( 0.0, max( 0.02, 0.012 * uWave ), front );
+      if ( uWave > 0.001 && uWave < 60.0 ) crest = exp( - abs( front ) / ( 0.03 + 0.02 * uWave ) );
+    }
     if ( max( lensMask, waveMask ) > 0.001 ) {
+      // 3. the one thing that stays real wrote its place into the alpha of the picture (keepReal)
+      float kept = far > ${ REACH } ? 0.0 : uKeep * ( 1.0 - clamp( texture2D( inputBuffer, uv ).a, 0.0, 1.0 ) );
+      vec3 eye = uCameraWorld[ 3 ].xyz;
+
       // 1 / distance is linear across a flat surface, so whatever is left after taking the
       // neighbours away is a fold or an outline. The depth buffer already stores 1 / distance.
       vec2 px = vec2( uPixel.x, 0.0 );

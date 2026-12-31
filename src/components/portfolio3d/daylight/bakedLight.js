@@ -164,6 +164,8 @@ const facadeLights = [
       if ( facadeFloor && facadeSun > 0.0 ) facadeSun *= carSun( vHousePlace );
       directLight.color *= facesSun * facadeSun;`,
   ],
+  // most of the yard lies in the shade
+  [/RE_Direct\( directLight/g, "if ( facadeSun > 0.0 ) RE_Direct( directLight"],
   // its shadows are written there too
   [/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^;]*;/, ""],
 ].reduce((chunk, [from, to]) => {

@@ -71,8 +71,8 @@ function writeInto(into, from, start, name, matrix) {
 /** Writes the triangles of `parts` one after the other, and returns where each of them is now. */
 export function writeCorners(index, parts) {
   let c = 0;
-  return parts.map(({ from, start, count, vertex, sphere, behind }) => {
-    const piece = { start: c, count, sphere, behind };
+  return parts.map(({ from, start, count, vertex, sphere, seenFrom }) => {
+    const piece = { start: c, count, sphere, seenFrom };
     for (let i = start; i < start + count; i++) index[c++] = from[i] + vertex;
     return piece;
   });
@@ -87,19 +87,20 @@ const isAlike = (a, b) =>
 
 /**
  * The parts a surface was put together from, each with a sphere around it: while the camera looks
- * elsewhere they can be left out (gateView.js). `behind`: the terrace never shows it.
+ * elsewhere they can be left out (gateView.js). `seenFrom`: how far in front of the house the camera can
+ * be to see it, 0 = the terrace never shows it.
  */
 export function piecesOf(geometry) {
-  const { pieces, behind } = geometry.userData;
+  const { pieces, seenFrom = Infinity } = geometry.userData;
   if (pieces) return pieces;
   if (!geometry.boundingSphere) geometry.computeBoundingSphere();
-  return [{ start: 0, count: geometry.index.count, sphere: geometry.boundingSphere, behind: Boolean(behind) }];
+  return [{ start: 0, count: geometry.index.count, sphere: geometry.boundingSphere, seenFrom }];
 }
 
 // Across the house, so what is seen at once lies together
 const across = ({ sphere: { center } }) => center.x + center.z;
-/** What the terrace shows comes first. */
-export const inOrder = (a, b) => a.behind - b.behind || across(a) - across(b);
+/** What the terrace shows comes first, from the farthest place on. */
+export const inOrder = (a, b) => (a.seenFrom === b.seenFrom ? across(a) - across(b) : b.seenFrom - a.seenFrom);
 
 /**
  * Merges the static opaque meshes under `root` per material, in `root`'s space.
@@ -135,8 +136,8 @@ export function* mergeSlowly(root, keepNames, guest = null) {
     const parts = [];
     for (const mesh of group) {
       const { geometry } = mesh;
-      for (const { start, count, sphere, behind } of piecesOf(geometry)) {
-        parts.push({ from: geometry.index.array, start, count, behind, vertex: vertices, sphere: sphere.clone().applyMatrix4(toRoot.get(mesh)) });
+      for (const { start, count, sphere, seenFrom } of piecesOf(geometry)) {
+        parts.push({ from: geometry.index.array, start, count, seenFrom, vertex: vertices, sphere: sphere.clone().applyMatrix4(toRoot.get(mesh)) });
       }
       vertices += geometry.attributes.position.count;
       corners += geometry.index.count;

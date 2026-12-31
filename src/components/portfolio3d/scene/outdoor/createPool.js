@@ -73,12 +73,12 @@ const fragmentShader = /* glsl */ `
     vec2 tile = abs( fract( ground.xz / 0.32 ) - 0.5 ) * 0.32;
     float joint = ( 1.0 - smoothstep( 0.0, 0.012 + pixel, min( 0.16 - tile.x, 0.16 - tile.y ) ) ) * ( 1.0 - smoothstep( 0.01, 0.07, pixel ) );
     float tone = hash1( floor( ground.xz / 0.32 ) );
-    vec3 color = mix( vec3( 0.075, 0.27, 0.36 ), vec3( 0.05, 0.20, 0.29 ), tone ) * ( 1.0 - 0.45 * joint );
+    vec3 color = mix( vec3( 0.075, 0.28, 0.33 ), vec3( 0.05, 0.21, 0.27 ), tone ) * ( 1.0 - 0.45 * joint );
     // the wood above throws a shadow into the water
     float edge = min( ground.x - ${DECK.right.toFixed(2)}, ground.z - ${TERRACE_FRONT.toFixed(2)} );
     float open = 0.25 + 0.75 * smoothstep( - 0.2, 2.6, edge );
-    float net = caustics( mod( ground.xz * 0.9, 6.2831853 ) - 250.0, time * 0.45 );
-    vec3 light = uSkyLight * 2.0 * open + uSunLight * 0.34 * open * ( 0.5 + 1.3 * net );
+    float net = caustics( mod( ground.xz * 2.4, 6.2831853 ) - 250.0, time * 0.45 );
+    vec3 light = uSkyLight * 2.0 * open + uSunLight * 0.2 * open * ( 0.35 + 3.4 * net );
     // at night lamps in its walls, every few steps along the edge
     float lamp = exp( - max( edge, 0.0 ) * 0.32 ) * ( 0.75 + 0.25 * cos( ( edge == ground.x - ${DECK.right.toFixed(2)} ? ground.z : ground.x ) * 1.26 ) );
     light += vec3( 0.36, 0.86, 1.0 ) * uFacadeNight * ( 0.55 + 1.7 * lamp ) * ( 0.7 + 0.8 * net );
@@ -97,6 +97,7 @@ const fragmentShader = /* glsl */ `
       float s = 0.04 * back;
       seen = mix( seen, uWallColor * ( uSkyLight * 0.55 + uSunLight * 0.12 + HALO * 0.4 ), ( 1.0 - smoothstep( 5.3 - s, 5.3 + s, hit.y ) ) * ( 1.0 - smoothstep( 8.7 - s, 8.7 + s, hit.x ) ) );
     }
+    seen *= mix( 0.45, 1.0, uFacadeNight ); // under trees there is not much sky to mirror
     float facing = saturate( dot( n, - look ) );
     float shine = 0.02 + 0.98 * pow( 1.0 - facing, 5.0 );
     // right under the wood it sees nothing but the wood

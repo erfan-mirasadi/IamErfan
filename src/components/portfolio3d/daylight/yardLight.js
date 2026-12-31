@@ -7,7 +7,7 @@ import { carUniforms } from "../scene/car/carUniforms";
 // wall, so the car stands in the cool light of the sky and the sun is left for the window.
 // Later in the day than in the rooms: the light rakes over the wall instead of hitting it flat
 export const OUTSIDE_SUN = new Vector3(-0.8, 0.34, 0.49).normalize();
-const SHADE = { x: -3.77, y: 0.75, fall: OUTSIDE_SUN.y / -OUTSIDE_SUN.x }; // where its edge is on the wall
+const SHADE = { x: -3.77, y: 1.22, fall: OUTSIDE_SUN.y / -OUTSIDE_SUN.x }; // where its edge is on the wall
 
 const glsl = (v) => `vec3( ${v.toArray().map((n) => n.toFixed(4)).join(", ")} )`;
 
@@ -35,6 +35,10 @@ export const yardHead = /* glsl */ `
     float over = p.y - ${SHADE.y.toFixed(2)} + ${SHADE.fall.toFixed(4)} * ( p.x - ${SHADE.x.toFixed(2)} );
     return smoothstep( - 0.16, 0.16, over );
   }
+  // a leaf with the sun behind it glows: the light comes through yellower than it went in
+  vec3 throughLeaf( vec3 n, vec3 color ) {
+    return uYardSun * ( 1.0 - uYardNight ) * color * vec3( 1.5, 1.25, 0.45 ) * 0.22 * max( - dot( n, ( viewMatrix * vec4( OUTSIDE_SUN, 0.0 ) ).xyz ), 0.0 );
+  }
 `;
 
 const change = (chunk, pairs) =>
@@ -57,7 +61,10 @@ const lights = (place, sun) =>
       vec3 irradiance = PI * ( uYardSky * ( 0.62 + 0.38 * skyward.y ) + stringLight( ${place}, skyward ) );`,
     ],
   ]);
-const maps = change(ShaderChunk.lights_fragment_maps, [["iblIrradiance += getIBLIrradiance( geometryNormal );", ""]]);
+// by day trees stand around it: what shines in it is darker than the open sky, and not that blue
+const maps =
+  change(ShaderChunk.lights_fragment_maps, [["iblIrradiance += getIBLIrradiance( geometryNormal );", ""]]) +
+  "\nradiance = mix( 0.6 * mix( vec3( luminance( radiance ) ), radiance, 0.15 ), radiance, uYardNight );";
 
 /** One of three's own materials in the light of the yard. place: where it is, in the house. sun: how much gets there */
 export function inYardLight(shader, place, sun = `yardSun( ${place} )`) {

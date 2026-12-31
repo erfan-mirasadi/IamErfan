@@ -15,9 +15,19 @@ const FLOOR_Y = -1.021;
 // a breeze on the leaves (vertex shader only): the higher a leaf, the more it moves
 const WIND = new THREE.Vector2(0.07, 0.035); // house units at the top of a palm
 const PALM_HEIGHT = 3.4;
+const LEAF_TINT = new THREE.Color(0.6, 0.74, 0.22); // out here the leaves are deeper green than in the kitchen
+
+// By day no two leaves are alike: old ones are dark, young ones yellow, and deep in the palm there is less light
+const LEAF_COLORS = /* glsl */ `
+  float young = 0.5 + 0.5 * sin( vHousePlace.x * 3.1 + vGrown.y * 40.0 ) * sin( vHousePlace.y * 3.7 + vHousePlace.z * 2.3 );
+  young = 0.55 * young + 0.45 * vGrown.y;
+  vec3 leaf = mix( vec3( 0.52, 0.6, 0.45 ), vec3( 3.1, 1.85, 0.45 ), young * young ) * mix( 0.5, 1.1, smoothstep( 0.25, 0.9, vGrown.x ) );
+  diffuseColor.rgb *= mix( leaf, vec3( 1.0 ), uYardNight );
+`;
 
 export function windyLeaves(material) {
-  const leaves = material.clone(); // same textures, only the vertex shader differs
+  const leaves = material.clone(); // same textures
+  leaves.color.multiply(LEAF_TINT);
   const time = { value: 0 };
   leaves.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = time;
@@ -27,7 +37,7 @@ export function windyLeaves(material) {
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform float uTime;\nuniform vec2 uWind;\nuniform float uFloorY;\nuniform float uPalmHeight;\nvarying vec3 vHousePlace;",
+        "#include <common>\nuniform float uTime;\nuniform vec2 uWind;\nuniform float uFloorY;\nuniform float uPalmHeight;\nvarying vec3 vHousePlace;\nvarying vec2 vGrown;",
       )
       .replace(
         "#include <project_vertex>",
@@ -41,14 +51,25 @@ export function windyLeaves(material) {
           float gust = sin( uTime * 1.1 + phase ) * 0.65 + sin( uTime * 2.3 + phase * 1.3 ) * 0.35;
           float flutter = sin( uTime * 6.5 + dot( mvPosition.xyz, vec3( 4.1, 3.3, 2.7 ) ) ) * 0.22;
           mvPosition.xz += uWind * ( gust + flutter ) * lift * lift;
+          vGrown = vec2( lift, fract( sin( phase * 12.9 ) * 43758.5 ) );
         #endif
         vHousePlace = mvPosition.xyz;
         mvPosition = modelViewMatrix * mvPosition;
         gl_Position = projectionMatrix * mvPosition;
         `,
       );
-    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vHousePlace;");
-    inYardLight(shader, "vHousePlace");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vHousePlace;\nvarying vec2 vGrown; // how high on the palm, and which palm")
+      .replace("#include <color_fragment>", `#include <color_fragment>\n${LEAF_COLORS}`)
+      .replace(
+        "#include <lights_fragment_end>",
+        `#include <lights_fragment_end>
+        reflectedLight.directDiffuse += throughLeaf( normal, diffuseColor.rgb ) * yardSun( vHousePlace );
+        // a grey sheen all over them is what makes leaves look like plastic
+        reflectedLight.directSpecular *= mix( 0.3, 1.0, uYardNight );
+        reflectedLight.indirectSpecular *= mix( 0.3, 1.0, uYardNight );`,
+      );
+    inYardLight(shader, "vHousePlace", "0.6 * yardSun( vHousePlace )");
     addLayers(shader);
   };
   leaves.customProgramCacheKey = () => "terrace-palm-wind";

@@ -1,37 +1,41 @@
 import { BlendFunction, Effect, EffectAttribute } from "postprocessing";
 import { Matrix4, Uniform, Vector2, Vector3 } from "three";
-import { HOUSE_AT } from "../place";
 import { LOOK, at } from "./look";
+import { OUTSIDE, airUniforms } from "./paintedSky";
 
 // Air one can see: the further away something is, the more of the light in between lies over it.
-// It thins out with the height, so the sky keeps a gradient.
 const fragmentShader = /* glsl */ `
   uniform mat4 uWorld; // picture -> world
   uniform vec3 uEye;
   uniform vec3 uLow;
   uniform vec3 uHigh;
+  uniform vec2 uBand;
+  uniform float uCover;
+  uniform float uFade;
   uniform vec2 uAir; // how much in a metre, and from how many metres on
-  uniform float uCover; // how much of the sky it hides high up
-  uniform float uFade; // how high that is
-  uniform vec2 uBand; // where the lower colour ends and the higher one begins
 
-  // the sky over the roof, in three colours from the roof up, and what the low sun does to its side
-  uniform vec3 uRoof;
-  uniform vec3 uMiddle;
-  uniform vec3 uTop;
-  uniform vec3 uGlow;
-  uniform float uHouse;
+  float skyAt( float depth ) { return step( 0.99999, depth ); }
 
-  vec3 evening( vec3 way ) {
-    vec3 color = mix( uRoof, uMiddle, smoothstep( 0.195, 0.28, way.y ) );
-    color = mix( color, uTop, smoothstep( 0.28, 0.66, way.y ) );
-    return color + uGlow * exp( - max( way.y - 0.20, 0.0 ) * 7.0 ) * smoothstep( 0.45, - 0.55, way.x );
-  }
-
-  // the colour of the air in this direction, very far away
-  vec3 airAt( vec3 way ) {
-    if ( way.z < 0.0 && uEye.z > uHouse + 12.5 ) return evening( way );
-    return mix( uLow, uHigh, smoothstep( uBand.x, uBand.y, way.y ) );
+  // Seen from the rooms the sky stays as bright as it is until here, so that the sunset glows in the window.
+  // A pixel on its edge is a bit of both, but it has only one depth. How much of it is sky is still in
+  // its colour, somewhere between the things and the sky next to it. And that sky is the one that was there before
+  // this one is painted, a lot brighter: whatever is left of it would shine like a row of white dots.
+  void splitEdge( const in vec2 uv, const in vec4 around, inout vec3 thing, inout vec3 sky, inout float share ) {
+    vec3 color = thing;
+    vec3 right = texture2D( inputBuffer, uv + vec2( texelSize.x, 0.0 ) ).rgb;
+    vec3 left = texture2D( inputBuffer, uv - vec2( texelSize.x, 0.0 ) ).rgb;
+    vec3 above = texture2D( inputBuffer, uv + vec2( 0.0, texelSize.y ) ).rgb;
+    vec3 below = texture2D( inputBuffer, uv - vec2( 0.0, texelSize.y ) ).rgb;
+    vec4 solid = 1.0 - around;
+    float skies = dot( around, vec4( 1.0 ) );
+    if ( skies > 0.0 ) sky = ( right * around.x + left * around.y + above * around.z + below * around.w ) / skies;
+    // a wire has nothing but sky around it: taken for black
+    vec3 next = ( right * solid.x + left * solid.y + above * solid.z + below * solid.w ) / max( 4.0 - skies, 1.0 );
+    vec3 apart = sky - next;
+    float far = dot( apart, apart );
+    // both alike, at night: the depth of the neighbours has to do
+    share = far > 0.25 * dot( next, next ) + 1e-5 ? clamp( dot( color - next, apart ) / far, 0.0, 1.0 ) : ( share + skies ) / 5.0;
+    thing = mix( color, next, smoothstep( 0.0, 0.08, share ) );
   }
 
   void mainImage( const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor ) {
@@ -39,18 +43,20 @@ const fragmentShader = /* glsl */ `
     vec3 way = point.xyz / point.w - uEye;
     float far = length( way );
     way /= far;
-    float cover = mix( 1.0, uCover, smoothstep( 0.0, uFade, way.y ) );
-    vec3 color = inputColor.rgb;
-    float sky = inputColor.a; // how much of this pixel: all or nothing, but what is out of focus runs into it (FocusEffect.js)
-    if ( depth > 0.99999 ) {
-      vec3 painted = sky > 0.996 ? color : texture2D( inputBuffer, uv ).rgb;
-      color = mix( color, mix( painted, airAt( way ), cover ), sky );
-    } else {
-      vec3 low = mix( uLow, uHigh, smoothstep( uBand.x, uBand.y, way.y ) );
-      color = mix( color, low, 1.0 - exp( - max( far - uAir.y, 0.0 ) * uAir.x ) );
-      if ( sky > 0.0 ) color = mix( color, airAt( way ) * cover, sky );
+    vec3 air = mix( uLow, uHigh, smoothstep( uBand.x, uBand.y, way.y ) );
+    vec3 thing = inputColor.rgb;
+    vec3 sky = thing;
+    float share = 0.0;
+    if ( uEye.z < ${OUTSIDE.toFixed(3)} ) { // out there it is painted already
+      share = skyAt( depth );
+      vec4 around = vec4(
+        skyAt( readDepth( uv + vec2( texelSize.x, 0.0 ) ) ), skyAt( readDepth( uv - vec2( texelSize.x, 0.0 ) ) ),
+        skyAt( readDepth( uv + vec2( 0.0, texelSize.y ) ) ), skyAt( readDepth( uv - vec2( 0.0, texelSize.y ) ) )
+      );
+      if ( around != vec4( share ) ) splitEdge( uv, around, thing, sky, share );
     }
-    outputColor = vec4( color, 1.0 );
+    if ( share < 1.0 && depth < 0.99999 ) thing = mix( thing, air, 1.0 - exp( - max( far - uAir.y, 0.0 ) * uAir.x ) );
+    outputColor = vec4( mix( thing, mix( sky, air, mix( 1.0, uCover, smoothstep( 0.0, uFade, way.y ) ) ), share ), 1.0 );
   }
 `;
 
@@ -58,21 +64,16 @@ export class HazeEffect extends Effect {
   constructor() {
     super("HazeEffect", fragmentShader, {
       blendFunction: BlendFunction.SRC,
-      attributes: EffectAttribute.DEPTH, // so it stays right behind the lens
+      attributes: EffectAttribute.DEPTH, // so it stays right behind the motion blur
       uniforms: new Map([
         ["uWorld", new Uniform(new Matrix4())],
         ["uEye", new Uniform(new Vector3())],
-        ["uLow", new Uniform(new Vector3())],
-        ["uHigh", new Uniform(new Vector3())],
+        ["uLow", airUniforms.uLow],
+        ["uHigh", airUniforms.uHigh],
+        ["uBand", airUniforms.uBand],
+        ["uCover", airUniforms.uCover],
+        ["uFade", airUniforms.uFade],
         ["uAir", new Uniform(new Vector2(0, 1.5))],
-        ["uCover", new Uniform(0)],
-        ["uFade", new Uniform(0)],
-        ["uBand", new Uniform(new Vector2(...LOOK.air.band))],
-        ["uRoof", new Uniform(new Vector3())],
-        ["uMiddle", new Uniform(new Vector3())],
-        ["uTop", new Uniform(new Vector3())],
-        ["uGlow", new Uniform(new Vector3())],
-        ["uHouse", new Uniform(HOUSE_AT[2])],
       ]),
     });
   }
@@ -81,10 +82,10 @@ export class HazeEffect extends Effect {
   settle(night, yard) {
     const { thick, cover, fade, ...colors } = LOOK.air;
     this.uniforms.get("uAir").value.x = at(thick, night, yard);
-    this.uniforms.get("uCover").value = at(cover, night, yard);
-    this.uniforms.get("uFade").value = at(fade, night, yard);
+    airUniforms.uCover.value = at(cover, night, yard);
+    airUniforms.uFade.value = at(fade, night, yard);
     for (const name of ["low", "high", "roof", "middle", "top", "glow"])
-      this.uniforms.get(`u${name[0].toUpperCase()}${name.slice(1)}`).value.fromArray(at(colors[name], night, yard));
+      airUniforms[`u${name[0].toUpperCase()}${name.slice(1)}`].value.fromArray(at(colors[name], night, yard));
   }
 
   look(camera) {

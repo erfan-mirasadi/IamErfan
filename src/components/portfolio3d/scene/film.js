@@ -3,7 +3,6 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { BlendFunction, BloomEffect, EffectComposer, EffectPass, RenderPass } from "postprocessing";
 import { HalfFloatType, NoToneMapping } from "three";
 import { look as interfaceState } from "../../blueprint/state";
-import { FocusEffect } from "./FocusEffect";
 import { FringeEffect } from "./FringeEffect";
 import { GrainEffect } from "./GrainEffect";
 import { HazeEffect } from "./HazeEffect";
@@ -39,7 +38,7 @@ export function useFilm(blueprint) {
     const motionBlur = new MotionBlurEffect();
     const bloom = new BloomEffect({ blendFunction: BlendFunction.ADD, intensity: 0.25 });
     keepBloomSane(bloom.luminancePass.fullscreenMaterial);
-    const focus = new FocusEffect();
+    bloom.luminancePass.resolution.scale = 0.5; // it is all blurred anyway
     const haze = new HazeEffect();
     const look = new LookEffect();
 
@@ -48,8 +47,10 @@ export function useFilm(blueprint) {
     composer.addPass(new RenderPass(scene, camera));
     // the fringe of the lens comes first: it reads the scene itself, two more looks in the pass that is there
     // anyway. The blueprint comes after the look, so the drawing keeps its exact colour, and the grain lies on all of it
-    composer.addPass(new EffectPass(camera, new FringeEffect(), motionBlur, focus, haze, bloom, look, blueprint, new GrainEffect()));
-    return { composer, motionBlur, focus, haze, bloom, look };
+    const develop = new EffectPass(camera, new FringeEffect(), motionBlur, haze, bloom, look, blueprint, new GrainEffect());
+    develop.fullscreenMaterial.encodeOutput = false; // the grain leaves the colours of the screen behind
+    composer.addPass(develop);
+    return { composer, motionBlur, haze, bloom, look };
   }, [gl, scene, camera, blueprint]);
 
   // the composer only resizes its buffers when it is told to: without `dpr` here a lower

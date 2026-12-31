@@ -9,7 +9,7 @@ import { addLayers } from "../layers";
 // paper-thin cut, with a slim metal railing on top. Static merged geometry, the curb in
 // the house's own concrete: two draw calls, no new textures and no work per frame.
 const CURB_MATERIAL = "KB3D_CPI_ConcreteWhiteTrim";
-const CURB_COLOR = "#3a3838"; // as dark as the metal of the walls (daylight/facade.js)
+const CURB_COLOR = "#322f2c"; // as dark as the metal of the walls (daylight/facade.js)
 const TEXTURE_REPEAT = 5.77; // world units per texture repeat on the house walls
 
 // house model coordinates (same space as the GLB)
@@ -102,7 +102,7 @@ function inTheYard(material) {
 export function yardLightMaterials(named) {
   const curbMaterial = named(CURB_MATERIAL)?.clone() ?? new THREE.MeshStandardMaterial({ roughness: 0.9 });
   curbMaterial.color.set(CURB_COLOR);
-  const railMaterial = new THREE.MeshStandardMaterial({ color: "#1d1c1b", metalness: 0.35, roughness: 0.5, envMapIntensity: 0.7 });
+  const railMaterial = new THREE.MeshStandardMaterial({ color: "#0f0e0e", metalness: 0.35, roughness: 0.42, envMapIntensity: 0.7 });
   return [curbMaterial, railMaterial].map(inTheYard);
 }
 

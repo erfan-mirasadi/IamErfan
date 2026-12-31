@@ -1,4 +1,5 @@
 import { DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, RepeatWrapping } from "three";
+import { facadeUniforms } from "../../daylight/facade";
 import { createCarMaterials } from "./carShader";
 import { carUniforms } from "./carUniforms";
 import { createFlare } from "./createFlare";
@@ -54,7 +55,7 @@ export function createCar(house, car, sky) {
   return {
     object: group,
     update(eye, night) {
-      const { uSunLight, uSkyLight, uCarLights, uHouseOrigin } = carUniforms;
+      const { uSunLight, uSkyLight, uCarLights, uGlint, uHouseOrigin } = carUniforms;
       // not before now: the house gets its place after the car is built
       uHouseOrigin.value.setFromMatrixPosition(house.matrixWorld);
       uSunLight.value.setRGB(...at(LOOK.outdoors.sun, night));
@@ -65,7 +66,8 @@ export function createCar(house, car, sky) {
       carUniforms.uEye.value.copy(eye);
       // they come on when it gets dark, not all at once like the sky
       uCarLights.value = flashed(Math.min(Math.max((night - 0.35) / 0.4, 0), 1));
-      flare.visible = uCarLights.value > 0;
+      uGlint.value = Math.max(1 - night * 2, 0) * (1 - facadeUniforms.uFacadeSketch.value); // a drawing has no sun
+      flare.visible = uCarLights.value > 0 || uGlint.value > 0;
     },
     dispose() {
       Object.values(materials).forEach((material) => material.dispose());

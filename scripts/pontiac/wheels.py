@@ -11,7 +11,7 @@ import numpy as np
 
 sys.path.append(str(Path(__file__).parent.parent / "bicycle"))
 import solid
-from parts import REAR, STEER, wheel
+from parts import REAR, wheel
 
 parts = {}
 
@@ -20,7 +20,7 @@ def add(material, v, n, f, mirror=False):
     parts.setdefault(material, []).append((v, n, f))
 
 
-wheel(add, 0, 9, STEER)
+wheel(add, 0, 9)
 wheel(add, REAR, 24, near=False)
 out, plan, at = [], {}, 0
 for material, pieces in parts.items():

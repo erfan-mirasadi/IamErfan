@@ -2,7 +2,7 @@ import { BlendFunction, Effect, EffectAttribute } from "postprocessing";
 
 // A lens does not bend all colours alike: towards the corners of the picture red lands a little
 // further out and blue a little further in. In the middle nothing moves. While the visitor scrolls the
-// motion blur draws over it, and what is out of focus has none.
+// motion blur draws over it.
 const FRINGE = 0.006; // in the very corner a quarter of this, in widths of the picture, for red and for blue
 
 const fragmentShader = /* glsl */ `

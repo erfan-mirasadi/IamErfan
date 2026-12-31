@@ -1,4 +1,4 @@
-import { CAR, LAMPS, METER, STEER, TIRE, YARD_FLOOR, fromCar } from "./place";
+import { CAR, LAMPS, METER, TIRE, YARD_FLOOR, fromCar, inBeam } from "./place";
 
 const vec3 = (v) => `vec3( ${v.map((n) => n.toFixed(4)).join(", ")} )`;
 
@@ -6,19 +6,7 @@ const vec3 = (v) => `vec3( ${v.map((n) => n.toFixed(4)).join(", ")} )`;
 const SHADE_FROM = "vec2( - 7.5, - 4.5 )";
 const SHADE_SIZE = "vec2( 10.0, 9.0 )";
 
-const steer = `mat2( ${[Math.cos(STEER), -Math.sin(STEER), Math.sin(STEER), Math.cos(STEER)].map((n) => n.toFixed(4)).join(", ")} )`;
-// from a place on the floor (x, z) to the nearest tire: along it, across it. The front ones are steered
-const toTire = /* glsl */ `
-  vec2 toTire( vec2 at ) {
-    float side = at.y < 0.0 ? - 1.0 : 1.0;
-    at.y -= side * ${TIRE.pin};
-    at = at.x < - 1.4 ? vec2( at.x + ${TIRE.rear}, at.y ) : ${steer} * at;
-    return vec2( at.x, at.y - side * ${TIRE.out} );
-  }
-`;
-
 export const carShape = /* glsl */ `
-  ${toTire}
   float roundBox( vec3 p, vec3 size, float r ) {
     vec3 q = abs( p ) - size + r;
     return length( max( q, 0.0 ) ) + min( max( q.x, max( q.y, q.z ) ), 0.0 ) - r;
@@ -31,7 +19,7 @@ export const carShape = /* glsl */ `
     vec3 cabin = vec3( p.x + 1.72, p.y - 1.03, p.z );
     cabin.x += sign( cabin.x ) * ( p.y - 0.8 ) * 0.9;
     d = min( d, roundBox( cabin, vec3( 1.12, 0.265, 0.72 - ( p.y - 0.8 ) * 0.45 ), 0.1 ) * 0.8 );
-    vec2 tire = toTire( p.xz );
+    vec2 tire = vec2( p.x < - 1.4 ? p.x + ${TIRE.rear} : p.x, abs( p.z ) - ${TIRE.side} ); // to the nearest one: along it, across it
     return min( d, max( length( vec2( tire.x, p.y - ${TIRE.radius} ) ) - ${TIRE.radius}, abs( tire.y ) - ${TIRE.half} ) );
   }
 `;
@@ -60,8 +48,10 @@ export const carGround = /* glsl */ `
   float carSun( vec3 p ) { return carShade( p, 0.0 ); }
   float carSky( vec3 p ) { return carShade( p, 1.0 ); }
 
+  ${inBeam}
   // the headlights on a surface: two soft cones, and what they spread to the sides
   float carBeams( vec3 p, vec3 n ) {
+    if ( uCarLights <= 0.0 ) return 0.0;
     float sum = 0.0;
     for ( int i = 0; i < 2; i ++ ) {
       vec3 v = p - ( i == 0 ? LAMP_L : LAMP_R );

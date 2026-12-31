@@ -10,7 +10,7 @@ import { yardHead, yardUniforms } from "./yardLight";
 // that fills the screen, so out here every surface is written in the shader instead, in real
 // size: sheets of black metal cut like the rays of a sun around the portal, pierced by rows of
 // holes that get smaller toward the end of each ray, a portal of dark bronze turned on a lathe
-// and a floor of wet wooden boards. At night the light behind the metal comes through: an
+// and a floor of narrow wet stones. At night the light behind the metal comes through: an
 // eclipse. One program for all of it. The sun comes through the palms of the terrace and the
 // ivy on the roof edge: their shadows move over the wall.
 
@@ -25,20 +25,20 @@ export const facadeUniforms = {
   uBoardMap: { value: null }, // red/green: slope, blue: tone. Eight boards on top of each other
   uDetailMap: { value: null }, // grain of all big surfaces, see bakedLight.js
   uVineShade: { value: null }, // shadow of the ivy
+  uCanopy: { value: null }, // the tree over the yard, see outdoor/createCanopy.js
   uFacadeTime: { value: 0 },
   uFacadeNight: { value: 0 },
   uFlare: flare, // when somebody touched the light behind the wall
   uFacadeSketch: { value: 0 }, // 1 while the house is still a drawing, see Blueprint.jsx
   uMusic: { value: 0 }, // 1 while music plays: the light behind the wall follows it, see sound/Sound.jsx
   uBands: { value: new Float32Array(11) }, // how loud, from the bass to the cymbals
-  // blackened steel and wet oak. Before there was one light they had to be brighter than that
-  uWallColor: { value: new THREE.Color("#57524c") },
-  uFloorColor: { value: new THREE.Color("#6a5a4c") },
+  // weathered steel and grey stone
+  uWallColor: { value: new THREE.Color("#5e5b57") },
+  uFloorColor: { value: new THREE.Color("#605c58") },
   uBronzeColor: { value: new THREE.Color("#4f4a46") },
   uHaloColor: { value: new THREE.Color("#ffb066") },
   uHaloDay: { value: 0.05 },
   uHaloNight: { value: 0.5 },
-  uLens: { value: new THREE.Vector2(1, 0) }, // where the camera is sharp and how fast that ends, see scene/FocusEffect.js
   uCarHere: carUniforms.uCarHere,
   uCarLights: carUniforms.uCarLights,
   uCarShade: carUniforms.uCarShade,
@@ -48,7 +48,7 @@ export const facadeUniforms = {
 export const facadeHead = /* glsl */ `
   uniform sampler2D uBoardMap;
   uniform sampler2D uVineShade;
-  uniform vec2 uLens;
+  uniform sampler2D uCanopy;
   uniform float uFacadeTime;
   uniform float uFacadeNight;
   uniform float uFlare;
@@ -88,10 +88,10 @@ export const facadeHead = /* glsl */ `
     return fract( ( q.x + q.y ) * q.z );
   }
 
-  // boards in real size: at.x along them, at.y across, both in meters
-  // returns slope along, slope across, tone, joint (1 = in the gap between two boards)
+  // the stones of the floor in real size: at.x along them, at.y across, both in meters
+  // returns slope along, slope across, tone, joint (1 = in the gap between two of them)
   const float BOARD = 0.152;
-  const float LONG = 2.7;
+  const float LONG = 0.62;
   vec4 boards( vec2 at, vec2 dx, vec2 dy ) {
     float row = floor( at.y / BOARD );
     float up = at.y / BOARD - row;
@@ -234,19 +234,22 @@ export const facadeHead = /* glsl */ `
   // In the shade of the house next door a tall tree lets a few beams through: soft spots of warm light
   // that stand still on the floor and on the car, long ones, because the sun is low. They end a step
   // before the wall: it keeps its plain shade
-  #define LEAF_GAPS 0.85
-  float dappledSun( vec3 p ) {
+  // soft: how many meters of it are seen as one spot, in the bent chrome of the car many. Then it is only a bit of light
+  #define LEAF_GAPS 1.0
+  float dappledSun( vec3 p, float soft ) {
     float open = yardSun( p );
     if ( open > 0.99 || uFacadeNight > 0.99 ) return open;
     vec3 right = normalize( vec3( OUTSIDE_SUN.z, 0.0, - OUTSIDE_SUN.x ) );
     vec2 at = vec2( dot( p, right ), dot( p, cross( OUTSIDE_SUN, right ) ) );
-    float gaps = smoothstep( 0.5, 0.7, 0.7 * speck( at * 1.5 ) + 0.3 * speck( at * 4.1 + 7.0 ) );
+    // whole boughs first, and the twigs at their edge: both out of focus, the sun is no point
+    float gaps = 0.2;
+    if ( soft < 0.6 ) gaps = mix( gaps, smoothstep( 0.72, 0.94, 0.65 * textureLod( uCanopy, at / 14.0 + vec2( 0.75, 0.66 ), 4.0 ).r + 0.35 * textureLod( uCanopy, at / 4.0 + 0.3, 3.0 ).r ), smoothstep( 0.6, 0.1, soft ) );
     return max( open, LEAF_GAPS * gaps * smoothstep( WALL_Z + 0.2, WALL_Z + 1.6, p.z ) * ( 1.0 - uFacadeNight ) );
   }
   // palm leaves between the sun and the terrace, moving in the wind. The wall stays clear of them
   float leafLight( vec3 p ) {
     vec2 at = alongSun( p, WALL_Z );
-    float light = dappledSun( p );
+    float light = dappledSun( p, 0.0 );
     if ( light < 0.01 ) return 0.0;
     light *= palmSun( p );
     if ( p.z < WALL_Z + 0.11 ) light *= smoothstep( 5.1, 5.0, p.y ); // the shadow of the roof edge
@@ -258,8 +261,8 @@ export const facadeHead = /* glsl */ `
     return light;
   }
 
-  #define SUN_ON_FLOOR( p ) dappledSun( p )
-  #define SUN_ON_CAR dappledSun( vPlace )
+  #define SUN_ON_FLOOR( p, soft ) dappledSun( p, soft )
+  #define SUN_ON_CAR dappledSun( vPlace, 0.0 )
 
   float portalLight( vec3 p ) {
     float reach = length( alongSun( p, RIM_Z ) - PORTAL );
@@ -280,6 +283,7 @@ export const facadeSurface = /* glsl */ `
   float facadeSheet = 0.0;
   bool facadeFloor = false;
   vec3 facadeBeams = vec3( 0.0 ); // the headlights on the floor
+  float facadeSky = 1.0; // what the car leaves of the sky on the floor
   {
     vec3 p = vHousePlace;
     vec3 flat3 = inverseTransformDirection( nonPerturbedNormal, viewMatrix );
@@ -291,16 +295,17 @@ export const facadeSurface = /* glsl */ `
     vec3 dpx = dFdx( p ), dpy = dFdy( p );
     float pixel = max( length( dpx ), length( dpy ) );
     if ( facing.y > 0.7 && p.y < -0.9 ) {
-      // ---- floor: wet dark boards running to the sea
+      // ---- floor: wet grey stones running to the sea
       facadeFloor = true;
       vec4 board = boards( p.zx, dpx.zx, dpy.zx );
-      float wet = smoothstep( 0.42, 0.62, grainAt( p.xz * 0.045, 0.045, pixel ).z * 0.5 + 0.5 + board.z * 0.05 );
+      float wet = smoothstep( 0.40, 0.68, grainAt( p.xz * 0.045, 0.045, pixel ).z * 0.5 + 0.5 + board.z * 0.05 );
       diffuseColor.rgb = uFloorColor * ( 1.0 + board.z * 0.55 ) * mix( 1.0, 0.62, wet );
       diffuseColor.rgb *= 1.0 - board.w * 0.85;
       roughnessFactor = mix( 0.56 - board.z * 0.12, 0.2, wet );
       float under = 1.0;
-      for ( int i = 0; i < ${POTS.length}; i ++ ) under *= smoothstep( 0.32, 1.15, length( p.xz - POTS[ i ].xy ) / POTS[ i ].z );
-      facadeShade = mix( 0.22, 1.0, under ) * carSky( p );
+      if ( p.x > ${(Math.min(...PLANTERS.map(({ x }) => x)) - 1.6).toFixed(2)} ) for ( int i = 0; i < ${POTS.length}; i ++ ) under *= smoothstep( 0.32, 1.15, length( p.xz - POTS[ i ].xy ) / POTS[ i ].z );
+      facadeSky = carSky( p );
+      facadeShade = mix( 0.22, 1.0, under ) * facadeSky;
       facadeShade *= skyOnFloor( p );
       metalnessFactor = 0.0;
       // far away the grain is smaller than a pixel: it would only sparkle
@@ -382,10 +387,9 @@ export const facadeSurface = /* glsl */ `
         float open = s.size > 0.0 ? smoothstep( soft, - soft, away - s.size ) : 0.0;
         float through = s.size > 0.0 ? smoothstep( soft, - soft, length( s.hole + vec2( dot( slide, around ), dot( slide, outward ) ) ) - s.size ) : 0.0;
         // far away a hole is smaller than a pixel: what is left is how open the metal is
-        // and there is none next to a joint. The same goes for what the lens does not see sharp
+        // and there is none next to a joint
         float mean = 0.63 * s.ray * s.ray * step( 0.17, s.ray ) * smoothstep( 0.018, 0.045, s.joint );
-        float blurred = max( pixel, uLens.y * max( vViewPosition.z - uLens.x, 0.0 ) * 1.5 );
-        float melt = smoothstep( 0.25, 0.6, blurred / PITCH );
+        float melt = smoothstep( 0.25, 0.6, pixel / PITCH );
         open = mix( open, mean, melt );
         through = min( open, mix( through, mean * 0.8, melt ) );
 
@@ -416,7 +420,7 @@ export const facadeSurface = /* glsl */ `
     if ( r > RIM ) facadeHalo = HALO * lit * 1.1 / ( 0.02 + far * far * ( facadeFloor ? 0.5 : 1.0 ) + far * 0.12 ) * ( facadeFloor ? 1.1 : 0.42 );
     // what gets past the bronze runs along the wall and dies away slowly
     if ( ! facadeFloor && r > RIM ) facadeHalo += HALO * uFacadeNight * ( 0.40 + 1.6 * max( dot( bumpy, vec3( - outward, 0.0 ) ), 0.0 ) ) * 0.9 / ( 1.0 + 0.9 * far * far );
-    if ( facadeFloor ) facadeHalo *= 0.15 + 0.85 * carSky( p );
+    if ( facadeFloor ) facadeHalo *= 0.15 + 0.85 * facadeSky;
     facadeHalo += stringLight( p, bumpy );
   }
 `;
@@ -431,9 +435,8 @@ export const facadeMirror = /* glsl */ `
       mirrorNormal = normalize( mix( geometryNormal, bent, 0.55 ) );
     }
     vec3 toMirror = inverseTransformDirection( normalize( mix( reflect( - geometryViewDir, mirrorNormal ), mirrorNormal, pow4( material.roughness ) ) ), viewMatrix );
-    // rough steel only sees that it is brighter above than below
-    vec3 seen = facadeSheet > 0.0 ? uYardSky * ( 0.75 + 0.45 * toMirror.y ) : getIBLRadiance( geometryViewDir, mirrorNormal, material.roughness );
-    if ( facadeFloor ) seen = mix( vec3( luminance( seen ) ), seen, 0.6 );
+    float inWall = 0.0;
+    vec3 wall = vec3( 0.0 );
     if ( facadeFloor && toMirror.z < -0.01 ) {
       // the wall stands in the floor: follow the ray to it
       vec3 p = vHousePlace;
@@ -441,18 +444,25 @@ export const facadeMirror = /* glsl */ `
       vec3 hit = p + toMirror * t;
       if ( hit.x > 1.2 ) { t = ( 10.84 - p.z ) / toMirror.z; hit = p + toMirror * t; }
       float soft = 0.02 + t * material.roughness * 0.55;
-      float inWall = smoothstep( ${WALL_LEFT.toFixed(1)} - soft, ${WALL_LEFT.toFixed(1)} + soft, hit.x ) * ( 1.0 - smoothstep( 5.05 - soft, 5.05 + soft, hit.y ) ) * ( 1.0 - smoothstep( 8.6 - soft, 8.6 + soft, hit.x ) );
+      inWall = smoothstep( ${WALL_LEFT.toFixed(1)} - soft, ${WALL_LEFT.toFixed(1)} + soft, hit.x ) * ( 1.0 - smoothstep( 5.05 - soft, 5.05 + soft, hit.y ) ) * ( 1.0 - smoothstep( 8.6 - soft, 8.6 + soft, hit.x ) );
       float r = length( hit.xy - PORTAL );
-      vec3 wall = uWallColor * ( uYardSky * 0.6 + uYardSun * OUTSIDE_SUN.z * RECIPROCAL_PI * wallSun( hit.xy ) );
+      wall = uWallColor * ( uYardSky * 0.6 + uYardSun * OUTSIDE_SUN.z * RECIPROCAL_PI * wallSun( hit.xy ) );
       wall += uWallColor * HALO * 0.42 / ( 0.05 + soft + pow2( max( r - RIM, 0.0 ) ) );
-      Sheet s = sheetAt( hit.xy );
-      wall += lightBehind( r, s.number ) * 0.5 * s.ray * s.ray;
-      vec3 room = mix( vec3( 0.55, 0.38, 0.24 ), vec3( 0.62, 0.36, 0.17 ), uFacadeNight ) * 0.8;
-      vec3 portal = mix( room, uBronzeColor * 0.35, smoothstep( 1.25 - soft, 1.25 + soft, r ) );
+      if ( uFacadeNight > 0.0 || uMusic > 0.0 || uFacadeSketch > 0.0 || uFacadeTime - uFlare < 4.2 ) { // by day it is too weak for a wet stone
+        Sheet s = sheetAt( hit.xy );
+        wall += lightBehind( r, s.number ) * 0.5 * s.ray * s.ray;
+      }
+      vec3 room = mix( vec3( 2.6, 1.4, 0.68 ), vec3( 0.5, 0.29, 0.14 ), uFacadeNight );
+      float pane = mix( 0.8, 1.25, uFacadeNight ); // by day only the lamps in the middle of the room are that bright
+      vec3 portal = mix( room, uBronzeColor * 0.35, smoothstep( pane - soft, pane + soft, r ) );
       wall = mix( portal, wall, smoothstep( RIM - soft, RIM + soft, r ) );
       wall += HALO * 14.0 * 0.02 / ( 0.02 + soft ) * exp( - pow2( ( r - RIM ) / ( 0.02 + soft ) ) );
-      seen = mix( seen, wall, inWall );
     }
+    // the sky, but only where the wall does not hide it. Rough steel just sees that it is brighter above than below
+    vec3 seen = vec3( 0.0 );
+    if ( facadeSheet > 0.0 ) seen = uYardSky * ( 0.75 + 0.45 * toMirror.y );
+    else if ( inWall < 1.0 ) seen = getIBLRadiance( geometryViewDir, mirrorNormal, material.roughness );
+    if ( facadeFloor ) seen = mix( mix( vec3( luminance( seen ) ), seen, mix( 0.1, 0.6, uFacadeNight ) ), wall, inWall );
     if ( facadeFloor && uCarHere > 0.5 ) {
       // and the car stands on it
       vec3 q = toCar( vHousePlace );
@@ -481,7 +491,7 @@ export const facadeMirror = /* glsl */ `
           float along = dot( toLamp, toMirror );
           vec3 off = abs( toLamp - toMirror * along );
           float soft = 0.05 + along * material.roughness * 0.4;
-          if ( along > 0.0 ) seen += vec3( 1.0, 0.82, 0.58 ) * uCarLights * 34.0 * exp( - pow2( max( off.x - 0.36, 0.0 ) / soft ) - pow2( max( length( off.yz ) - 0.12, 0.0 ) / ( soft * 1.8 ) ) ) * 0.13 / ( 0.13 + soft );
+          if ( along > 0.0 ) seen += vec3( 1.0, 0.82, 0.58 ) * uCarLights * 34.0 * inBeam( - toMirror ) * exp( - pow2( max( off.x - 0.36, 0.0 ) / soft ) - pow2( max( length( off.yz ) - 0.12, 0.0 ) / ( soft * 1.8 ) ) ) * 0.13 / ( 0.13 + soft );
         }
       }
     }

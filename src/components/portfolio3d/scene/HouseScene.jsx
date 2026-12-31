@@ -11,6 +11,7 @@ import { daylight } from "../daylight/daylight";
 import { ADAPT, NIGHT, SUN, adapted, blendInto, captureDay } from "../daylight/lighting";
 import { setRooms } from "../daylight/bakedLight";
 import { LOOK, at, tinted } from "./look";
+import { OUTSIDE, createPaintedSky } from "./paintedSky";
 import { createSunBeam } from "../daylight/createSunBeam";
 
 const BEAM = { color: "#ffc98a", strength: 0.16 };
@@ -22,7 +23,7 @@ const SUN_POSITION = SUN.aim.map((v, i) => v + (SUN.from[i] / SUN_LENGTH) * SUN.
 export default function HouseScene({ blueprint }) {
   useSharpness();
   const film = useFilm(blueprint);
-  const { motionBlur, focus, haze, bloom, look } = film;
+  const { motionBlur, haze, bloom, look } = film;
 
   // day <-> night for the house lights and post effects: colors and intensities only
   // (uniforms), never adding or hiding a light, so nothing has to recompile
@@ -35,11 +36,13 @@ export default function HouseScene({ blueprint }) {
     mesh.material.uniforms.opacity.value = BEAM.strength;
     return mesh;
   }, []);
+  const sky = useMemo(createPaintedSky, []);
   const dayRef = useRef(null);
   const appliedRef = useRef({ night: -1, adaptation: 1 });
   useFrame(({ camera }) => {
-    motionBlur.camera = focus.camera = camera;
+    motionBlur.camera = camera;
     haze.look(camera);
+    sky.visible = camera.position.z > OUTSIDE;
     const { night, houseZ } = daylight;
     const adaptation = adapted(houseZ, ADAPT.sun);
     if (night === appliedRef.current.night && adaptation === appliedRef.current.adaptation) return;
@@ -109,6 +112,7 @@ export default function HouseScene({ blueprint }) {
       />
       {/* sunlight in the air, from the round window down to the floor */}
       <primitive object={beam} />
+      <primitive object={sky} />
       {/* only for what has no baked light: terrace plants, railing, vines */}
       <ambientLight ref={fillRef} color={"#e8b880"} intensity={0.8} />
     </group>

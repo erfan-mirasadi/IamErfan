@@ -6,7 +6,7 @@ import { isShown, layerUniforms } from "./layers";
 // frame. They wear a copy of the material of their mesh: same shader, nothing to compile, and they
 // move with everything that moves.
 
-const SKIP = new Set(["wire", "depthFirst", "pontiac-shape", "shade", "sun beam", "Headlight flare", "Behind the wall", "StringLightBulbs"]);
+const SKIP = new Set(["wire", "depthFirst", "pontiac-shape", "shade", "sun beam", "Headlight flare", "Behind the wall", "StringLightBulbs", "Painted sky"]);
 const SLICE = 6000; // triangles between two looks at the clock
 const NEARER = 2.5e-5; // lines win against their own surface
 

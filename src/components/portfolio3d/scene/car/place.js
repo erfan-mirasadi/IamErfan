@@ -17,8 +17,15 @@ export const LAMPS = [
   [0.785, 0.5975, 0.4545],
   [0.785, 0.5955, 0.6205],
 ];
-// the tires in meters: the upright line they are steered on (from the middle of the car), how much
-// further out their middle is, radius, half their width. And how far the front ones are steered to the
-// right of the car (scripts/pontiac/model.py). The rear ones are a little taller than the front ones
-export const TIRE = { pin: 0.712, out: 0.0735, radius: 0.3545, half: 0.1385, rear: 2.7605 };
-export const STEER = (26 * Math.PI) / 180;
+// the two inner ones are dipped
+export const INNER_LAMP = 0.35;
+// they shine straight ahead: how much of one gets to an eye. way: from the lamp to the eye, in the house
+export const inBeam = /* glsl */ `
+  float inBeam( vec3 way ) { return 1.0 - smoothstep( 0.12, 0.42, abs( way.x ) / max( way.z, 1e-3 ) ); }
+`;
+// where the hood mirrors the sun to whoever stands in front of the car: right beside the ridge in its middle, between
+// the tail of the bird and the front edge, in meters. way: the paint would have to look there to do it, in the house
+export const GLINT = { at: [0.75, 0.76, -0.05], way: [-0.313, 0.279, 0.908] };
+// the tires in meters: how far out their middle is, radius, half their width, how far behind the front ones
+// the rear ones are (scripts/pontiac/model.py). The rear ones are a little taller than the front ones
+export const TIRE = { side: 0.7855, radius: 0.3545, half: 0.1385, rear: 2.7605 };

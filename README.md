@@ -99,9 +99,9 @@ Here it is a recording. In the house it is live. Every surface knows the step at
 | :-- | :-- |
 | **Light** | Calculated offline with path tracing, once for daylight and once for the lamps. Big surfaces read it from two small pictures, 478 KB for the whole house, small things carry it in their own corners. The page only mixes the two, so real bounced light costs almost nothing per frame. |
 | **Drawing** | One post-processing pass finds the edges of the scene from its depth and colours, and decides for every pixel whether it is drawn or real. |
-| **Yard** | The wall, the wooden floor and the pool are written in shaders, in real size. The leaves of the ivy are real shapes in one draw call, and by day a few gulls circle over the roof. |
+| **Yard** | The wall, the stone floor and the pool are written in shaders, in real size. The leaves of the ivy are real shapes in one draw call, and by day a few gulls circle over the roof. |
 | **Car** | Black paint is a mirror, so all the work goes into what it mirrors: every reflected ray is followed to the wall, the floor or the sky. Its shadow is baked. |
-| **Picture** | Developed like a photo: a lens that focuses on the nose of the car first, a short trace while one scrolls, air one can see, a little bloom, and a film curve at the end. |
+| **Picture** | Developed like a photo: a lens with a little colour fringe towards the corners, a short trace while one scrolls, air one can see, a little bloom, a film curve and fine grain at the end. |
 | **Camera** | A path made in Theatre.js, played back by a few lines of code of its own. Every part of it has its own scroll distance, so there is time where there is something to see. |
 | **Screens** | Short films as video textures. They load late and only play while someone is looking. |
 | **Sound** | The music has a place, the loudspeaker in the workshop: dull through the glass in the yard, open once you are inside, and thin like a radio while the house is a drawing. Its cone, the light behind the front wall and the string lights move with it, the light in the rooms stays calm. Outside, the car idles, quiet before its nose and louder towards its exhaust. |

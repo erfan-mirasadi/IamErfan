@@ -26,8 +26,7 @@ const fragmentShader = /* glsl */ `
     vec4 color = sRGBTransferOETF( inputColor );
     vec3 speckled = mix( color.rgb, vec3( step( 0.0, grain ) ), abs( grain ) * uStrength );
     // stronger specks would also make black things greyer: that part goes again, 0.25 is a speck on average
-    color.rgb = speckled + ( color.rgb - 0.5 ) * ( uStrength - ${STRENGTH} ) * 0.25;
-    outputColor = sRGBTransferEOTF( color );
+    outputColor = vec4( speckled + ( color.rgb - 0.5 ) * ( uStrength - ${STRENGTH} ) * 0.25, 1.0 ); // and so they stay, see film.js
   }
 `;
 

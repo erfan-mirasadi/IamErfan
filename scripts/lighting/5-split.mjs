@@ -42,8 +42,8 @@ const colorful = new Set(); // the ones with colors
 const imageOf = ({ index }) => model.textures[index].extensions?.EXT_texture_webp?.source ?? model.textures[index].source;
 model.meshes.forEach(({ primitives }, i) =>
   primitives.forEach((primitive, k) => {
-    const { hits, opening } = surfaces.get(`${i}/${k}`);
-    if (!hits) primitive.extras = { ...primitive.extras, behind: true }; // see loading/gateView.js
+    const { opening, seenFrom } = surfaces.get(`${i}/${k}`);
+    if (seenFrom < Infinity) primitive.extras = { ...primitive.extras, seenFrom }; // see loading/gateView.js
     (function visit(material) {
       for (const [key, value] of Object.entries(material)) {
         if (key.endsWith("Texture")) {
@@ -56,7 +56,7 @@ model.meshes.forEach(({ primitives }, i) =>
 );
 const triangles = (list) => list.reduce((sum, surface) => sum + surface.triangles, 0);
 const every = [...surfaces.values()];
-console.log(`the terrace shows ${triangles(every.filter(({ hits }) => hits))} of ${triangles(every)} triangles`);
+console.log(`the terrace shows ${triangles(every.filter(({ seenFrom }) => seenFrom))} of ${triangles(every)} triangles`);
 
 // ---------- pictures ----------
 // The first picture waits for none of them: its things are far away, behind the round window, so

@@ -133,22 +133,15 @@ const FRAGMENT_COLOR = /* glsl */ `
     diffuseColor.rgb *= mix( 0.86 + 0.3 * side, 1.75, vein * 0.5 );
   }
 `;
-const SUN = "getDirectionalLightInfo( directionalLight, directLight );";
-const FRAGMENT_LIGHTS = THREE.ShaderChunk.lights_fragment_begin.replace(
-  SUN,
-  /* glsl */ `${SUN}
-    directLight.direction = ( viewMatrix * vec4( ${OUTSIDE_SUN.toArray().map((n) => n.toFixed(3)).join(", ")}, 0.0 ) ).xyz;
-    directLight.color *= vOpen.x;
-    // a leaf with the sun behind it glows: the light comes through yellower than it went in
-    reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3( 1.5, 1.25, 0.45 )
-      * ( 0.22 * max( dot( - normal, directLight.direction ), 0.0 ) );`,
-);
 const FRAGMENT_SKY = /* glsl */ `
   #include <lights_fragment_end>
   {
     float open = vOpen.y * mix( 1.0, 0.3, uFacadeNight ); // the night fill is made for the palms
     reflectedLight.indirectDiffuse *= open;
     reflectedLight.indirectSpecular *= open;
+    reflectedLight.directDiffuse *= mix( vec3( 1.0, 0.92, 0.5 ), vec3( 1.0 ), uFacadeNight );
+    reflectedLight.directSpecular *= mix( 0.35, 1.0, uFacadeNight );
+    reflectedLight.directDiffuse += throughLeaf( normal, diffuseColor.rgb ) * yardSun( vHousePlace ) * vOpen.x;
     // at night the light behind the portal reaches the strands next to it
     vec2 toPortal = vHousePlace.xy - vec2( -3.77, 1.91 );
     reflectedLight.indirectDiffuse += uHaloColor * diffuseColor.rgb * vOpen.y * uFacadeNight * 1.6 * exp( - 0.75 * max( length( toPortal ) - 1.77, 0.0 ) );
@@ -158,7 +151,7 @@ const FRAGMENT_SKY = /* glsl */ `
 export function ivyMaterial() {
   const material = new THREE.MeshStandardMaterial({
     side: THREE.DoubleSide,
-    roughness: 0.52, // ivy leaves are waxy: a soft glint, not a shine
+    roughness: 0.68, // ivy leaves are waxy: a soft glint, not a shine
     metalness: 0,
     envMapIntensity: 0.4,
   });
@@ -172,7 +165,6 @@ export function ivyMaterial() {
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\n${FRAGMENT_HEAD}`)
       .replace("#include <color_fragment>", FRAGMENT_COLOR)
-      .replace("#include <lights_fragment_begin>", FRAGMENT_LIGHTS)
       .replace("#include <lights_fragment_end>", FRAGMENT_SKY);
     addLayers(shader, { seen: "( 0.3 + 0.7 * vOpen.y )" });
   };
@@ -196,8 +188,8 @@ const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 function grow() {
   const rand = random(20251107);
   const parts = []; // { matrix, color, edge, phase }
-  const old = new THREE.Color(0.036, 0.066, 0.02);
-  const young = new THREE.Color(0.1, 0.17, 0.034);
+  const old = new THREE.Color(0.034, 0.056, 0.012);
+  const young = new THREE.Color(0.095, 0.14, 0.02);
   const dry = new THREE.Color(0.19, 0.14, 0.045);
   const bark = new THREE.Color(0.06, 0.042, 0.026);
 

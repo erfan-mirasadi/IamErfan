@@ -12,7 +12,6 @@ from rim import rim
 from skin import clip, polygon_distance, soft_outline
 
 AXLE, TIRE = 306, 350  # height of the axles, radius of the tires: tall and wide, like on every muscle car
-STEER = np.radians(26)  # it was parked with the wheel turned to the right: so its left rim looks at the camera
 REAR = -2748  # where the back wheels are
 
 
@@ -442,17 +441,13 @@ def scoop(add, heights):
         add("line", *ribbons(quads, place), mirror=False)
 
 
-def wheel(add, x, phase, steer=0.0, near=True):
+def wheel(add, x, phase, near=True):
     """Both wheels of one axle, built with the outside to the right (z). near: the camera comes close."""
 
     def put(material, piece):
         v, n, f = piece
         for side in (1, -1):
-            w, m = v * [1, 1, side], n * [1, 1, side]
-            # around the upright line it is steered on
-            turn = np.array([[np.cos(steer), 0, np.sin(steer)], [0, 1, 0], [-np.sin(steer), 0, np.cos(steer)]])
-            pin = np.array([0, 0, side * 712.0])
-            add(material, *solid.outward((w - pin) @ turn + pin + [x, AXLE, 0], m @ turn, f), mirror=False)
+            add(material, *solid.outward(v * [1, 1, side] + [x, AXLE, 0], n * [1, 1, side], f), mirror=False)
 
     # five ribs, almost flat, up to square shoulders
     tread = [(341, 862)]
@@ -474,7 +469,7 @@ def add_parts(add, nose, heights, old, LIGHTS, WAY):
     arch(add, old["260"], 0)
     arch(add, old["13"], REAR)
     scoop(add, heights)
-    wheel(add, 0, 9, STEER)
+    wheel(add, 0, 9)
     wheel(add, REAR, 24, near=False)
     add("amber", *old["128"], mirror=False)
     for name in ("218", "221", "209", "155", "224", "230", "188", "194"):
