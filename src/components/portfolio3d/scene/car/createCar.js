@@ -45,6 +45,7 @@ export function createCar(house, car, sky) {
   group.add(flare);
   carUniforms.uGold.value = car.gold;
   carUniforms.uLamps.value = car.lamps;
+  carUniforms.uCarBody.value = car.body;
   carUniforms.uCarShade.value = car.shade;
   carUniforms.uLampSight.value.set(...fromCar(...LAMP_SIGHT));
   carUniforms.uSky.value = mirrorSky(sky);

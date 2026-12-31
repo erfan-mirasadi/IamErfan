@@ -21,6 +21,8 @@ export const CAR_SHAPE = {
 };
 export const CAR_GOLD_URL = `/textures/pontiac-gold.webp?v=${pontiac.version}`;
 export const CAR_LAMPS_URL = `/textures/pontiac-lamps.webp?v=${pontiac.version}`;
+// the seams between its panels and the shadows in its folds, where the points of the paint say
+export const CAR_BODY_URL = `/textures/pontiac-body.webp?v=${pontiac.version}`;
 // what it takes away from the floor: sun above sky (scripts/pontiac/shade.py)
 export const CAR_SHADE_URL = "/textures/pontiac-shade.webp";
 // what its paint mirrors, day above night (scripts/pontiac/around.mjs)
@@ -69,7 +71,7 @@ export const SCENE_PRELOADS = [
   CAR_SHAPE.geometry,
 ].map((href) => ({ href, as: "fetch", crossOrigin: "anonymous" }));
 // three's image loaders read these through an <img crossorigin="anonymous">
-for (const href of [ENV_MAP_URL, CAR_GOLD_URL, CAR_LAMPS_URL, CAR_SHADE_URL, CAR_AROUND_URL, ...Object.values(ROOM_VIEW_URLS)]) {
+for (const href of [ENV_MAP_URL, CAR_GOLD_URL, CAR_LAMPS_URL, CAR_BODY_URL, CAR_SHADE_URL, CAR_AROUND_URL, ...Object.values(ROOM_VIEW_URLS)]) {
   SCENE_PRELOADS.push({ href, as: "image", crossOrigin: "anonymous" });
 }
 

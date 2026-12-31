@@ -8,6 +8,7 @@ export const carUniforms = {
   uAroundNight: { value: null },
   uCarShade: { value: null }, // what it takes away from the floor, see carGround.js
   uGold: { value: null },
+  uCarBody: { value: null }, // the seams and folds of the paint
   uLamps: { value: null },
   uLampSight: { value: new Vector3() },
   uEye: { value: new Vector3() }, // the camera, in house coordinates

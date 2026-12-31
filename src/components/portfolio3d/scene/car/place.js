@@ -10,15 +10,15 @@ export const fromCar = (x, y, z) => [CAR.x - z * METER, YARD_FLOOR + (y + LIFT) 
 
 // where they were photographed from (scripts/pontiac/lamps.py)
 export const LAMP_SIGHT = [2.84, 0.64, -0.656];
-// middle of every headlight in meters of the car (scripts/pontiac/parts.py)
+// middle of every headlight in meters of the car: the glass of the model (scripts/pontiac/model.py)
 export const LAMPS = [
-  [0.885, 0.585, -0.469],
-  [0.847, 0.585, -0.65],
-  [0.885, 0.585, 0.469],
-  [0.847, 0.585, 0.65],
+  [0.785, 0.5975, -0.4545],
+  [0.785, 0.5955, -0.6205],
+  [0.785, 0.5975, 0.4545],
+  [0.785, 0.5955, 0.6205],
 ];
 // the tires in meters: the upright line they are steered on (from the middle of the car), how much
 // further out their middle is, radius, half their width. And how far the front ones are steered to the
-// right of the car (scripts/pontiac/parts.py)
-export const TIRE = { pin: 0.712, out: 0.023, radius: 0.35, half: 0.146 };
+// right of the car (scripts/pontiac/model.py). The rear ones are a little taller than the front ones
+export const TIRE = { pin: 0.712, out: 0.0735, radius: 0.3545, half: 0.1385, rear: 2.7605 };
 export const STEER = (26 * Math.PI) / 180;

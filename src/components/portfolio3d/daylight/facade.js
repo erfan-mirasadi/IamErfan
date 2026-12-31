@@ -223,10 +223,30 @@ export const facadeHead = /* glsl */ `
     }
     return mix( light, 1.0, uFacadeNight );
   }
+  float speck( vec2 p ) {
+    vec2 i = floor( p );
+    vec2 f = p - i;
+    f *= f * ( 3.0 - 2.0 * f );
+    vec4 at = vec4( i, i + 1.0 );
+    vec4 h = fract( sin( at.xzxz * 127.1 + at.yyww * 311.7 ) * 43758.5453 );
+    return mix( mix( h.x, h.y, f.x ), mix( h.z, h.w, f.x ), f.y );
+  }
+  // In the shade of the house next door a tall tree lets a few beams through: soft spots of warm light
+  // that stand still on the floor and on the car, long ones, because the sun is low. They end a step
+  // before the wall: it keeps its plain shade
+  #define LEAF_GAPS 0.85
+  float dappledSun( vec3 p ) {
+    float open = yardSun( p );
+    if ( open > 0.99 || uFacadeNight > 0.99 ) return open;
+    vec3 right = normalize( vec3( OUTSIDE_SUN.z, 0.0, - OUTSIDE_SUN.x ) );
+    vec2 at = vec2( dot( p, right ), dot( p, cross( OUTSIDE_SUN, right ) ) );
+    float gaps = smoothstep( 0.5, 0.7, 0.7 * speck( at * 1.5 ) + 0.3 * speck( at * 4.1 + 7.0 ) );
+    return max( open, LEAF_GAPS * gaps * smoothstep( WALL_Z + 0.2, WALL_Z + 1.6, p.z ) * ( 1.0 - uFacadeNight ) );
+  }
   // palm leaves between the sun and the terrace, moving in the wind. The wall stays clear of them
   float leafLight( vec3 p ) {
     vec2 at = alongSun( p, WALL_Z );
-    float light = yardSun( p );
+    float light = dappledSun( p );
     if ( light < 0.01 ) return 0.0;
     light *= palmSun( p );
     if ( p.z < WALL_Z + 0.11 ) light *= smoothstep( 5.1, 5.0, p.y ); // the shadow of the roof edge
@@ -238,8 +258,8 @@ export const facadeHead = /* glsl */ `
     return light;
   }
 
-  #define SUN_ON_FLOOR( p ) yardSun( p )
-  #define SUN_ON_CAR yardSun( vPlace )
+  #define SUN_ON_FLOOR( p ) dappledSun( p )
+  #define SUN_ON_CAR dappledSun( vPlace )
 
   float portalLight( vec3 p ) {
     float reach = length( alongSun( p, RIM_Z ) - PORTAL );

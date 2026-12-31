@@ -76,14 +76,14 @@ for k, part in enumerate(json.loads((work / "car.json").read_text())):
     scene.collection.objects.link(thing)
 # the model has no inside, and nothing that the visitor never sees: the floor feels that anyway
 solid = material("solid", 0.0)
-for size, at in (((3.9, 1.15, 0.2), (-1.35, 0, 0.32)), ((4.55, 1.6, 0.34), (-1.5, 0, 0.5)), ((1.7, 1.2, 0.45), (-1.8, 0, 0.85))):
+for size, at in (((3.9, 1.15, 0.2), (-1.35, 0, 0.32)), ((4.7, 1.6, 0.34), (-1.56, 0, 0.5)), ((1.7, 1.2, 0.45), (-1.8, 0, 0.85))):
     bpy.ops.mesh.primitive_cube_add(size=1, location=at, scale=size)
     bpy.context.object.data.materials.append(solid)
-for x, side in ((0, 1), (0, -1), (-2.748, 1), (-2.748, -1)):  # TIRE and STEER in place.js
+for x, side in ((0, 1), (0, -1), (-2.7605, 1), (-2.7605, -1)):  # TIRE and STEER in place.js
     turn = 0 if x else np.radians(26)
-    out = side * 0.023
+    out = side * 0.0735
     bpy.ops.mesh.primitive_cylinder_add(
-        radius=0.348, depth=0.27, vertices=96, rotation=(np.pi / 2, 0, turn), location=(x - out * np.sin(turn), side * 0.712 + out * np.cos(turn), 0.306)
+        radius=0.352, depth=0.27, vertices=96, rotation=(np.pi / 2, 0, turn), location=(x - out * np.sin(turn), side * 0.712 + out * np.cos(turn), 0.308)
     )
     bpy.context.object.data.materials.append(solid)
 for thing in bpy.data.objects:

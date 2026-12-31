@@ -12,7 +12,7 @@ const toTire = /* glsl */ `
   vec2 toTire( vec2 at ) {
     float side = at.y < 0.0 ? - 1.0 : 1.0;
     at.y -= side * ${TIRE.pin};
-    at = at.x < - 1.4 ? vec2( at.x + 2.748, at.y ) : ${steer} * at;
+    at = at.x < - 1.4 ? vec2( at.x + ${TIRE.rear}, at.y ) : ${steer} * at;
     return vec2( at.x, at.y - side * ${TIRE.out} );
   }
 `;

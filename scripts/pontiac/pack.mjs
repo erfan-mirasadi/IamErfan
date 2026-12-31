@@ -10,7 +10,9 @@
  * src/components/portfolio3d/scene/car/pontiac.data.json
  *
  * With --wheels the work dir only holds the wheels (wheels.py): they replace those of the car that is
- * in the repo already, everything else on it stays as it is.
+ * in the repo already, everything else on it stays as it is. With --model it holds the body an artist
+ * built (model.py): its paint brings a picture of its seams and soft shadows along (body.png) and stays
+ * as it is. Of the car in the repo the cabin stays, the artist's is empty, and the picture of the headlights.
  */
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -25,13 +27,14 @@ import { MeshBVH, SAH } from "three-mesh-bvh";
 
 const [work, repo, only] = process.argv.slice(2);
 const onlyWheels = only === "--wheels";
+const onlyModel = only === "--model";
 const plan = JSON.parse(readFileSync(join(work, "pontiac.json")));
 const raw = readFileSync(join(work, "pontiac.bin"));
 
 // the number every material has in the shader (scene/car/carShader.js), and how many millimeters
 // its shape may move. 0: built with as few triangles as it needs, all of them stay
 const KINDS = {
-  paint: [0, 0.24], nose: [0, 0], chrome: [4, 0], stripe: [6, 0], satin: [1, 0.6], black: [2, 1.2], bucket: [3, 0.5], mesh: [3, 0.15], steel: [4, 0.35], rim: [5, 0.4],
+  paint: [0, 0.24], nose: [0, 0], chrome: [4, 0], stripe: [6, 0], bezel: [6, 0], satin: [1, 0.6], black: [2, 1.2], bucket: [3, 0.5], mesh: [3, 0.15], steel: [4, 0.35], rim: [5, 0.4],
   line: [6, 0.3], rubber: [7, 1.3], red: [8, 0], amber: [9, 0.4], cabin: [10, 8], glass: [11, 0.5], lens: [12, 0.3],
 };
 const GROUND = -44; // millimeters: the floor under the tires
@@ -105,13 +108,16 @@ function simplify(position, normal, index, error, light, shift) {
   return new Uint32Array(out);
 }
 
-const parts = Object.entries(plan).map(([name, { points, triangles, at, across }]) => {
+const parts = Object.entries(plan).map(([name, { points, triangles, at, across, mapped }]) => {
   const floats = (from) => new Float32Array(raw.buffer.slice(raw.byteOffset + from, raw.byteOffset + from + points * 12));
   const position = floats(at);
   const normal = floats(at + points * 12);
   const from = raw.byteOffset + at + points * 24;
   const index = new Uint32Array(raw.buffer.slice(from, from + triangles * 12));
   const [kind, error] = KINDS[name];
+  // where every point lies in the picture of the paint
+  const uv = mapped ? new Float32Array(raw.buffer.slice(from + triangles * 12, from + triangles * 12 + points * 8)) : undefined;
+  if (uv) return { name, kind, position, normal, index, uv };
   if (!error) {
     // the gold lines know how far across every point is
     const side = across ? new Float32Array(raw.buffer.slice(from + triangles * 12, from + triangles * 12 + points * 4)) : undefined;
@@ -127,10 +133,11 @@ const io = new NodeIO().registerExtensions([KHRDracoMeshCompression]).registerDe
   "draco3d.decoder": await draco3d.createDecoderModule(),
 });
 
-// ---------- the finished car, without its wheels ----------
+// ---------- the finished car: without its wheels, or only its cabin ----------
 // everything that is this near to an axle and stands outside, steered or not
 const WHEEL = { axle: 299, reach: 368, from: 430, kinds: [1, 2, 3, 4, 5, 6, 7, 8] };
-if (onlyWheels) {
+const CABIN = 10;
+if (onlyWheels || onlyModel) {
   const json = JSON.parse(readFileSync(join(repo, "public/models/pontiac.json")));
   const file = await io.readJSON({ json, resources: { "pontiac.bin": new Uint8Array(readFileSync(join(repo, "public/models/pontiac.bin"))) } });
   for (const node of file.getRoot().listNodes()) {
@@ -139,19 +146,22 @@ if (onlyWheels) {
     const array = (name) => piece.getAttribute(name).getArray();
     const position = Float32Array.from(array("POSITION"), (v) => v * 1000);
     const [normal, light] = [Float32Array.from(array("NORMAL")), Uint8Array.from(array("COLOR_0"))];
-    const wheel = Array.from({ length: position.length / 3 }, (_, v) => {
+    const uv = piece.getAttribute("TEXCOORD_0") && Float32Array.from(array("TEXCOORD_0"));
+    const kind = (v) => Math.round(light[v * 4 + 2] / 20);
+    const leaves = Array.from({ length: position.length / 3 }, (_, v) => {
+      if (onlyModel) return kind(v) !== CABIN;
       const [x, y, z] = position.subarray(v * 3, v * 3 + 3);
       const far = Math.hypot(x > -1400 ? x : x + 2748, y - WHEEL.axle);
-      return far < WHEEL.reach && Math.abs(z) > WHEEL.from && WHEEL.kinds.includes(Math.round(light[v * 4 + 2] / 20));
+      return far < WHEEL.reach && Math.abs(z) > WHEEL.from && WHEEL.kinds.includes(kind(v));
     });
     const index = [];
     const gone = {};
     const all = piece.getIndices().getArray();
     for (let t = 0; t < all.length; t += 3)
-      if (!(wheel[all[t]] && wheel[all[t + 1]] && wheel[all[t + 2]])) index.push(all[t], all[t + 1], all[t + 2]);
-      else gone[Math.round(light[all[t] * 4 + 2] / 20)] = (gone[Math.round(light[all[t] * 4 + 2] / 20)] ?? 0) + 1;
-    if (group === "body") console.log("old wheels, triangles of every material:", gone);
-    parts.push({ name: group, finished: true, position, normal, light, index: new Uint32Array(index) });
+      if (!(leaves[all[t]] && leaves[all[t + 1]] && leaves[all[t + 2]])) index.push(all[t], all[t + 1], all[t + 2]);
+      else gone[kind(all[t])] = (gone[kind(all[t])] ?? 0) + 1;
+    if (group === "body") console.log("left behind, triangles of every material:", gone);
+    if (index.length) parts.push({ name: group, finished: true, position, normal, light, uv, index: new Uint32Array(index) });
   }
 }
 
@@ -287,17 +297,19 @@ for (const part of parts) {
   };
   const [position, normal] = [pick(part.position), pick(part.normal)];
   if (part.side) part.side = pick(part.side, 1);
-  (groups[part.name] ?? groups.body).push({ ...part, position, normal, light: part.finished ? pick(part.light, 4) : light(position, normal, count), index: part.kept, count });
+  (groups[part.name] ?? groups.body).push({ ...part, position, normal, uv: part.uv && pick(part.uv, 2), light: part.finished ? pick(part.light, 4) : light(position, normal, count), index: part.kept, count });
   console.log(part.name.padEnd(8), String(part.index.length / 3).padStart(7), "->", part.kept.length / 3, "triangles", count, "points");
 }
 for (const [name, list] of Object.entries(groups)) {
   const count = list.reduce((sum, part) => sum + part.count, 0);
   const [position, normal, color, index] = [new Float32Array(count * 3), new Float32Array(count * 3), new Uint8Array(count * 4), []];
+  const uv = list.some((part) => part.uv) && new Float32Array(count * 2);
   let first = 0;
   for (const part of list) {
     position.set(part.position.map((v) => v / 1000), first * 3); // meters
     normal.set(part.normal, first * 3);
     color.set(part.light, first * 4);
+    if (part.uv) uv.set(part.uv, first * 2);
     if (!part.finished) for (let i = 0; i < part.count; i++) color[(first + i) * 4 + 2] = part.kind * 20;
     if (part.side) part.side.forEach((v, i) => (color[(first + i) * 4 + 3] = v * 204));
     for (const v of part.index) index.push(v + first);
@@ -310,13 +322,14 @@ for (const [name, list] of Object.entries(groups)) {
     .setAttribute("POSITION", accessor("VEC3", position))
     .setAttribute("NORMAL", accessor("VEC3", normal))
     .setAttribute("COLOR_0", accessor("VEC4", color).setNormalized(true));
+  if (uv) primitive.setAttribute("TEXCOORD_0", accessor("VEC2", uv));
   scene.addChild(document.createNode(`pontiac-${name}`).setMesh(document.createMesh(name).addPrimitive(primitive)));
 }
 document.createExtension(KHRDracoMeshCompression).setRequired(true).setEncoderOptions({
   method: KHRDracoMeshCompression.EncoderMethod.EDGEBREAKER,
   encodeSpeed: 0,
   decodeSpeed: 3,
-  quantizationBits: { POSITION: 14, NORMAL: 11, COLOR: 6 },
+  quantizationBits: { POSITION: 14, NORMAL: 11, COLOR: 6, TEX_COORD: 12 },
 });
 const { json, resources } = await io.writeJSON(document, { basename: "pontiac" });
 const [geometry] = Object.values(resources);
@@ -325,8 +338,8 @@ const description = JSON.stringify(json);
 writeFileSync(join(repo, "public/models/pontiac.json"), description);
 writeFileSync(join(repo, "public/models/pontiac.bin"), geometry);
 
-const save = async (picture, path) => {
-  if (!onlyWheels) writeFileSync(path, await picture());
+const save = async (picture, path, kept = onlyWheels) => {
+  if (!kept) writeFileSync(path, await picture());
   return readFileSync(path);
 };
 // the gold on top: distances, so it may be small and stays sharp
@@ -335,9 +348,11 @@ const gold = await save(
   join(repo, "public/textures/pontiac-gold.webp"),
 );
 // the headlights (lamps.py)
-const lamps = await save(() => sharp(join(work, "lamps.png")).webp({ quality: 80, effort: 6 }).toBuffer(), join(repo, "public/textures/pontiac-lamps.webp"));
+const lamps = await save(() => sharp(join(work, "lamps.png")).webp({ quality: 80, effort: 6 }).toBuffer(), join(repo, "public/textures/pontiac-lamps.webp"), onlyWheels || onlyModel);
+// the seams between the panels of the body and the soft shadows in its folds (model.py)
+const body = await save(() => sharp(join(work, "body.png")).greyscale().webp({ quality: 80, effort: 6 }).toBuffer(), join(repo, "public/textures/pontiac-body.webp"), !onlyModel);
 
-const hash = createHash("sha1").update(description).update(geometry).update(gold).update(lamps).digest("hex").slice(0, 10);
+const hash = createHash("sha1").update(description).update(geometry).update(gold).update(lamps).update(body).digest("hex").slice(0, 10);
 mkdirSync(join(repo, "src/components/portfolio3d/scene/car"), { recursive: true });
 writeFileSync(join(repo, "src/components/portfolio3d/scene/car/pontiac.data.json"), JSON.stringify({ version: hash, bytes: geometry.length }));
 console.log(`pontiac.bin ${(geometry.length / 1024).toFixed(0)} KB, gold ${(gold.length / 1024).toFixed(0)} KB`);
