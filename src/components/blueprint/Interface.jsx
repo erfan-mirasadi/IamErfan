@@ -347,7 +347,7 @@ export default function Interface({ drawing, activeStep, ready, failed, sizes })
           <i />
           <i />
           <i />
-          <span>touch</span>
+          <span>play</span>
         </div>
       )}
       {phase === "lines" && <Painting />}

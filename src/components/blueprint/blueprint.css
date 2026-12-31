@@ -237,17 +237,17 @@
 .bp-answers[data-around="true"] i:nth-child(4) { --turn: 118deg; --late: 0.3s; }
 .bp-answers[data-around="true"] i:nth-child(5) { --turn: 90deg; --late: 0.36s; width: calc(10px + 1.3vmin); }
 .bp-answers[data-around="true"] i:nth-child(6) { --turn: 62deg; --late: 0.42s; }
-.bp-answers[data-around="true"] span { left: auto; right: calc(24px + var(--far) * 0.6); bottom: calc(18px + var(--far) * 0.9); }
 .bp-answers span {
+  display: none;
   position: absolute;
-  left: 25px;
-  bottom: 17px;
+  right: calc(24px + var(--far) * 0.6);
+  bottom: calc(18px + var(--far) * 0.9);
   font-size: 12px;
   font-weight: 600;
   line-height: 1;
   text-shadow: var(--halo);
 }
-.bp-answers[data-first="false"] span { display: none; }
+.bp-answers[data-around="true"] span { display: block; }
 .bp-answers[data-on="true"] i { animation: bp-tink 3s var(--late) var(--ease) both; }
 .bp-answers[data-on="true"] span { animation: bp-word 3s 0.2s ease both; }
 @keyframes bp-tink {

@@ -5,8 +5,7 @@ import { look } from "./state";
 // Some things in the house answer to a touch. What gives them away is a mark of the same pen that
 // drew the house: three short strokes, like the ones around a bell in a drawing. It only comes when
 // the visitor stands still, for one thing at a time, and never again for a thing they have touched.
-// Until the first touch there is a word beside it. The strings of the open tar have the same strokes on
-// both sides.
+// The strings of the open tar have the same strokes on both sides, and a word beside them.
 const STILL = 1000; // ms without scrolling before the first one
 const STAY = 3000; // as long as the strokes in blueprint.css
 const PAUSE = 1700;
@@ -15,7 +14,7 @@ const TOP = 24;
 const CORNER = 170; // px: the plan of the house on the right, the buttons above
 const APART = 95; // px from the name of something that can be opened
 
-const STRINGS = { what: "tar", at: null, word: "play" };
+const STRINGS = { what: "tar", at: null };
 
 const _spot = new Vector3();
 const mark = { sign: null, until: 0, next: 0, last: -1, movedAt: 0, place: 0 };
@@ -79,9 +78,6 @@ export function showAnswers({ free, play, place, night, hovered, camera, size, n
   }
   el.style.transform = `translate3d(${spot[0].toFixed(1)}px, ${spot[1].toFixed(1)}px, 0)`;
   if (el.dataset.on !== "true") {
-    const { word } = mark.sign;
-    el.querySelector("span").textContent = word ?? "touch";
-    el.dataset.first = Boolean(word) || known.size === 0;
     el.dataset.around = mark.sign === STRINGS;
     el.dataset.on = "true";
   }
