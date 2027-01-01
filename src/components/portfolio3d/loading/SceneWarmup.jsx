@@ -42,11 +42,11 @@ export function compileQuietly(gl, object, camera, scene = null) {
  * Runs once the shape of the house is there, while the Loader still covers the canvas:
  * 1. compiles every shader (in parallel where KHR_parallel_shader_compile exists)
  * 2. uploads the small stand-ins of all textures to the GPU
- * 3. starts the render loop (onWarm) and reveals the drawing of the house (onReady) only
+ * 3. starts the render loop (onWarm) and says that the house can open (loadingProgress.ready) only
  *    after real frames were drawn, never a black canvas or a frozen first frame
  * 4. hands the real pictures to the GPU as they arrive, a few per frame
  */
-export default function SceneWarmup({ onWarm, onReady }) {
+export default function SceneWarmup({ onWarm }) {
   const get = useThree((state) => state.get);
   const framesRef = useRef(-1); // -1 = still warming up
 
@@ -111,7 +111,6 @@ export default function SceneWarmup({ onWarm, onReady }) {
     if (framesRef.current === FRAMES_BEFORE_REVEAL) {
       loadingProgress.ready = true;
       earlyShaders().then((stage) => stage?.traverse(({ material }) => material?.dispose())); // the real things hold them now
-      onReady?.();
     }
   });
 

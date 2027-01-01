@@ -33,6 +33,18 @@ export const viewport = {
   themeColor: "#38373a",
 };
 
+// A script that got lost on a weak connection is asked for again, and nobody else hears that it failed:
+// React would give up and leave one line of error on an empty page, where the loading screen stood
+const ASK_AGAIN = `addEventListener("error", (event) => {
+  const lost = event.target;
+  if (!lost.src?.includes("/_next/")) return;
+  event.stopImmediatePropagation();
+  const script = document.createElement("script");
+  script.src = lost.getAttribute("src");
+  script.dataset.tries = Number(lost.dataset.tries ?? 0) + 1;
+  setTimeout(() => document.head.append(script), Math.min(500 * 2 ** script.dataset.tries, 8000));
+}, true)`;
+
 export default function RootLayout({ children }) {
   // the font of the big titles and the loading screen, fetched right away
   preload("/fonts/anybody-latin.woff2", {
@@ -44,6 +56,7 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <head>
+        <script dangerouslySetInnerHTML={{ __html: ASK_AGAIN }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }} />
       </head>
       <body>

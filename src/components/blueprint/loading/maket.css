@@ -1,0 +1,65 @@
+/* Written by scripts/maket/pack.mjs: the pictures of the miniature, where its lamps are, and with which percent they go on */
+.maket {
+  --high: 0.56;
+  --first: url("data:image/avif;base64,AAAAHGZ0eXBhdmlmAAAAAG1pZjFhdmlmbWlhZgAAAXBtZXRhAAAAAAAAACFoZGxyAAAAAAAAAABwaWN0AAAAAAAAAAAAAAAAAAAAAA5waXRtAAAAAAABAAAANGlsb2MAAAAAREAAAgABAAAAAAGUAAEAAAAAAAAD9wACAAAAAAWLAAEAAAAAAAAALAAAADhpaW5mAAAAAAACAAAAFWluZmUCAAAAAAEAAGF2MDEAAAAAFWluZmUCAAAAAAIAAGF2MDEAAAAAr2lwcnAAAACKaXBjbwAAAAxhdjFDgSACAAAAABRpc3BlAAAAAAAAAUAAAACzAAAAEHBpeGkAAAAAAwgICAAAAAxhdjFDgQAcAAAAAA5waXhpAAAAAAEIAAAAOGF1eEMAAAAAdXJuOm1wZWc6bXBlZ0I6Y2ljcDpzeXN0ZW1zOmF1eGlsaWFyeTphbHBoYQAAAAAdaXBtYQAAAAAAAAACAAEDgQIDAAIEhAIFhgAAABppcmVmAAAAAAAAAA5hdXhsAAIAAQABAAAEK21kYXQSAAoJOCHn9lygIaDSMucHRoygCJgpQssAAIkC0X50KXyIpoiRnJv4qqF44lOnS0sU00EwlRYgWfLdG7xNcO/KB5K6GyfcCb1wGYQYIwYY25teINdjSVMYLGAvvIYroaz7V9aEYkyBnkG+4uyN53XWbN1dclw7IwSwkMLt2Dxcy6BMYUd5SUW25KL+GDy9ksPakPEhjKZkaAme1oA9mhIPqDcZywb5Fd+4OYu28mEbFBPaKPBHGxjPEKNscriYst6QMFHfkqxMmI3JsD8+N9i7y3HIc57W3YZErRC/em0kEGqNhmodKRPrum4M/pgC8Y6kWWeOdLpP8hoj8Laik9RncLpbCnjbTH5DE4k5Cnom/vogZUyUESTJMzyLMHy/mpr1FPQp4zJNMpzQXRP1xn+koegOHsdWoGnULc0gCodvzBLkbRs00gUo0AA1S/fSTtBm70xB/qpALXys3AngrauAJ9gZH95WtKy8Mt/oTAnaBDNoifLrkZlrXdqe6vVarIqy+rvGq2zhfdAAWFb3Jbq1+atHVMg/G1IP9XU7Qy2A5FYknmOsY3s0z0PXq9ZAZbf+UKpAzoiwKhkJrXfKR2G+xyx8hjDlEWKhbF7FqJDnRADISPR+PdXIlRSkNh3cbO4bgXW82LCtZH/sx65wjs7QCa2nGmtTu1MqmkiQbL98I8UmjUOQ4KXOEldf4zfcRBhUzT/gUmZ0qbBEsYgEg/xhzhxGWkpXJF3JrtgtBC3NTqbBlVnnf58MideLMv1pCmE1idIEN76mwRgAnbflGQiD4MTKKpPmbjHnz9j+lPJSKand1a1aDBNtIX0W0ASZrSOUadyLyUR0dS+bUIqHU9pY3+LXaxVh7iL7GcJ22kjAjA2k4kYgaIjThCZhLoCjVIs7LHQ3GcmJAPwT/V6D04BvNkjsw3S7xy7g/uOLSB4nzHVwwkPFk7hSsQwF4HciTl5paKQmdym5csDPUgEKWfHcHMP1YZ4uDPcqeDC57/ksz5fVG5cRpcRhFvJAmdk/PxjInJA3ROdGQag2YS63+mKJ446cm0FSv2vhmmFrXvZE+PQIfMu/nT5DbX/angad20TJQLwA+qQ3QsAvfN43IOpzNSaeV0mptKoVsRN/qNnUu71ufo7LWcdHg67aKxVxdmvZ9LL07jmjwbSQ1Nt6Mr+Fl01qftLpTNpr18LTzXwh5F+hxgaIPn3LhtbzEVY6Fo2rY9ktzL86/dNofuh1DVPD73XRLDApAYeb9jyngdk6dZWLnYOykf3lQ4b1rvgFunH+9Pgp3wW8XvQPKpIndu9WfR032UBhobwCktffC2l6YMZ6p9zrCsihGz5Ys1u/A4iAAsR3H2J0EgAKBhgh5/ZcqjIgGhKAAAIgAAUScVwFbzwEAP2+UY4FAP2+UYrYAphWCsA=");
+  --off: url("/maket/wide-off.webp");
+  --on: url("/maket/wide-on.webp");
+  @supports (background: image-set(url("x") type("image/avif"))) {
+    --off: image-set(url("/maket/wide-off.avif") type("image/avif"), url("/maket/wide-off.webp") type("image/webp"));
+    --on: image-set(url("/maket/wide-on.avif") type("image/avif"), url("/maket/wide-on.webp") type("image/webp"));
+  }
+}
+.maket i:nth-child(1) { left: -6.19%; top: 37.53%; width: 41.09%; height: 46.75%; background-position: -10.5% 70.48%; background-size: 243.36% 213.89%; }
+.maket i:nth-child(2) { left: 22.29%; top: 37.1%; width: 29.82%; height: 42.21%; background-position: 31.76% 64.19%; background-size: 335.37% 236.92%; }
+.maket i:nth-child(3) { left: 17.94%; top: 61.86%; width: 31.27%; height: 37.01%; background-position: 26.1% 98.21%; background-size: 319.77% 270.18%; }
+.maket i:nth-child(4) { left: 35.41%; top: 24.36%; width: 16.73%; height: 31.17%; background-position: 42.52% 35.39%; background-size: 597.83% 320.83%; }
+.maket i:nth-child(5) { left: 41.45%; top: 35.3%; width: 23.27%; height: 31.17%; background-position: 54.03% 51.28%; background-size: 429.69% 320.83%; }
+.maket i:nth-child(6) { left: 43.98%; top: 44.07%; width: 29.45%; height: 42.21%; background-position: 62.35% 76.26%; background-size: 339.51% 236.92%; }
+.maket i:nth-child(7) { left: 42.09%; top: 15.88%; width: 23.27%; height: 31.17%; background-position: 54.86% 23.07%; background-size: 429.69% 320.83%; }
+.maket i:nth-child(8) { left: 54.81%; top: 10.24%; width: 23.64%; height: 31.17%; background-position: 71.77% 14.87%; background-size: 423.08% 320.83%; }
+.maket i:nth-child(9) { left: 60.91%; top: 40.48%; width: 23.64%; height: 35.71%; background-position: 79.76% 62.98%; background-size: 423.08% 280%; }
+.maket i:nth-child(10) { left: 65.54%; top: 9.5%; width: 23.64%; height: 31.17%; background-position: 85.82% 13.8%; background-size: 423.08% 320.83%; }
+.maket i:nth-child(11) { left: 72.49%; top: 36.46%; width: 17.45%; height: 26.62%; background-position: 87.82% 49.68%; background-size: 572.92% 375.61%; }
+.maket i:nth-child(12) { left: 74.29%; top: 22.12%; width: 17.45%; height: 26.62%; background-position: 90% 30.15%; background-size: 572.92% 375.61%; }
+.maket i:nth-child(13) { left: 75.92%; top: 26.6%; width: 13.09%; height: 21.43%; background-position: 87.36% 33.85%; background-size: 763.89% 466.67%; }
+.maket i:nth-child(14) { left: 38.36%; top: 31.82%; width: 16.36%; height: 23.38%; background-position: 45.87% 41.53%; background-size: 611.11% 427.78%; }
+@media (max-aspect-ratio: 4 / 5) {
+  .maket {
+    --high: 1.4;
+    --first: url("data:image/avif;base64,AAAAHGZ0eXBhdmlmAAAAAG1pZjFhdmlmbWlhZgAAAXBtZXRhAAAAAAAAACFoZGxyAAAAAAAAAABwaWN0AAAAAAAAAAAAAAAAAAAAAA5waXRtAAAAAAABAAAANGlsb2MAAAAAREAAAgABAAAAAAGUAAEAAAAAAAAD5QACAAAAAAV5AAEAAAAAAAAAIAAAADhpaW5mAAAAAAACAAAAFWluZmUCAAAAAAEAAGF2MDEAAAAAFWluZmUCAAAAAAIAAGF2MDEAAAAAr2lwcnAAAACKaXBjbwAAAAxhdjFDgSACAAAAABRpc3BlAAAAAAAAALQAAAD8AAAAEHBpeGkAAAAAAwgICAAAAAxhdjFDgQAcAAAAAA5waXhpAAAAAAEIAAAAOGF1eEMAAAAAdXJuOm1wZWc6bXBlZ0I6Y2ljcDpzeXN0ZW1zOmF1eGlsaWFyeTphbHBoYQAAAAAdaXBtYQAAAAAAAAACAAEDgQIDAAIEhAIFhgAAABppcmVmAAAAAAAAAA5hdXhsAAIAAQABAAAEDW1kYXQSAAoJOB3s/vlAQ0GkMtUHRTKAFICkCwwAEgLRfnwKNFZq3DFt7tBy/MRwrH7DonGCAAd6azT7C98yHNREsb/qNbidHcD4trTp0Bo3+94zhyUipQHxWPaKri7EeH2AQ/fK6Y5T02FRRxWqOyXnjwEMm21Gk0I7xKaSH/ZGXmLMr7NYqQugJOkLm79EIQIu+OS0BFpauLSjun0zaoEaO1w/9+cddgvcGJBDjrYr7aUbznjv2xDSbl3oRMfEfkSZlR1ubFWZdMbslswu6UFhJej1FWLRiX5jNH6UmCLhBJA6CMlP/mD9r1TipQ3gmVla2RQToIQkYFCZxEEU79usAf0jvtyBBtMFh+SUz6c7x6A7pCU1mBqSdk9UwX6U5puZR3w5anHihMHVUxUDcS/ced4eSXDze95ovB4DlbXnCcFTEs0Re9gx7TMhx22UIlROrayaIN7MNnk1qgxMHzNOjRF0tEUYRv0vGIVUy1GroqIuljlUAqq+xQiwNPopu56amwvESN1h6JHIPf184OegFOUpoYcBu9X3FwIvke4X11PlCE+HowoedsQDwcZQTTFVW+BN8/RYe7+UrCPuSE2/onaEn9Lp063rc9zGSStYcAzKKVE7NnqSw42CwpK7H8aueI/9nRkN85Nu4eBERjHN5lDZ9JmKsO+NPPC0o8yhmQveFBw5XvMRkPiC2to+l8v9uPmyOw26p3Ui4Zu0RhQoJOK+/ag7f/gcAOxszhX0Q8X4/Sp1E/lXEf3Jb8+KoY6S8SLsULQKuvS8PVU0Dz+aI5s4LggmI27jsff33kUQFeizfwnQXBrUxRFOfFwq42BEpsabXEF6682X7N9519NJVCPHJ6U3Suh2vjaqe1GCuo1vzv1WKHd0od1EjV21w8gVblSSg2dAIohgkZZClp9wU92Z65tU3TUK+o/biLBngPduh5e5dOOOHBtd1Kjdc9jJor867hAgt6XEFew8b62qn4rUV9KgoCZfPtdo6E47/qdRFSDCBasM94IE1q3iGBt5TFYfjmwoz9FRrJzbSvQu51Qj1OCG+IjmCWrpgweE/xXW1sqYGH3O6uC/s6q/yIyPHy98TR1UzbQhhSjLS4iywuxqJDtF8GOv1msKvw1fZ+sT4yoEWWrkUF748PeroIedO+7Y7oO1vYHlthFCtBN9ohattVURgqs2GRPYi8IjIR65ldN+8oeCTsHYVNPRJTNJKeVGNSoHJIukvZLa+2Va/QpFkETzj4zv7CHbS2UgCkfD8a5cKbKw6sOyjUwpEkr2pB+wShSU2TTs6yz7ATgf9E2cIOcGk3a4xBrtUQEgUjMR6umSsRqYEgAKBhgd7P75VDIUFEoAAAiAAAUScVwFbzgScVwFbzg=");
+    --off: url("/maket/tall-off.webp");
+    --on: url("/maket/tall-on.webp");
+    @supports (background: image-set(url("x") type("image/avif"))) {
+      --off: image-set(url("/maket/tall-off.avif") type("image/avif"), url("/maket/tall-off.webp") type("image/webp"));
+      --on: image-set(url("/maket/tall-on.avif") type("image/avif"), url("/maket/tall-on.webp") type("image/webp"));
+    }
+  }
+  .maket i:nth-child(1) { left: -1.47%; top: 60.02%; width: 41.29%; height: 33.18%; background-position: -2.51% 89.83%; background-size: 242.19% 301.39%; }
+  .maket i:nth-child(2) { left: 16.86%; top: 45.67%; width: 51.61%; height: 27.65%; background-position: 34.84% 63.13%; background-size: 193.75% 361.67%; }
+  .maket i:nth-child(3) { left: 44.3%; top: 54.51%; width: 33.55%; height: 34.1%; background-position: 66.67% 82.72%; background-size: 298.08% 293.24%; }
+  .maket i:nth-child(4) { left: 17.46%; top: 36.9%; width: 28.39%; height: 20.28%; background-position: 24.38% 46.28%; background-size: 352.27% 493.18%; }
+  .maket i:nth-child(5) { left: 33.8%; top: 34.44%; width: 34.84%; height: 23.04%; background-position: 51.87% 44.75%; background-size: 287.04% 434%; }
+  .maket i:nth-child(6) { left: 54.99%; top: 32.1%; width: 40%; height: 30.41%; background-position: 91.65% 46.13%; background-size: 250% 328.79%; }
+  .maket i:nth-child(7) { left: 18.77%; top: 23.8%; width: 29.68%; height: 25.81%; background-position: 26.69% 32.08%; background-size: 336.96% 387.5%; }
+  .maket i:nth-child(8) { left: 25.7%; top: 12.63%; width: 32.26%; height: 25.81%; background-position: 37.94% 17.03%; background-size: 310% 387.5%; }
+  .maket i:nth-child(9) { left: 63.4%; top: 22.73%; width: 34.84%; height: 25.81%; background-position: 97.29% 30.63%; background-size: 287.04% 387.5%; }
+  .maket i:nth-child(10) { left: 36.1%; top: 6.37%; width: 33.55%; height: 23.04%; background-position: 54.33% 8.28%; background-size: 298.08% 434%; }
+  .maket i:nth-child(11) { left: 66.86%; top: 16.58%; width: 28.39%; height: 19.35%; background-position: 93.37% 20.56%; background-size: 352.27% 516.67%; }
+  .maket i:nth-child(12) { left: 56.6%; top: 8.64%; width: 27.1%; height: 19.35%; background-position: 77.63% 10.72%; background-size: 369.05% 516.67%; }
+  .maket i:nth-child(13) { left: 61.51%; top: 11.35%; width: 21.94%; height: 15.67%; background-position: 78.79% 13.45%; background-size: 455.88% 638.24%; }
+  .maket i:nth-child(14) { left: 23.25%; top: 38.62%; width: 25.81%; height: 17.51%; background-position: 31.34% 46.81%; background-size: 387.5% 571.05%; }
+}
+.maket i:nth-child(1) { --at: 2; }
+.maket i:nth-child(2) { --at: 9; }
+.maket i:nth-child(3) { --at: 16; }
+.maket i:nth-child(4) { --at: 23; }
+.maket i:nth-child(5) { --at: 29; }
+.maket i:nth-child(6) { --at: 36; }
+.maket i:nth-child(7) { --at: 43; }
+.maket i:nth-child(8) { --at: 50; }
+.maket i:nth-child(9) { --at: 57; }
+.maket i:nth-child(10) { --at: 64; }
+.maket i:nth-child(11) { --at: 71; }
+.maket i:nth-child(12) { --at: 77; }
+.maket i:nth-child(13) { --at: 84; }
+.maket i:nth-child(14) { --at: 91; }

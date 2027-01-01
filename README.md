@@ -23,15 +23,15 @@
 
 My portfolio is a house. You scroll, and a camera walks past the car in the yard, through a round window and from room to room. The things in its rooms tell a story, and my projects play on its screens.
 
-It starts as an architect's drawing: thin lines on matte black. Then a wave of light goes through it and gives everything its colours. Everything that tells a story keeps a small hole in reality, where the drawing shows through. Press one and the house turns back into lines, while the thing you pressed stays real.
+It starts as a small model of itself in the dark, and its lamps go on one by one while the real one arrives. Then it is an architect's drawing: thin lines on matte black. A wave of light goes through it and gives everything its colours. Everything that tells a story keeps a small hole in reality, where the drawing shows through. Press one and the house turns back into lines, while the thing you pressed stays real.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/loading.jpg" alt="The floor plan of the house, the yard and the car, half drawn, with 52% written in the largest room" /></td>
+    <td width="50%"><img src="docs/loading.jpg" alt="The house, the yard and the car as a miniature in the dark, some of its lamps are on, with the percent next to it" /></td>
     <td width="50%"><img src="public/images/pages/house-wave.webp" alt="The lab while the wave of light passes: in front it is a line drawing, behind it is real" /></td>
   </tr>
   <tr>
-    <td><strong>The pen.</strong> It draws the walls, then the yard, then the car. How far it has come is how much of the house has arrived.</td>
+    <td><strong>The lamps.</strong> First the headlights, then the yard, then room after room. So many are on as there is of the house.</td>
     <td><strong>The wave.</strong> It travels through real space, from drawing to picture and back.</td>
   </tr>
 </table>

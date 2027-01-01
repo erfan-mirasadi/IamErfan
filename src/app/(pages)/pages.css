@@ -1,4 +1,5 @@
 @import "../../components/blueprint/fonts.css";
+@import "../../components/blueprint/loading/loading.css";
 
 /* The pages around the house: the same matte black, the same pen, the same two typefaces.
    Colours come from components/blueprint/colors.js, see layout.js */
@@ -118,10 +119,9 @@ button { font: inherit; color: inherit; }
 /* the house in lines (blueprint/HouseDrawing.jsx). --unit: so many units of its sheet are one pixel */
 .house-drawing { display: block; overflow: visible; fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; stroke-width: calc(var(--pen) * var(--unit)); }
 .house-drawing .eagle { fill: var(--gold); fill-rule: evenodd; stroke: none; }
-.house, .house-landing { --pen: 1.15px; --unit: tan(atan2(1090px, var(--w))); }
+.house { --pen: 1.15px; --unit: tan(atan2(1090px, var(--w))); }
 @supports not (width: calc(1px * tan(atan2(1px, 1px)))) {
   .house { --unit: 9; }
-  .house-landing { --unit: 2.6; }
 }
 .house svg { position: relative; width: var(--w); height: var(--h); opacity: var(--plan, 1); }
 .house-name {
@@ -140,9 +140,9 @@ button { font: inherit; color: inherit; }
 .house-wire { position: fixed; inset: 0; z-index: 0; width: 100vw; height: var(--vh); visibility: hidden; pointer-events: none; }
 .house-cover { position: fixed; inset: 0; z-index: 60; background: var(--paper); opacity: 0; visibility: hidden; transition: opacity 0.5s, visibility 0s 0.5s; }
 .house-cover[data-on="true"] { opacity: 1; visibility: visible; transition: opacity 0.5s; }
-/* the pencil lines the house starts with (blueprint.css, .bp-plan[data-view="loading"]), on the same spot */
-.house-landing { --w: min(84vw, calc(var(--vh) * 0.6)); --pen: 1px; position: fixed; z-index: 62; left: calc(50vw - var(--w) / 2); top: calc((var(--vh) - var(--w) * 1195 / 1090) / 2); width: var(--w); opacity: 0; pointer-events: none; }
-.house-landing svg { width: 100%; opacity: 0.3; }
+/* the miniature the house starts with (blueprint/loading), on the same spot. Its pictures come with the click */
+.house-landing { position: fixed; inset: 0; z-index: 62; overflow: hidden; opacity: 0; pointer-events: none; }
+.house-cover:not([data-on="true"]) ~ .house-landing { display: none; }
 
 /* ---------- pictures ---------- */
 figure { margin: 0; }

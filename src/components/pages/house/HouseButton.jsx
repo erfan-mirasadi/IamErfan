@@ -4,7 +4,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { track } from "@/lib/track";
-import { DRAWING as SHEET } from "../../blueprint/map/views.mjs";
+import { MAKET } from "../../blueprint/map/views.mjs";
 import { drawnIn, loadWire, Wire } from "./wire";
 
 const FLIGHT = 1.55; // seconds from the corner to the front of the house
@@ -23,11 +23,12 @@ const bend = (a, b, c, t) => mix(mix(a, b, t), mix(b, c, t), t); // from a to c,
 const wholeTurn = (yaw) => Math.round(yaw / (2 * Math.PI)) * 2 * Math.PI;
 const mixPose = (a, b, t) => Object.fromEntries(Object.keys(b).map((key) => [key, mix(a[key], b[key], t)]));
 
-/** Where the house draws itself while it loads (blueprint.css, .bp-plan[data-view="loading"]). */
-function loadingSheet() {
+/** The house standing as the miniature of the next page does (blueprint/loading). */
+function asMaket() {
   const [w, h] = [window.innerWidth, window.innerHeight];
-  const width = Math.min(0.84 * w, 0.6 * h);
-  return { left: (w - width) / 2, top: (h - (width * SHEET.high) / SHEET.wide) / 2, width };
+  const { yaw, pitch, span, high, middle } = window.matchMedia("(max-aspect-ratio: 4 / 5)").matches ? MAKET.tall : MAKET.wide;
+  const scale = Math.min(w, h / high) / span;
+  return { x: w / 2 - middle[0] * scale, y: h / 2 + middle[1] * scale, scale, yaw, pitch, deep: 0, wide: 1 };
 }
 
 let isFetched = false;
@@ -45,12 +46,12 @@ function fetchAhead(files) {
 
 /**
  * The way back into the 3D house. It is the small drawing from the corner of the house, on the same
- * spot. Under the pointer it lifts and turns, and a click turns it once and sets it down where the
- * house starts to draw itself: the next page goes on with the same lines. A page can give the house
+ * spot. Under the pointer it lifts and turns, and a click turns it once and sets it down as the
+ * miniature the house starts with: the next page goes on with the same picture. A page can give the house
  * a stage (data-house-stage), there it stands large until one scrolls on.
  * Without scripts, or for visitors who like it calm, it is a link and nothing else.
  */
-export default function HouseButton({ plan, landing, files }) {
+export default function HouseButton({ plan, files }) {
   const link = useRef(null);
   const canvas = useRef(null);
   const landed = useRef(null);
@@ -103,7 +104,7 @@ export default function HouseButton({ plan, landing, files }) {
 
       if (me.leaving) {
         const t = clamp((now - me.leaving) / 1000 / FLIGHT);
-        const [a, z] = [me.from, drawnIn(loadingSheet())];
+        const [a, z] = [me.from, asMaket()];
         const e = inOut(t);
         const tall = Math.min(window.innerWidth / SPAN.wide, window.innerHeight / SPAN.high) * 1.12;
         show(
@@ -282,7 +283,7 @@ export default function HouseButton({ plan, landing, files }) {
       <div ref={cover} className="house-cover" aria-hidden="true" />
       <canvas ref={canvas} className="house-wire" aria-hidden="true" />
       <div ref={landed} className="house-landing" aria-hidden="true">
-        {landing}
+        <div className="maket" />
       </div>
       <a
         ref={link}

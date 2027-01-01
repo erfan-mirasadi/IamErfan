@@ -40,17 +40,6 @@
   text-shadow: var(--halo);
 }
 
-/* solid colour while loading: the drawing of the house has the same colour behind it */
-.bp-cover {
-  position: absolute;
-  inset: 0;
-  background: var(--paper);
-  transition: opacity 0.9s ease;
-}
-.bp:not([data-phase="loading"]) .bp-cover {
-  opacity: 0;
-}
-
 /* text on the picture: no box, a soft matte black edge keeps it readable on every wall */
 .bp { --halo: 0 0 2px var(--paper), 0 0 2px var(--paper), 0 0 3px var(--paper), 0 0 3px var(--paper), 0 0 5px var(--paper), 0 0 8px var(--paper), 0 1px 14px var(--paper); }
 
@@ -439,9 +428,8 @@
   --wide: 146%;
 }
 
-/* The house in lines (HouseDrawing.jsx): it draws itself in the middle while loading, then stands small in
-   its corner. --w: how wide it is, --x and --y: where its middle is. Registered, so that it flies there and
-   its lines stay as fine as they are on the way */
+/* The house in lines (HouseDrawing.jsx), small in its corner. --w: how wide it is, --x and --y: where its
+   middle is. Registered, so that it flies there and its lines stay as fine as they are on the way */
 @property --w { syntax: "<length>"; inherits: true; initial-value: 125px; }
 @property --x { syntax: "<length>"; inherits: true; initial-value: 0px; }
 @property --y { syntax: "<length>"; inherits: true; initial-value: 0px; }
@@ -457,13 +445,12 @@
   width: var(--w);
   height: var(--h);
   transition: --w 1s var(--ease), --x 1s var(--ease), --y 1s var(--ease), opacity 0.4s;
+  animation: bp-fade 0.5s 0.3s backwards; /* the number of the loading screen stood there */
 }
 @supports not (width: calc(1px * tan(atan2(1px, 1px)))) {
   .bp-plan { --unit: 9; }
-  .bp-plan:is([data-view="loading"], [data-view="large"]) { --unit: 2.6; }
+  .bp-plan[data-view="large"] { --unit: 2.6; }
 }
-/* the whole drawing with air around it, on every screen */
-.bp-plan[data-view="loading"] { --w: min(84vw, calc(var(--vh) * 0.6)); --x: 50vw; --y: calc(var(--vh) * 0.5); }
 /* leaves room for the list of rooms and the buttons under it */
 .bp-plan[data-view="large"] { --w: min(76vw, calc(var(--vh) * 0.44)); --x: 50vw; --y: calc(var(--vh) * 0.33); }
 .bp-plan[data-view="away"] {
@@ -490,28 +477,18 @@
 .bp-plan-open { position: absolute; inset: -4px -6px; z-index: 1; padding: 0; border: 0; border-radius: 16px; background: none; }
 .bp-plan-open:focus-visible { outline: 2px solid var(--ink); outline-offset: 0; }
 .bp-plan-open:is(:hover, :focus-visible) ~ .house-drawing { translate: -5% -4%; scale: 1.06; }
-/* the pencil under the ink: the same strokes once more (use), as if the pen had gone all the way */
-.bp-plan .pencil { --drawn: 1; opacity: 0; transition: opacity 0.4s; }
 .bp-plan .ink { stroke-width: calc(1.15px * var(--unit)); }
 .bp-plan .fine { stroke-width: calc(0.9px * var(--unit)); transition: opacity 0.5s; }
 .bp-plan:is([data-view="small"], [data-view="away"]) .fine { opacity: 0; }
-/* While loading the pen is as far as the downloads: --drawn, 0..1. Every stroke is one dash, and the
-   longest of its lines is 1 long (drawing.json), so all of its lines grow at once */
-.bp-plan[data-view="loading"] .pencil { opacity: 0.3; }
-.bp-plan[data-view="loading"] .ink {
-  stroke-dasharray: 1px 2px;
-  stroke-dashoffset: clamp(0px, calc((1 + var(--stroke) - var(--drawn, 0) * var(--strokes)) * 1px), 1px);
-}
-/* the bird on the hood: gold, from pencil to ink with the download. The large one only where one can read it */
+/* the bird on the hood. The large one only where one can read it */
 .house-drawing .eagle { fill: var(--gold); fill-rule: evenodd; stroke: none; }
-.bp-plan[data-view="loading"] .eagle { fill-opacity: calc(0.3 + 0.7 * var(--drawn, 0)); }
 .bp-plan .eagle .small { visibility: hidden; }
 .bp-plan:is([data-view="small"], [data-view="away"]) .eagle :is(.full, .small) { transition: visibility 0s 0.75s; }
 .bp-plan:is([data-view="small"], [data-view="away"]) .eagle .full { visibility: hidden; }
 .bp-plan:is([data-view="small"], [data-view="away"]) .eagle .small { visibility: visible; }
 /* the floor of the place one is at (--here, --place: their numbers) in the light of a lamp, and the visitor */
 .bp-plan .floor { stroke: none; fill: var(--lamp); transition: opacity 0.5s 0.6s; }
-.bp-plan:is([data-view="loading"], [data-view="large"]) .floor { opacity: 0; transition: none; }
+.bp-plan[data-view="large"] .floor { opacity: 0; transition: none; }
 .bp-plan .body { stroke: none; fill: var(--paper); } /* the car stands on its floor */
 .bp-plan .floor rect { opacity: calc(0.5 - 0.5 * min(1, max(var(--here) - var(--place), var(--place) - var(--here)))); transition: opacity 0.4s; }
 .bp-plan .you path { fill-opacity: 0.55; }
@@ -520,19 +497,6 @@
 .bp-plan-name { position: absolute; left: 31%; bottom: 1%; opacity: 0; transition: opacity 0.3s; animation: bp-fade 0.5s both; }
 .bp-plan[data-view="small"] .bp-plan-name { opacity: 1; transition: opacity 0.3s 0.8s; }
 .bp[data-leaving="true"] .bp-plan-name { opacity: 0; }
-/* the number stands on the floor of the largest room */
-.bp-plan-percent {
-  position: absolute;
-  left: 46%;
-  top: 41%;
-  translate: -50% -50%;
-  font: 900 calc(var(--w) * 0.085) / 1 "Anybody", "Arial Black", sans-serif;
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
-  transition: opacity 0.3s;
-}
-.bp-plan:not([data-view="loading"]) .bp-plan-percent { opacity: 0; }
-.bp-close ~ .bp-plan .bp-plan-percent { opacity: 0; } /* the button to try again stands there then */
 /* where the large map cannot be drawn: the rooms as a list under the drawing */
 .bp-plan nav { position: absolute; left: 50%; top: calc(100% + 6px); translate: -50% 0; display: flex; flex-wrap: wrap; justify-content: center; width: min(92vw, 620px); animation: bp-fade 0.5s 0.5s both; }
 .bp-plan-room {

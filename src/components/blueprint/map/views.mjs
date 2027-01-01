@@ -15,6 +15,13 @@ export const VIEWS = {
 // of its units are a meter. x, y: where PIVOT lies on it.
 export const DRAWING = { wide: 1090, high: 1195, perMeter: 40, x: 559, y: 684 };
 
+// The miniature one sees while the house loads (scripts/maket), lying down and upright. span: so many meters
+// its picture is wide. high: its height, if it is 1 wide. middle: as above
+export const MAKET = {
+  wide: { yaw: 1.1, pitch: 0.82, span: 55, high: 0.56, middle: [0.2, 1.2] },
+  tall: { yaw: 0.2, pitch: 0.76, span: 31, high: 1.4, middle: [-1.8, -0.9] },
+};
+
 export const FLOOR = -1.04;
 // The bird lies on the hood of the car: how high that is at z, and how it falls to the nose
 export const HOOD = { at: 22.2, high: 1.31, falls: 0.112 };

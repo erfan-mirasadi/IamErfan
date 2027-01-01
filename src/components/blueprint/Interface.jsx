@@ -9,6 +9,7 @@ import { loadingProgress } from "../portfolio3d/loading/sceneLoader";
 import { paintProgress } from "../portfolio3d/loading/pictures";
 import DayNight from "./DayNight";
 import MusicSwitch from "../sound/MusicSwitch";
+import Loading from "./loading/Loading";
 import Plan from "./Plan";
 import Making from "./Making";
 import { openMaking } from "./takeApart";
@@ -209,11 +210,9 @@ function Story({ thing }) {
   );
 }
 
-export default function Interface({ drawing, activeStep, ready, failed, sizes }) {
+export default function Interface({ drawing, activeStep, failed, sizes }) {
   const ui = useUi();
   const [arrived, setArrived] = useState(false);
-  const [drawn, setDrawn] = useState(false);
-  const finish = useCallback(() => setDrawn(true), []);
   const last = useRef(null);
   useEffect(() => {
     if (ui.open) last.current = ui.open;
@@ -221,10 +220,8 @@ export default function Interface({ drawing, activeStep, ready, failed, sizes })
 
   useEffect(() => setUi({ step: activeStep }), [activeStep]);
 
-  // loading (solid colour) -> lines (the house draws itself) -> real, see Blueprint.jsx
-  useEffect(() => {
-    if (ready) setUi({ phase: "lines" });
-  }, [ready]);
+  // loading (the miniature) -> lines (the house draws itself) -> real, see Blueprint.jsx
+  const openHouse = useCallback(() => setUi({ phase: "lines" }), []);
 
   // a place picked on the plan: contact and the small plan wait until the camera is there
   useEffect(() => {
@@ -317,7 +314,7 @@ export default function Interface({ drawing, activeStep, ready, failed, sizes })
 
   return (
     <div className="bp" data-phase={phase} data-leaving={leaving} style={COLORS} onWheel={open || map ? undefined : scrollOn}>
-      <div className="bp-cover" aria-hidden="true" />
+      {phase !== "real" && <Loading sizes={sizes} onDone={openHouse} />}
       {!loading && (
         <div className="bp-head" data-away={Boolean(open || map)}>
           <DayNight />
@@ -378,16 +375,9 @@ export default function Interface({ drawing, activeStep, ready, failed, sizes })
           </button>
         </div>
       )}
-      {/* the house starts behind it, but the drawing only leaves the middle when its last line is drawn */}
-      <Plan
-        drawing={drawing}
-        onDrawn={finish}
-        view={loading || !drawn ? "loading" : map && flat ? "large" : open || making || isMapUp ? "away" : "small"}
-        step={step}
-        sizes={sizes}
-        onGo={goTo}
-        onNear={bringMapEarly}
-      />
+      {!loading && (
+        <Plan drawing={drawing} view={map && flat ? "large" : open || making || isMapUp ? "away" : "small"} step={step} onGo={goTo} onNear={bringMapEarly} />
+      )}
     </div>
   );
 }

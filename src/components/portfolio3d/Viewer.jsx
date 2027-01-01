@@ -92,9 +92,7 @@ function AnimatedScene({ onActiveStepUpdate }) {
 export default function PortfolioViewer({ assetBytes, drawing }) {
   const [activeStep, setActiveStep] = useState("intro");
   // sceneWarm: shaders compiled + textures uploaded -> start the render loop
-  // sceneReady: first frames are drawn behind the loader -> loader can leave
   const [sceneWarm, setSceneWarm] = useState(false);
-  const [sceneReady, setSceneReady] = useState(false);
   const [loadError, setLoadError] = useState(null);
   const blueprint = useBlueprintEffect();
   const stage = useRef(null);
@@ -126,7 +124,6 @@ export default function PortfolioViewer({ assetBytes, drawing }) {
   );
 
   const handleSceneWarm = useCallback(() => setSceneWarm(true), []);
-  const handleSceneReady = useCallback(() => setSceneReady(true), []);
 
   return (
     <>
@@ -168,17 +165,14 @@ export default function PortfolioViewer({ assetBytes, drawing }) {
                   <Blueprint effect={blueprint} />
                   <Clips />
                   <Sound effect={blueprint} />
-                  <SceneWarmup
-                    onWarm={handleSceneWarm}
-                    onReady={handleSceneReady}
-                  />
+                  <SceneWarmup onWarm={handleSceneWarm} />
                 </Suspense>
               </ScrollControls>
             </Canvas>
           )}
         </SceneErrorBoundary>
 
-        <Interface drawing={drawing} activeStep={activeStep} ready={sceneReady} failed={Boolean(loadError)} sizes={assetBytes} />
+        <Interface drawing={drawing} activeStep={activeStep} failed={Boolean(loadError)} sizes={assetBytes} />
       </div>
     </>
   );

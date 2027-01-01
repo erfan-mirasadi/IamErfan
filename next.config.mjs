@@ -6,6 +6,8 @@ const nextConfig = {
   experimental: {
     // the house and the pages have a layout of their own each, so the 404 needs one too
     globalNotFound: true,
+    // the styles travel inside the page: nothing stays white while a slow connection fetches them
+    inlineCss: true,
     // Reduce bundle size by optimizing common libs
     optimizePackageImports: [
       "three",

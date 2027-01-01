@@ -9,11 +9,7 @@ import { drawnIn, onScreen } from "../pages/house/wire";
 const SHEET = `0 0 ${DRAWING.wide} ${DRAWING.high}`;
 const POSE = drawnIn({ left: 0, top: 0, width: DRAWING.wide });
 const MAIN = drawing.main.map(([path]) => path).join("");
-const STROKES = drawing.main.length + drawing.fine.length;
-
-const stroke = ([path, long], i) => (
-  <path key={i} className={i < drawing.main.length ? "ink" : "ink fine"} style={{ "--stroke": i }} pathLength={long} d={path} />
-);
+const FINE = drawing.fine.map(([path]) => path).join("");
 
 /** Lays a flat picture into the drawing. spot: where a point of that picture is in the house. */
 function laid(spot) {
@@ -24,20 +20,18 @@ const ON_FLOOR = laid(([x, z]) => [x, FLOOR, z]); // meters in the house
 const ON_HOOD = laid(onHood);
 
 /**
- * All of it, for the house itself (blueprint/Plan.jsx): the pencil under the ink, every stroke of the pen,
- * the floor of each place, the body of the car on it, the visitor, and the bird in both sizes. The large
- * map shows the same bird (#eagle).
+ * All of it, for the house itself (blueprint/Plan.jsx): the lines, the floor of each place, the body of
+ * the car on it, the visitor, and the bird in both sizes. The large map shows the same bird (#eagle).
  */
 export default function HouseDrawing() {
   return (
-    <svg className="house-drawing" viewBox={SHEET} style={{ "--strokes": STROKES }} aria-hidden="true">
+    <svg className="house-drawing" viewBox={SHEET} aria-hidden="true">
       <g className="floor" transform={ON_FLOOR}>
         {AREAS.map((area, i) => area && <rect key={i} style={{ "--place": i }} x={area[0]} y={area[1]} width={area[2] - area[0]} height={area[3] - area[1]} />)}
       </g>
       <path className="body" d={drawing.car} />
-      <use className="pencil" href="#pen" />
-      <g id="pen">{drawing.main.map(stroke)}</g>
-      {drawing.fine.map((line, i) => stroke(line, drawing.main.length + i))}
+      <path className="ink" d={MAIN} />
+      <path className="ink fine" d={FINE} />
       <g className="eagle" transform={ON_HOOD}>
         <g className="full">
           <path id="eagle" d={eagle.full} />
@@ -58,17 +52,8 @@ export default function HouseDrawing() {
 export function SmallHouse() {
   return (
     <svg className="house-drawing" viewBox={SHEET} aria-hidden="true">
-      <path id="house-lines" d={MAIN} />
+      <path d={MAIN} />
       <path className="eagle" transform={ON_HOOD} d={eagle.small} />
-    </svg>
-  );
-}
-
-/** The same lines once more, in pencil: with them the house starts, before any of its files are there. */
-export function PencilHouse() {
-  return (
-    <svg className="house-drawing" viewBox={SHEET} aria-hidden="true">
-      <use href="#house-lines" />
     </svg>
   );
 }

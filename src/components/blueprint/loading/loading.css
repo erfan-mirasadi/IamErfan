@@ -1,0 +1,57 @@
+@import "./maket.css";
+
+/* How much of the house has arrived, in whole percent: the number and every lamp follow it. Until the
+   scripts are there to count (Loading.jsx) it goes on by itself, so a slow connection is never a still one */
+@property --percent { syntax: "<integer>"; inherits: true; initial-value: 0; }
+@keyframes count { from { --percent: 0; } to { --percent: 34; } }
+
+.loading {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--paper);
+  animation: count 24s cubic-bezier(0.1, 0.5, 0.4, 1) both;
+  transition: opacity 0.8s ease;
+}
+/* the real house was behind it all the time: one goes down to the car */
+.bp:not([data-phase="loading"]) .loading { opacity: 0; }
+.bp:not([data-phase="loading"]) .maket { scale: 1.14; }
+
+.maket {
+  --wide: min(100vw, calc(var(--vh) / var(--high)));
+  position: absolute;
+  left: calc(50% - var(--wide) / 2);
+  top: calc(50% - var(--wide) * var(--high) / 2);
+  width: var(--wide);
+  height: calc(var(--wide) * var(--high));
+  background-image: var(--off), var(--first);
+  background-size: 100% 100%;
+  transform-origin: 20% 62%; /* the car */
+  transition: scale 0.9s cubic-bezier(0.4, 0, 0.9, 0.6);
+}
+.maket i {
+  position: absolute;
+  background-image: var(--on);
+  background-repeat: no-repeat;
+  mask: radial-gradient(closest-side, #000 50%, transparent);
+  opacity: clamp(0, calc(var(--percent) - var(--at)), 1);
+  transition: opacity 0.75s linear;
+  /* a tube that starts */
+  transition-timing-function: linear(0, 0.85 8%, 0.1 14%, 0.15 30%, 0.95 36%, 0.4 46%, 1 60%, 1);
+}
+/* the last one is all of them, and what they light together */
+.maket i:last-child { --at: 98; inset: 0; background-size: 100% 100%; mask: none; transition: opacity 0.45s ease; }
+
+.loading-percent {
+  position: absolute;
+  left: 70.6%;
+  top: 84%;
+  font: 900 clamp(44px, 10vh, 92px) / 1 "Anybody", "Arial Black", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.loading-percent::before { counter-reset: percent var(--percent); content: counter(percent) "%"; }
+.bp:has(.bp-stuck) .loading-percent { visibility: hidden; } /* the button to try again stands there then */
+.bp:not([data-phase="loading"]) .loading-percent { opacity: 0; transition: opacity 0.2s; }
+@media (max-aspect-ratio: 4 / 5) {
+  .loading-percent { left: 0; top: auto; bottom: 3.5%; width: 100%; text-align: center; font-size: min(17vw, 8vh); }
+}
