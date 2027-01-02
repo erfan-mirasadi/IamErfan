@@ -370,6 +370,49 @@ const quadVertex = /* glsl */ `
   }
 `;
 
+const pass = (fragmentShader, values) =>
+  new THREE.ShaderMaterial({
+    vertexShader: quadVertex,
+    fragmentShader,
+    uniforms: Object.fromEntries(Object.entries(values).map(([k, value]) => [k, { value }])),
+    blending: THREE.NoBlending,
+    depthTest: false,
+    depthWrite: false,
+    toneMapped: false,
+  });
+const unpackView = () =>
+  pass(
+    /* glsl */ `
+      uniform sampler2D tView;
+      varying vec2 vUv;
+      ${decode}
+      void main() { gl_FragColor = vec4( decodeLight( texture2D( tView, vUv ).rgb ), 1.0 ); }
+    `,
+    { tView: null },
+  );
+const mixViews = () =>
+  pass(
+    /* glsl */ `
+      uniform sampler2D tDay;
+      uniform sampler2D tLamp;
+      uniform vec3 uDayLight;
+      uniform vec3 uLampLight;
+      varying vec2 vUv;
+      void main() {
+        gl_FragColor = vec4( texture2D( tDay, vUv ).rgb * uDayLight + texture2D( tLamp, vUv ).rgb * uLampLight, 1.0 );
+      }
+    `,
+    { tDay: null, tLamp: null, uDayLight: uniforms.uDayLight.value, uLampLight: uniforms.uLampLight.value },
+  );
+
+/** For the early start: the shaders that make the reflections ... */
+export const reflectionMaterials = () => [unpackView(), mixViews()];
+/** ... and where they will be, so that the shaders of the rooms don't have to wait for them. */
+export function expectReflections(target) {
+  roomView ??= target;
+  for (const material of roomMaterials) material.envMap = roomView.texture;
+}
+
 export function createRoomReflections(gl, { dayView, lampView }, generator = null) {
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
@@ -385,18 +428,9 @@ export function createRoomReflections(gl, { dayView, lampView }, generator = nul
     gl.setRenderTarget(previous);
     gl.autoClear = autoClear;
   };
-  const pass = (fragmentShader, values) =>
-    new THREE.ShaderMaterial({
-      vertexShader: quadVertex,
-      fragmentShader,
-      uniforms: Object.fromEntries(Object.entries(values).map(([k, value]) => [k, { value }])),
-      blending: THREE.NoBlending,
-      depthTest: false,
-      depthWrite: false,
-      toneMapped: false,
-    });
 
   const pmrem = generator ?? new THREE.PMREMGenerator(gl);
+  const unpack = unpackView();
   const prefilter = (view) => {
     const { width, height } = view.image;
     const panorama = new THREE.WebGLRenderTarget(width, height, {
@@ -405,46 +439,23 @@ export function createRoomReflections(gl, { dayView, lampView }, generator = nul
       generateMipmaps: false,
     });
     panorama.texture.mapping = THREE.EquirectangularReflectionMapping;
-    const material = pass(
-      /* glsl */ `
-        uniform sampler2D tView;
-        varying vec2 vUv;
-        ${decode}
-        void main() { gl_FragColor = vec4( decodeLight( texture2D( tView, vUv ).rgb ), 1.0 ); }
-      `,
-      { tView: view },
-    );
-    draw(material, panorama);
+    unpack.uniforms.tView.value = view;
+    draw(unpack, panorama);
     const result = pmrem.fromEquirectangular(panorama.texture);
-    material.dispose();
     panorama.dispose();
     return result;
   };
   const day = prefilter(dayView);
   const lamp = prefilter(lampView);
+  unpack.dispose();
   // the same one for good: the things in the lenses wear copies of these materials
-  const mixed = (roomView ??= day.clone());
+  expectReflections(day.clone());
+  const mixed = roomView;
   if (!generator) pmrem.dispose();
 
-  const blend = pass(
-    /* glsl */ `
-      uniform sampler2D tDay;
-      uniform sampler2D tLamp;
-      uniform vec3 uDayLight;
-      uniform vec3 uLampLight;
-      varying vec2 vUv;
-      void main() {
-        gl_FragColor = vec4( texture2D( tDay, vUv ).rgb * uDayLight + texture2D( tLamp, vUv ).rgb * uLampLight, 1.0 );
-      }
-    `,
-    {
-      tDay: day.texture,
-      tLamp: lamp.texture,
-      uDayLight: uniforms.uDayLight.value,
-      uLampLight: uniforms.uLampLight.value,
-    },
-  );
-  for (const material of roomMaterials) material.envMap = mixed.texture;
+  const blend = mixViews();
+  blend.uniforms.tDay.value = day.texture;
+  blend.uniforms.tLamp.value = lamp.texture;
 
   return {
     update: () => draw(blend, mixed),

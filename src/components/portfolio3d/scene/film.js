@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { BlendFunction, BloomEffect, EffectComposer, EffectPass, RenderPass } from "postprocessing";
-import { HalfFloatType, NoToneMapping } from "three";
+import { HalfFloatType, NoToneMapping, RGBAFormat, RGBFormat, UnsignedInt101111Type } from "three";
 import { look as interfaceState } from "../../blueprint/state";
 import { FringeEffect } from "./FringeEffect";
 import { GlassEffect } from "./GlassEffect";
@@ -20,6 +20,19 @@ function keepBloomSane(material) {
     `${read}texel.rgb=mix(vec3(0.0),min(texel.rgb,vec3(1000.0)),greaterThanEqual(texel.rgb,vec3(0.0)));`,
   );
   material.needsUpdate = true;
+}
+
+let pixels = null;
+/**
+ * The pixels the scene is drawn into: three small floats in the space of one number. That is half of what
+ * half floats take, and with four samples each the way to the memory is what a frame waits for the longest.
+ */
+export function pixelsOf(gl) {
+  if (pixels) return pixels;
+  const context = gl.getContext();
+  const samples = context.getInternalformatParameter(context.RENDERBUFFER, context.R11F_G11F_B10F, context.SAMPLES);
+  pixels = samples?.[0] >= 4 ? { type: UnsignedInt101111Type, format: RGBFormat } : { type: HalfFloatType, format: RGBAFormat };
+  return pixels;
 }
 
 // What happens to the picture between the scene and the screen, all of it in one pass.
@@ -51,6 +64,8 @@ export function useFilm(blueprint) {
     const develop = new EffectPass(camera, new GlassEffect(), new FringeEffect(), motionBlur, haze, bloom, look, blueprint, new GrainEffect());
     develop.fullscreenMaterial.encodeOutput = false; // the grain leaves the colours of the screen behind
     composer.addPass(develop);
+    // after the passes: they would take over the type for the buffers of the bloom
+    for (const { texture } of [composer.inputBuffer, composer.outputBuffer]) Object.assign(texture, pixelsOf(gl));
     return { composer, motionBlur, haze, bloom, look };
   }, [gl, scene, camera, blueprint]);
 

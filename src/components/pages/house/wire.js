@@ -121,8 +121,7 @@ function unpack(numbers) {
 /** Colours as the graphics card wants them. */
 export const inkOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 
-/** A program and the places of its uniforms. */
-export function programOf(gl, vertex, fragment) {
+export function askForProgram(gl, vertex, fragment) {
   const program = gl.createProgram();
   for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
     const shader = gl.createShader(type);
@@ -131,13 +130,18 @@ export function programOf(gl, vertex, fragment) {
     gl.attachShader(program, shader);
   }
   gl.linkProgram(program);
+  return program;
+}
+
+/** Where its uniforms are. The page stands still until the program is made. */
+export function uniformsOf(gl, program) {
   if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(program));
   const at = {};
   for (let i = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS) - 1; i >= 0; i--) {
     const name = gl.getActiveUniform(program, i).name.replace("[0]", "");
     at[name] = gl.getUniformLocation(program, name);
   }
-  return { program, at };
+  return at;
 }
 
 export class Wire {
@@ -159,7 +163,8 @@ export class Wire {
     });
     if (!gl) throw new Error("no WebGL 2, or only a slow one");
     this.gl = gl;
-    const { program, at } = programOf(gl, vertexShader, fragmentShader);
+    const program = askForProgram(gl, vertexShader, fragmentShader);
+    const at = uniformsOf(gl, program);
     this.at = at;
     gl.bindVertexArray(gl.createVertexArray());
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());

@@ -14,7 +14,7 @@ const PEEK = 0.45; // how far the light leans over while the pointer is on the s
 // (The house lights and post effects are blended in HouseScene, where they live.)
 export function createDaylightRig(gl, house) {
   const sky = createNightSky();
-  let reflections = takeReflections() ?? createRoomReflections(gl, house.bakedLight);
+  let reflections = null;
 
   // open the page straight in the right mode, no fade on load
   daylight.night = getMode() === "night" ? 1 : 0;
@@ -27,14 +27,15 @@ export function createDaylightRig(gl, house) {
       tinted("sky", mixAll(dayLayer.day, dayLayer.night, night), night),
       tinted("lamps", mixAll(lampLayer.day, lampLayer.night, night), night),
     );
+    // the early start is over when the first picture is drawn
+    reflections ??= takeReflections() ?? createRoomReflections(gl, house.bakedLight);
     reflections.update();
   };
-  applyBaked(daylight.night);
 
   // a lost + restored WebGL context comes back with empty render targets
   const rebuild = () => {
-    reflections.dispose();
-    reflections = createRoomReflections(gl, house.bakedLight);
+    reflections?.dispose();
+    reflections = null;
     applied = -1;
   };
   gl.domElement.addEventListener("webglcontextrestored", rebuild);
@@ -69,7 +70,7 @@ export function createDaylightRig(gl, house) {
     dispose() {
       gl.domElement.removeEventListener("webglcontextrestored", rebuild);
       sky.dispose();
-      reflections.dispose();
+      reflections?.dispose();
     },
   };
 }

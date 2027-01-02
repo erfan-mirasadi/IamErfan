@@ -8,6 +8,8 @@ import list from "./pictures.data.json";
 // the visitor looks around, in the order of the walk. Until its picture is there, a surface wears
 // a small copy of it (scripts/lighting/5-split.mjs).
 
+const AS_IT_IS = { premultiplyAlpha: "none", colorSpaceConversion: "none" };
+
 const yard = Object.values(YARD_MAPS);
 const lightMaps = Object.values(HOUSE_MAPS);
 const early = list.early.map(([name, bytes]) => [PICTURES_PATH + name, bytes]);
@@ -46,15 +48,20 @@ async function fetchPicture(url, priority) {
   }
 }
 
+async function unpack(blob, loader) {
+  if (loader.isImageBitmapLoader) return createImageBitmap(blob, AS_IT_IS);
+  // an address for a file in memory: the page stands still while the browser makes one
+  const address = URL.createObjectURL(blob);
+  const { image } = await loader.loadAsync(address);
+  URL.revokeObjectURL(address);
+  return image;
+}
+
 async function bring([url, bytes], priority) {
   try {
     const blob = await fetchPicture(url, priority);
     if (missing.has(url)) bytesHere += bytes;
-    const loader = await unpacker;
-    const address = URL.createObjectURL(blob);
-    const picture = await loader.loadAsync(address);
-    URL.revokeObjectURL(address);
-    unpacked.set(url, picture.isTexture ? picture.image : picture);
+    unpacked.set(url, await unpack(blob, await unpacker));
     if (surfaces.has(url)) waiting.push({ url, textures: [...surfaces.get(url)] });
     else if (isHung) missing.delete(url); // nothing that is there yet shows it
   } catch (error) {
@@ -114,8 +121,6 @@ export function hangPictures(scene, maps, loader) {
   isHung = true;
   for (const url of missing) if (unpacked.has(url) && !surfaces.has(url)) missing.delete(url);
 }
-
-const AS_IT_IS = { premultiplyAlpha: "none", colorSpaceConversion: "none" };
 
 function hangWhole(gl, { url, textures }) {
   const image = unpacked.get(url);

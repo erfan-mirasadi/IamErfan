@@ -226,6 +226,7 @@ export function createNightSky() {
   stars.frustumCulled = false;
 
   const group = new THREE.Group();
+  group.visible = false; // until somebody asks for the night
   group.name = "NightSky";
   group.add(dome, stars);
 

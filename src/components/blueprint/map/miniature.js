@@ -1,5 +1,5 @@
 import { GOLD, LINE, PAPER } from "../colors";
-import { inkOf, programOf } from "../../pages/house/wire";
+import { askForProgram, inkOf, uniformsOf } from "../../pages/house/wire";
 import { FLOOR, HIGHEST, MAKET, PIVOT, REAL } from "./views.mjs";
 
 // The miniature on a canvas: a wireframe that turns into the real thing. No model and no Three.js, only pictures
@@ -161,19 +161,27 @@ export class Miniature {
     });
     if (!gl) throw new Error("no WebGL 2, or only a slow one");
     this.gl = gl;
-    const { program, at } = programOf(gl, vertexShader, fragmentShader);
-    this.at = at;
-    gl.useProgram(program);
-    gl.uniform4fv(at.uReal, REAL.flat());
-    ["tOn", "tLines", "tFew", "tMask", "tHigh"].forEach((name, i) => gl.uniform1i(at[name], i));
+    // the shaders of the house are made at the same time, and the page must not stand still behind them.
+    // Without this first, even the question whether a program is made would wait for it
+    this.parallel = gl.getExtension("KHR_parallel_shader_compile");
+    this.program = askForProgram(gl, vertexShader, fragmentShader);
     this.textures = PICTURES.map(() => gl.createTexture());
+  }
+
+  async made() {
+    const { gl, program, parallel } = this;
+    while (parallel && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) await new Promise((resolve) => setTimeout(resolve, 20));
   }
 
   /** Hands the pictures of a view to the graphics card. */
   async show(view) {
-    const pictures = await loadPictures(view);
+    const [pictures] = await Promise.all([loadPictures(view), this.made()]);
     delete waiting[view];
-    const { gl, at } = this;
+    const { gl, program } = this;
+    const at = (this.at = uniformsOf(gl, program));
+    gl.useProgram(program);
+    gl.uniform4fv(at.uReal, REAL.flat());
+    ["tOn", "tLines", "tFew", "tMask", "tHigh"].forEach((name, i) => gl.uniform1i(at[name], i));
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
     pictures.forEach((picture, i) => {
       const isHigh = PICTURES[i] === "high"; // between two heights there is none

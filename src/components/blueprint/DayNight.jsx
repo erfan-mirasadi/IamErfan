@@ -27,7 +27,7 @@ export default function DayNight() {
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0;
     let last = 0;

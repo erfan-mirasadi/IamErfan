@@ -1,7 +1,9 @@
 import {
   BackSide,
+  BoxGeometry,
   BufferAttribute,
   BufferGeometry,
+  CubeCamera,
   DoubleSide,
   HalfFloatType,
   InstancedMesh,
@@ -10,6 +12,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshDepthMaterial,
+  NoBlending,
   PMREMGenerator,
   Points,
   Scene,
@@ -20,7 +23,7 @@ import {
   WebGLRenderTarget,
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { bakedVariant, createRoomReflections } from "../daylight/bakedLight";
+import { bakedVariant, createRoomReflections, expectReflections, reflectionMaterials } from "../daylight/bakedLight";
 import { skyMaterial, starsMaterial } from "../daylight/createNightSky";
 import { createCarMaterials } from "../scene/car/carShader";
 import { flareMaterial } from "../scene/car/createFlare";
@@ -44,8 +47,10 @@ import { loadDescription, loadEnvironmentMap, loadRoomViews } from "./sceneLoade
 let reflections = null;
 let started = null;
 
-/** When the shaders that were asked for early are made. Never fails. */
-export const earlyShaders = () => started ?? Promise.resolve();
+/** When they are asked for, and the first few made. From then on everything knows its surroundings. Never fails. */
+export const earlyStart = () => started ?? Promise.resolve();
+/** And when they are made. */
+export const earlyShaders = () => earlyStart().then((early) => early?.ready);
 
 /** What the rooms mirror, if it is made already. Whoever takes it looks after it. */
 export function takeReflections() {
@@ -58,33 +63,68 @@ export function startEarly(gl, scene, camera, film) {
   started ??= prepare(gl, scene, camera, film).catch((error) => console.warn("[Loader] no early start", error));
 }
 
+// no corners, but three.js wants to know that there will be normals
+const nothing = new BufferGeometry().setAttribute("normal", new BufferAttribute(new Float32Array(3), 3));
+
+/**
+ * What blurs a panorama for the reflections. three.js asks for these shaders one by one, when it needs
+ * them, and the page stands still for each: they go to `stage` instead, to be made all at once. There is
+ * no public way to get at them, so this needs a look with every new version of three.js.
+ */
+function prepareBlur(gl, { image }, stage) {
+  const blur = new PMREMGenerator(gl);
+  blur._setSize(image.width / 4);
+  const target = blur._allocateTargets();
+  const previous = gl.getRenderTarget();
+  gl.setRenderTarget(target);
+  blur.compileEquirectangularShader();
+  gl.setRenderTarget(previous);
+  for (const material of [blur._equirectMaterial, blur._ggxMaterial]) stage.add(new Mesh(nothing, material));
+  return { blur, target };
+}
+
+/** What WebGLCubeRenderTarget.fromEquirectangularTexture() does, but its shader can be made before it is needed. */
+function prepareCube(sky) {
+  const { type, colorSpace, minFilter, magFilter, generateMipmaps } = sky;
+  const cube = new WebGLCubeRenderTarget(sky.image.height, { type, colorSpace, minFilter, magFilter, generateMipmaps });
+  const uniforms = { tEquirect: { value: sky } };
+  const dome = new Mesh(
+    new BoxGeometry(5, 5, 5),
+    new ShaderMaterial({ ...ShaderLib.equirect, uniforms, side: BackSide, blending: NoBlending }),
+  );
+  return { cube, dome, draw: (gl) => new CubeCamera(1, 10, cube).update(gl, dome) };
+}
+
 async function prepare(gl, scene, camera, film) {
   const [sky, views, description] = await Promise.all([loadEnvironmentMap(), loadRoomViews(), loadDescription()]);
-
-  // The page has to wait for these few, so they go first: behind the big ones they would take
-  // as long as all of them together
-  const hangSky = (pmrem) => {
-    if (!sky) return;
-    scene.background = new WebGLCubeRenderTarget(sky.image.height).fromEquirectangularTexture(gl, sky).texture;
-    scene.environment = pmrem.fromEquirectangular(sky).texture;
-  };
-  const pmrem = new PMREMGenerator(gl);
-  hangSky(pmrem);
-  reflections = createRoomReflections(gl, views, pmrem);
-  reflections.update();
-  pmrem.dispose();
-  // a lost + restored WebGL context comes back with empty ones
-  gl.domElement.addEventListener("webglcontextrestored", () => {
-    const again = new PMREMGenerator(gl);
-    hangSky(again);
-    again.dispose();
-  });
-
   const { materials, loader } = await materialsOf(description);
   unpackPicturesWith(loader);
 
-  // no corners, but three.js wants to know that there will be normals
-  const nothing = new BufferGeometry().setAttribute("normal", new BufferAttribute(new Float32Array(3), 3));
+  // The few shaders behind the reflections go first. All the others only have to know how big the
+  // reflections will be, so they don't wait for them
+  const mirrors = new Scene();
+  const ofRooms = prepareBlur(gl, views.dayView, mirrors);
+  const ofSky = sky && prepareBlur(gl, sky, mirrors);
+  for (const material of reflectionMaterials()) mirrors.add(new Mesh(nothing, material));
+  const behind = sky && prepareCube(sky);
+  if (sky) mirrors.add(behind.dome);
+  const mirrorsReady = makeShaders(gl, mirrors, camera);
+  // and the one of the sun's shadow: without it nothing that lies in the sun can be drawn
+  const shadow = new Mesh(nothing, new MeshDepthMaterial({ side: DoubleSide }));
+  const shadowReady = makeShaders(gl, new Scene().add(shadow), camera, scene);
+  expectReflections(ofRooms.target);
+  if (sky) {
+    scene.background = behind.cube.texture;
+    scene.environment = ofSky.target.texture;
+    // a lost + restored WebGL context comes back with empty ones
+    gl.domElement.addEventListener("webglcontextrestored", () => {
+      const again = new PMREMGenerator(gl);
+      behind.draw(gl);
+      scene.environment = again.fromEquirectangular(sky).texture;
+      again.dispose();
+    });
+  }
+
   const world = new Scene();
   const add = (material, kind = Mesh) => {
     const thing = kind === InstancedMesh ? new InstancedMesh(nothing, material, 1) : new kind(nothing, material);
@@ -92,6 +132,8 @@ async function prepare(gl, scene, camera, film) {
     return thing;
   };
 
+  // the car first: its shaders take the longest
+  for (const material of Object.values(createCarMaterials())) add(material);
   // the house
   for (const [material, places] of materials) for (const place of places) add(bakedVariant(material, place));
   add(new MeshBasicMaterial({ side: DoubleSide }));
@@ -110,14 +152,13 @@ async function prepare(gl, scene, camera, film) {
   add(starsMaterial(), Points);
   add(paintedSkyMaterial());
   add(gullMaterial(), InstancedMesh);
-  for (const material of Object.values(createCarMaterials())) add(material);
   add(flareMaterial());
-  // the shadow of the sun, and the sky behind everything
-  add(new MeshDepthMaterial({ side: DoubleSide }));
+  world.add(shadow);
+  // the sky behind everything
   const { vertexShader, fragmentShader } = ShaderLib.backgroundCube;
-  const behind = new ShaderMaterial({ vertexShader, fragmentShader, side: BackSide, depthTest: false, depthWrite: false, fog: false });
-  behind.envMap = scene.background;
-  add(behind);
+  const background = new ShaderMaterial({ vertexShader, fragmentShader, side: BackSide, depthTest: false, depthWrite: false, fog: false });
+  background.envMap = scene.background;
+  add(background);
 
   const { bloom, composer } = film;
   const glow = new Scene();
@@ -126,13 +167,27 @@ async function prepare(gl, scene, camera, film) {
   }
   const last = new Scene().add(new Mesh(nothing, composer.passes.at(-1).fullscreenMaterial));
 
-  await Promise.all([
+  const made = Promise.all([
     makeShaders(gl, world, camera, scene),
     makeShaders(gl, scene, camera, scene), // what stands there already
     makeShaders(gl, glow, camera),
     makeShaders(gl, last, camera, null, true),
   ]);
-  return world;
+
+  const drawMirrors = async () => {
+    await mirrorsReady;
+    behind?.draw(gl);
+    ofSky?.blur.fromEquirectangular(sky, ofSky.target);
+    reflections = createRoomReflections(gl, views, ofRooms.blur);
+    reflections.update(); // holds on to its shader before the line below lets go of it
+    for (const one of [ofSky, ofRooms]) one?.blur.dispose();
+    mirrors.traverse(({ material }) => material?.dispose());
+  };
+  const ready = Promise.all([drawMirrors(), made])
+    .then(() => world)
+    .catch((error) => console.warn("[Loader] no early reflections", error));
+  await shadowReady;
+  return { ready };
 }
 
 /** The materials of the house as they will be, without their pictures: a Map to where they are used. */
