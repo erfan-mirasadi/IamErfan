@@ -1,10 +1,9 @@
 """
 Prepares what the tar and the setar play: one piece each, played by a real player from the first stroke to
-the last one ringing out (credits in README.md). The tar is a Segah of 21 seconds from the Persian Tar
-Sample Pack of Berklee, the setar a passage out of an improvisation by Alireza Farrokhzadi, up to a long
-rest. The hiss of its room is made quieter. Nothing else is touched: no note is moved, tuned or added.
+the last one ringing out. The tar is a Segah of 21 seconds, the setar a passage out of an improvisation, up
+to a long rest. The hiss of its room is made quieter. Nothing else is touched: no note is moved, tuned or added.
 
-Usage: python pieces.py <segah of Berklee> <256120.mp3> <public/strings>    (needs ffmpeg)
+Usage: python pieces.py <recording of the tar> <recording of the setar> <public/strings>    (needs ffmpeg)
 """
 import subprocess
 import sys

@@ -178,9 +178,6 @@ Then open `http://localhost:3000`. `yarn build` and `yarn start` show it the way
 
 - Music: "Roscoe" by Midlake. The song is theirs and not part of the license below.
 - Light on the car: ["Forest Slope"](https://polyhaven.com/a/forest_slope) by day and ["Empty Warehouse 01"](https://polyhaven.com/a/empty_warehouse_01) at night, both from Poly Haven, CC0.
-- Tar: ["Segah (7/8, 195 BPM)"](https://remix.berklee.edu/bisa-persian-tar-loops/1) from the Persian Tar Sample Pack of the Berklee Intersectional Soundbox Archive, Berklee College of Music. Played by Erfan Hessampour, recorded by Yangyang Hua, edited by Shuyi Xiong, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: mono, level, and the end fades.
-- Setar: a passage of ["Setar, Alireza Farrokhzadi"](https://freesound.org/people/sonsbcnintercultural/sounds/256120/), played by Alireza Farrokhzadi, published by sonsbcnintercultural, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Changed: cut, less hiss, mono, level, and the end fades.
-- Engine of the car: seconds 18 to 30 of ["1978 Trans Am new dual exhaust sound"](https://www.youtube.com/watch?v=Omi4XWpuPOo). Changed: held level and closed to a loop.
 
 ## Contact
 
