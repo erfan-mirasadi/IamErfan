@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { daylight, getMode, getServerMode, subscribe, toggleMode } from "../portfolio3d/daylight/daylight";
-import { drawDial } from "./dial";
+import { createDial } from "./dial";
 import { RADIUS, SIZE } from "./light";
 
 const other = (mode) => (mode === "night" ? "day" : "night");
@@ -28,6 +28,7 @@ export default function DayNight() {
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    const drawDial = createDial(SIZE, RADIUS);
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0;
     let last = 0;
@@ -50,8 +51,8 @@ export default function DayNight() {
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
       const time = new Date(); // the visitor's own time, the house starts with the light of that hour
       const second = time.getSeconds() + (calm.matches ? 0 : time.getMilliseconds() / 1000);
-      const minute = time.getMinutes() + second / 60;
-      drawDial(ctx, SIZE, RADIUS, {
+      const minute = time.getMinutes() + Math.floor(second / 2) / 30; // in steps too small to see, each one draws the whole face again
+      drawDial(ctx, {
         hour: (time.getHours() + minute / 60) / 12 + at,
         minute: minute / 60 + at * 3,
         second: second / 60,

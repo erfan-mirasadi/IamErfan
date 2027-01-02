@@ -26,8 +26,10 @@ const SENSITIVITY = 0.0004; // Mouse movement to radians
 const MAX_PITCH = Math.PI / 0.5; // Limit vertical rotation to prevent flipping
 const MAX_YAW = Math.PI / 0.5; // Limit horizontal rotation
 const LOOK_SMOOTHING = 0.3; // seconds, how softly the view follows the cursor
+const TILT_SMOOTHING = 0.1; // and the phone in the hand: what one turns oneself has to answer at once
 
-// Flight feel while scrolling (kept subtle on purpose)
+// Flight feel while scrolling (kept subtle on purpose). Not on a phone: there the picture moves in the
+// hand, and a horizon that tilts a little later than the finger makes one dizzy
 const BANK_STRENGTH = 0.035; // roll (rad) per rad/s the camera path turns
 const MAX_BANK = THREE.MathUtils.degToRad(2.5); // never tilt more than this
 const SPEED_FOV = 3; // extra degrees of FOV when the camera flies fast
@@ -48,6 +50,7 @@ export default function CameraDragOrbit() {
   const look = useRef({ yaw: 0, pitch: 0 }); // smoothed look offset
   const motion = useRef({ bank: 0, fovKick: 0, tracking: false });
   const reducedMotion = useRef(false);
+  const inHand = useRef(false); // a phone or a tablet
 
   // Theatre.js base values (the "real" keyframes) and what we wrote last frame
   const baseQuat = useRef(new THREE.Quaternion());
@@ -96,7 +99,8 @@ export default function CameraDragOrbit() {
     };
 
     // phones: the gyroscope moves the same look target the cursor moves on desktop
-    const stopGyroLook = isTouchDevice()
+    inHand.current = isTouchDevice();
+    const stopGyroLook = inHand.current
       ? startGyroLook((yaw, pitch) => {
           if (yaw !== null) target.current.yaw = yaw;
           target.current.pitch = pitch;
@@ -123,6 +127,7 @@ export default function CameraDragOrbit() {
     const camera = state.camera;
     const dt = Math.min(delta, 0.1);
     const calm = reducedMotion.current;
+    const smoothing = inHand.current ? TILT_SMOOTHING : LOOK_SMOOTHING;
 
     // Theatre writes the camera on its own tick: anything different from what we wrote
     // last frame is a new keyframe value. Exact compare, so tiny steps of a smooth
@@ -140,13 +145,13 @@ export default function CameraDragOrbit() {
     look.current.yaw = damp(
       look.current.yaw,
       calm ? 0 : target.current.yaw,
-      LOOK_SMOOTHING,
+      smoothing,
       dt,
     );
     look.current.pitch = damp(
       look.current.pitch,
       calm ? 0 : target.current.pitch,
-      LOOK_SMOOTHING,
+      smoothing,
       dt,
     );
 
@@ -162,7 +167,7 @@ export default function CameraDragOrbit() {
     // 2) flight feel from the scroll path: bank into its turns, widen a bit when fast
     let aimBank = 0;
     let aimFovKick = 0;
-    if (motion.current.tracking && !calm && dt > 0) {
+    if (motion.current.tracking && !calm && !inHand.current && dt > 0) {
       // rotation since last frame, in the camera's own space -> turn rate around its up axis
       _deltaQuat.copy(prevBaseQuat.current).invert().multiply(_pose);
       const sign = _deltaQuat.w < 0 ? -1 : 1;

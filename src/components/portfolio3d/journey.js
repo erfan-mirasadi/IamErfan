@@ -59,10 +59,10 @@ export const isWaiting = (slack = 0) => door.asked > door.reach + slack;
 /** Once per frame, with where the visitor has scrolled to. */
 export function walkOn(scroll, dt) {
   door.asked = scroll;
+  if (!door.open || door.reach > 1) return;
   const ahead = scroll - door.reach;
-  if (!door.open || door.reach > 1 || ahead <= 0) return;
-  door.reach += Math.min(GLIDE, ahead * 5) * dt;
-  if (scroll - door.reach < 1e-4) door.reach = 2;
+  if (ahead < 1e-4) door.reach = 2; // nobody waits before it
+  else door.reach += Math.min(GLIDE, ahead * 5) * dt;
 }
 /** Where on the camera path the visitor is. */
 export const placeNow = (scroll) => placeAt(Math.min(scroll, door.reach));

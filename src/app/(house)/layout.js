@@ -59,7 +59,8 @@ export default function RootLayout({ children }) {
         <script dangerouslySetInnerHTML={{ __html: ASK_AGAIN }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }} />
       </head>
-      <body>
+      {/* a finger that rests on the house would select all of its text version */}
+      <body className="pointer-coarse:select-none">
         {children}
         <Statistics />
       </body>

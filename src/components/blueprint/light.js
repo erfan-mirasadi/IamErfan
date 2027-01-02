@@ -16,6 +16,25 @@ export const mix = (a, b, t) => a + (b - a) * t;
 const blend = (a, b, t) => a.map((c, i) => mix(c, b[i], t));
 
 /**
+ * The soft edges take a few milliseconds, on a phone most of a frame. So whatever stands still is drawn
+ * once, on a sheet of its own, and again only when one of its numbers changes: sheet(scale, ...numbers).
+ */
+export function createSheet(size, draw) {
+  const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  let drawn = "";
+  return (scale, ...numbers) => {
+    const wanted = [scale, ...numbers].map((n) => n.toFixed(4)).join();
+    if (wanted !== drawn) {
+      ctx.canvas.width = ctx.canvas.height = Math.round(size * scale);
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      draw(ctx, ...numbers);
+      drawn = wanted;
+    }
+    return ctx.canvas;
+  };
+}
+
+/**
  * night = 0..1, r = radius. Empties the canvas and puts its origin in the middle, the caller restores it.
  * The canvas is already scaled, so all sizes are in CSS pixels. Directions are in turns, 0 is up.
  */
@@ -67,15 +86,18 @@ export function startFace(ctx, size, r, night) {
     const facing = Math.cos((i / 48) * TAU);
     gloss.addColorStop(i / 48, `rgb(255 255 255 / ${0.22 + (facing > 0 ? 0.78 : 0.5) * Math.abs(facing) ** 5})`);
   }
-  // behind the light comes a soft dark edge, like the one around the words on the picture, and a hint of a face
-  const finish = () => {
+  // behind the light comes a soft dark edge, like the one around the words on the picture
+  const halo = () => {
     ctx.globalCompositeOperation = "destination-over";
     ctx.shadowColor = face(HALO);
     ctx.shadowBlur = r * 0.14 * scale;
     ctx.shadowOffsetX = 2 * size * scale;
     for (let layer = 0; layer < 2; layer++) ctx.drawImage(ctx.canvas, -2.5 * size, -size / 2, size, size);
     ctx.shadowColor = "transparent";
-    // and it is thick: the light goes a little way in
+  };
+  // the glass itself is thick: the light goes a little way in. And it has a hint of a face
+  const finish = () => {
+    halo();
     for (let i = 0; i < 7; i++) {
       ctx.globalAlpha = 0.34 * (1 - i / 7) ** 2;
       ring(0.97 - i * 0.035, 0.036, gloss);
@@ -84,5 +106,5 @@ export function startFace(ctx, size, r, night) {
     disc(0, 0, r, face(SHADE));
     ctx.restore();
   };
-  return { ink, face, gloss, cut, finish, lit: (t) => color(blend(dark, light, t), 1), disc, ring, beam, scale };
+  return { ink, face, gloss, cut, halo, finish, lit: (t) => color(blend(dark, light, t), 1), disc, ring, beam, scale };
 }

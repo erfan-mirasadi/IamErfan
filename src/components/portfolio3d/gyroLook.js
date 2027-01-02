@@ -6,10 +6,12 @@ import { loadingProgress } from "./loading/sceneLoader";
 // Turning the phone right looks right, tilting it up looks up, measured from the way
 // it was held when the look started (the "rest" pose). The rest pose slowly follows
 // the phone, so sensor drift or a new way of holding it never leaves the view off.
+// A thumb that scrolls shakes the phone: as long as the page moves the view stays as it is.
 const GAIN = 0.6; // view turn per radian the phone turns
 const MAX_YAW = 0.32; // rad, about how far the cursor reaches on a wide desktop screen
 const MAX_PITCH = 0.18;
 const REST_FOLLOW = 20; // seconds
+const SCROLLED = 250; // ms after the last step of a scroll the view listens to the hand again
 const NEAR_VERTICAL = 1.3; // rad: pointing (almost) straight up or down, no heading
 
 const DEG = THREE.MathUtils.DEG2RAD;
@@ -36,7 +38,9 @@ export const isTouchDevice = () =>
  */
 export function startGyroLook(onLook) {
   let rest = null;
+  let last = null;
   let lastTime = 0;
+  let scrolledAt = -Infinity;
   let gotReading = false;
   let asking = false;
 
@@ -55,9 +59,19 @@ export function startGyroLook(onLook) {
     const steady = Math.abs(pitch) < NEAR_VERTICAL;
     const now = performance.now();
 
+    const before = last;
+    last = { yaw, pitch };
+
     // first reading, or a story is open (the view stays still): start from here
     if (!rest || blueprint.focus.aim) {
       rest = { yaw, pitch };
+      lastTime = now;
+      return;
+    }
+
+    if (now - scrolledAt < SCROLLED) {
+      rest.yaw += wrapAngle(yaw - before.yaw);
+      rest.pitch += pitch - before.pitch;
       lastTime = now;
       return;
     }
@@ -78,6 +92,11 @@ export function startGyroLook(onLook) {
   const resetRest = () => {
     rest = null;
   };
+
+  const onScroll = () => {
+    scrolledAt = performance.now();
+  };
+  window.addEventListener("scroll", onScroll, { capture: true, passive: true });
 
   // listen right away: where the sensor needs no permission (Android) readings just
   // start, where it does (iOS) they start once the visitor allows it
@@ -118,6 +137,7 @@ export function startGyroLook(onLook) {
 
   return () => {
     stopAsking();
+    window.removeEventListener("scroll", onScroll, { capture: true });
     window.removeEventListener("deviceorientation", onOrientation);
     window.removeEventListener("orientationchange", resetRest);
     window.screen?.orientation?.removeEventListener?.("change", resetRest);

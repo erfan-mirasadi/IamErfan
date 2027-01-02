@@ -3,7 +3,7 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { RADIUS, SIZE } from "../blueprint/light";
 import { daylight } from "../portfolio3d/daylight/daylight";
-import { drawRecord } from "./record";
+import { createRecord } from "./record";
 import { getMusic, heard, subscribeMusic, toggleMusic, waitForClick } from "./sound";
 
 const SPEED = 0.12; // turns in a second
@@ -25,6 +25,7 @@ export default function MusicSwitch() {
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    const drawRecord = createRecord(SIZE, RADIUS);
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0;
     let last = 0;
@@ -47,7 +48,7 @@ export default function MusicSwitch() {
       if (canvas.width !== Math.round(SIZE * scale)) canvas.width = canvas.height = Math.round(SIZE * scale);
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
       if (!calm.matches) turn += SPEED * on * delta;
-      drawRecord(ctx, SIZE, RADIUS, { on, turn, stir, time: now / 1000, bass: heard.bass, bands: heard.bands, night: daylight.night });
+      drawRecord(ctx, { on, turn, stir, time: now / 1000, bass: heard.bass, bands: heard.bands, night: daylight.night });
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);

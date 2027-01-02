@@ -1,16 +1,13 @@
 import { MathUtils, Vector3 } from "three";
 import { idle } from "./engine";
 import { loadPieces, playPiece } from "./pieces";
+import { createTrack } from "./track";
 
 // The music plays inside the house, out of the old speaker in the workshop, and the visitor hears it
 // from where they stand: through the glass while they are still on the terrace, open once they climb in,
 // from the left or the right when they look around. While the house is a drawing the music is one
 // too: thin, like out of a small radio. Everybody else only reads `heard`.
 
-const TRACK = [
-  { src: "/music/roscoe.webm", type: "audio/webm; codecs=opus" },
-  { src: "/music/roscoe.m4a", type: "audio/mp4" },
-];
 const REMEMBER = "music";
 const LOUD = 0.85;
 const PLAYER = new Vector3(-6.41, -2.58, 9.41); // the middle of its big cone, in the world
@@ -37,8 +34,6 @@ const show = (playing) => {
 
 let wanted = true; // false once the visitor has muted it, also on the next visit
 let ready = false; // the house has loaded: only now the music may use the line
-let unlocked = false;
-let audio = null;
 let graph = null;
 let pausing = 0;
 let bassOff = false; // somebody touched the speaker (../portfolio3d/touch.js)
@@ -52,27 +47,6 @@ const remember = () => {
     // private window: then only for this visit
   }
 };
-
-/** A moment of silence. It lets a click made while the house still loads count for later. */
-function silence() {
-  const [rate, samples] = [8000, 1600];
-  const view = new DataView(new ArrayBuffer(44 + samples));
-  const text = (at, word) => [...word].forEach((letter, i) => view.setUint8(at + i, letter.charCodeAt(0)));
-  text(0, "RIFF");
-  view.setUint32(4, 36 + samples, true);
-  text(8, "WAVEfmt ");
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true); // plain samples
-  view.setUint16(22, 1, true); // one channel
-  view.setUint32(24, rate, true);
-  view.setUint32(28, rate, true);
-  view.setUint16(32, 1, true);
-  view.setUint16(34, 8, true); // bits
-  text(36, "data");
-  view.setUint32(40, samples, true);
-  for (let i = 44; i < view.byteLength; i++) view.setUint8(i, 128);
-  return URL.createObjectURL(new Blob([view], { type: "audio/wav" }));
-}
 
 /** An echo without a file: noise that dies away, darker toward the end. */
 function room(context, seconds) {
@@ -92,7 +66,11 @@ function room(context, seconds) {
 function build() {
   const Context = window.AudioContext || window.webkitAudioContext;
   if (!Context) return null;
-  const context = new Context({ latencyHint: "balanced" }); // the tar has to answer the hand
+  // Finding the loudspeakers takes Chrome a fifth of a second, and the page stands still that long. Without
+  // any it starts at once, and they join while the picture goes on
+  const late = "setSinkId" in Context.prototype && { sinkId: { type: "none" } };
+  const context = new Context({ latencyHint: "balanced", ...late }); // the tar has to answer the hand
+  if (late) context.setSinkId("");
   const node = (name, values = {}) => {
     const made = context[`create${name}`]();
     for (const [key, value] of Object.entries(values)) {
@@ -101,7 +79,7 @@ function build() {
     }
     return made;
   };
-  const source = context.createMediaElementSource(audio);
+  const source = node("Gain");
   const ears = node("Analyser", { fftSize: 2048, smoothingTimeConstant: 0.4 });
   const low = node("BiquadFilter", { type: "lowpass", frequency: 700, Q: 0.4 });
   const high = node("BiquadFilter", { type: "highpass", frequency: 20, Q: 0.4 });
@@ -122,43 +100,30 @@ function build() {
   strings.connect(out);
   strings.connect(node("Gain", { gain: 0.35 })).connect(echo);
   music.connect(out).connect(context.destination);
-  return { context, ears, cone, low, high, side, dry, wet, music, strings, bins: new Uint8Array(ears.frequencyBinCount) };
+  return { context, track: createTrack(context, source), ears, cone, low, high, side, dry, wet, music, strings, bins: new Uint8Array(ears.frequencyBinCount) };
 }
 
-const setTracks = () => {
-  if (audio.src) URL.revokeObjectURL(audio.src);
-  audio.removeAttribute("src");
-  for (const track of TRACK) audio.append(Object.assign(document.createElement("source"), track));
-  audio.load();
-};
+const isRunning = () => graph?.context.state === "running";
 
 /** Has to run inside a click or a key press, browsers allow sound only then. */
 async function play() {
-  if (!audio) {
-    audio = Object.assign(new Audio(), { loop: true, preload: "none" });
-    if (ready) setTracks();
-    else audio.src = silence();
-  }
   graph ??= build();
-  graph?.context.resume();
+  if (!graph) return;
   clearTimeout(pausing);
-  try {
-    await audio.play();
-  } catch {
-    return false; // that was no real click yet, the next one is
-  }
-  unlocked = true;
-  graph?.music.gain.setTargetAtTime(LOUD, graph.context.currentTime, 0.5);
-  if (ready) show(true);
-  return true;
+  if (navigator.audioSession) navigator.audioSession.type = "playback"; // or the switch on the side of an iPhone silences it
+  await graph.context.resume(); // waits until there was a real click
+  if (!ready || !wanted) return;
+  graph.track();
+  graph.music.gain.setTargetAtTime(LOUD, graph.context.currentTime, 0.5);
+  show(true);
 }
 
 function pause() {
   show(false);
-  if (!audio) return;
-  graph?.music.gain.setTargetAtTime(0, graph.context.currentTime, 0.12);
+  if (!graph) return;
+  graph.music.gain.setTargetAtTime(0, graph.context.currentTime, 0.12);
   clearTimeout(pausing);
-  pausing = setTimeout(() => audio.pause(), graph ? 600 : 0);
+  pausing = setTimeout(() => graph.context.suspend(), 600);
 }
 
 export function toggleMusic() {
@@ -176,26 +141,19 @@ export function waitForClick() {
     // no storage: as if it were the first visit
   }
   const events = ["pointerup", "click", "keydown", "touchend"];
-  let trying = false;
-  const start = async (e) => {
-    if (trying || unlocked || !wanted) return;
+  const start = (e) => {
+    if (isRunning() || !wanted) return;
+    if (navigator.userActivation?.hasBeenActive === false) return; // the end of a first scroll is no click
     if (e?.target instanceof Element && e.target.closest("[data-music]")) return; // the button does it itself
-    trying = true;
-    await play();
-    trying = false;
+    play();
   };
   for (const name of events) window.addEventListener(name, start, { passive: true });
   if (navigator.userActivation?.hasBeenActive) start(); // clicked before this code was here
   // nobody wants music out of a page they don't see
   const seen = () => {
     if (!state.playing) return;
-    if (document.hidden) {
-      audio.pause();
-      graph?.context.suspend(); // the car as well
-    } else {
-      graph?.context.resume();
-      audio.play().catch(() => show(false));
-    }
+    if (document.hidden) graph.context.suspend(); // the car as well
+    else graph.context.resume();
   };
   document.addEventListener("visibilitychange", seen);
   return () => {
@@ -209,9 +167,7 @@ export function waitForClick() {
 export function houseIsReady() {
   if (ready) return;
   ready = true;
-  if (!audio) return;
-  setTracks();
-  if (unlocked && wanted) play();
+  if (isRunning() && wanted) play();
 }
 
 // ---------- what the visitor hears ----------

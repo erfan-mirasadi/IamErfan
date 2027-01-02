@@ -15,12 +15,14 @@ import Blueprint, { useBlueprintEffect } from "../blueprint/Blueprint";
 import Clips from "../blueprint/Clips";
 import Sound from "../sound/Sound";
 import Interface from "../blueprint/Interface";
+import { look } from "../blueprint/state";
 import { PLACES } from "../blueprint/things";
 import { PAGES, placeNow, walkOn } from "./journey";
 import { opening, OPENING_END } from "./opening";
 import { createPathCamera, poseCamera } from "./cameraPath";
 import SmoothKeyboardNavigation from "./SmoothKeyboardNavigation";
 import CameraDragOrbit from "./CameraDragOrbit";
+import { isTouchDevice } from "./gyroLook";
 import SceneWarmup from "./loading/SceneWarmup";
 import SceneErrorBoundary from "./loading/SceneErrorBoundary";
 import { preloadSceneAssets } from "./loading/sceneLoader";
@@ -55,13 +57,26 @@ preloadSceneAssets();
 // with every wheel notch, and never rushes through the house faster than ~3 screens/s
 const SCROLL_DAMPING = 0.2;
 const SCROLL_MAX_SPEED = 3 / PAGES;
+// Under a finger the page already glides by itself. There the camera stays with it: a picture that
+// comes later than the hand makes one dizzy
+const FINGER_DAMPING = 0.04;
+const FINGER_MAX_SPEED = 6 / PAGES;
+
+function followFinger(scroll, delta) {
+  const { scrollTop, scrollHeight, clientHeight } = scroll.el;
+  const ahead = scrollTop / (scrollHeight - clientHeight) - scroll.offset;
+  const most = FINGER_MAX_SPEED * delta;
+  scroll.offset += THREE.MathUtils.clamp(ahead * (1 - Math.exp(-delta / FINGER_DAMPING)), -most, most);
+}
 
 // takes the camera along its path
 function AnimatedScene({ onActiveStepUpdate }) {
   const scroll = useScroll();
+  const [inHand] = useState(isTouchDevice);
   const currentActiveStepRef = useRef("intro");
   const lastPositionRef = useRef(-1);
   useFrame(({ camera }, delta) => {
+    if (inHand && look.scroll.goal === null) followFinger(scroll, Math.min(delta, 0.1)); // not on a trip from the map
     walkOn(scroll.offset, Math.min(delta, 0.1));
     const position = placeNow(scroll.offset);
     // the scroll stands still most of the time: nothing to recompute then
