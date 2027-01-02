@@ -1,4 +1,4 @@
-"""The car of 1977 as an artist built it (Pontiac Firebird / Trans Am by kanistra, sketchfab.com), in place
+"""The car of 1977 out of a finished model (.gltf), in place
 of the body that was made from the one of 1970. Its cabin is an empty tub: the one of the car in the
 repo stays (pack.mjs).
 

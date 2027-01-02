@@ -4,7 +4,8 @@ y up from the ground, z to the side (the right half is built, the left one is it
 
 Nose, hood, scoop, grilles, lights and wheels are built here out of numbers. Doors, fenders, roof
 and windows did not change between 1970 and 1977: they come from "1970 Pontiac Firebird Trans Am"
-by everhard (CC BY 4.0, see README.md).
+by everhard, changed. https://sketchfab.com/3d-models/1970-pontiac-firebird-trans-am-192ee303d279425b974ccfe4eb3edfff
+CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ The cabin of the car on the site is still from it.
 
 Usage: python shape.py <1970 model.glb> <work dir>
 """

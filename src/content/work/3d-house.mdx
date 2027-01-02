@@ -44,6 +44,16 @@ In visual effects, a finished shot is taken apart again to show what is in it. T
 
 It is no second model and no second render, every surface only leaves out what comes later. How that works is in [A house you can take apart](/writing/vfx-breakdown-wireframe-clay-render-threejs/). You can also [take it apart yourself](/#steps).
 
+### A car that looks like a photo
+
+Black paint is a mirror, and a made up world in it always looks made up. So the light on the car comes out of a picture, cleaned of everything that is real 3D anyway, and it lies a few metres under the paint. When you walk, it slides over the metal like a reflection.
+
+<Figure size="wide" caption="Before and after, both live.">
+  <Compare left="car-before" right="house-yard" names={["Before", "Now"]} alt="The black car in the yard with plain reflections, and with the light of a photo on its paint" start={35} />
+</Figure>
+
+I call it a sunken plate. How it is made, step by step, is in [A photo under the paint](/writing/realistic-3d-car-threejs/).
+
 ### A phone has to carry it
 
 When you arrive, only the yard and what one can see through the window is loaded. The rooms come while you look at the car. Shaders are compiled before their shapes are there, large textures are handed over in strips, and the resolution follows what the device can do. The details are in [A whole house on a phone](/writing/optimize-threejs-scene-for-mobile/).

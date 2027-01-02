@@ -1,6 +1,18 @@
 // The articles, the most useful one first. The text of each one is writing/<id>.mdx
 export const ARTICLES = [
   {
+    id: "realistic-3d-car-threejs",
+    name: "A photo under the paint",
+    title: "How to Make a 3D Car Look Real in Three.js",
+    description:
+      "From game look to photo look in real time: take the light out of one picture, clean it with the model itself, and sink it under the paint so it moves like a reflection. The sunken plate, step by step, with the shader.",
+    short: "My car looked like a game. Then I took the light out of a picture and laid it three metres under the paint. The method step by step, and the mistakes on the way.",
+    published: "2027-01-02",
+    picture: "car-paint",
+    alt: "The front of a black Trans Am: trees and sky are mirrored in its hood and in its windshield.",
+    topics: ["Three.js", "Photorealism", "Car paint", "Camera projection", "Reflections", "GLSL", "Real-time rendering"],
+  },
+  {
     id: "ktx2-texture-compression-threejs",
     name: "KTX2 or WebP: what a texture really costs",
     title: "KTX2 vs WebP in Three.js: What a Texture Really Costs",

@@ -100,7 +100,7 @@ Here it is a recording. In the house it is live. Every surface knows the step at
 | **Light** | Calculated offline with path tracing, once for daylight and once for the lamps. Big surfaces read it from two small pictures, 478 KB for the whole house, small things carry it in their own corners. The page only mixes the two, so real bounced light costs almost nothing per frame. |
 | **Drawing** | One post-processing pass finds the edges of the scene from its depth and colours, and decides for every pixel whether it is drawn or real. |
 | **Yard** | The wall, the stone floor and the pool are written in shaders, in real size. The leaves of the ivy are real shapes in one draw call, and by day a few gulls circle over the roof. |
-| **Car** | Black paint is a mirror, so all the work goes into what it mirrors: every reflected ray is followed to the wall, the floor or the sky. Its shadow is baked. |
+| **Car** | Black paint is a mirror, so all the work goes into what it mirrors. The light on the hood, the nose and the windshield comes out of one picture of 93 KB. It is thrown onto the car from where it was taken and lies up to three metres under the paint, so it slides like a reflection when one walks. The doors mirror the same tree live. Its shadow is baked. [How it works](https://iamerfan.me/writing/realistic-3d-car-threejs/) |
 | **Picture** | Developed like a photo: a lens with a little colour fringe towards the corners, a short trace while one scrolls, air one can see, a little bloom, a film curve and fine grain at the end. |
 | **Camera** | A path made in Theatre.js, played back by a few lines of code of its own. Every part of it has its own scroll distance, so there is time where there is something to see. |
 | **Screens** | Short films as video textures. They load late and only play while someone is looking. |
@@ -120,6 +120,7 @@ The house has a door to a quieter part: plain, fast pages without Three.js.
 
 - [Work](https://iamerfan.me/work/): a case study of every project, the [house itself](https://iamerfan.me/work/3d-house/) included
 - [Writing](https://iamerfan.me/writing/): how all of this was made, with measured numbers and the code that is really running
+  - [A photo under the paint](https://iamerfan.me/writing/realistic-3d-car-threejs/)
   - [A house you can take apart](https://iamerfan.me/writing/vfx-breakdown-wireframe-clay-render-threejs/)
   - [What a texture really costs in KTX2 and WebP](https://iamerfan.me/writing/ktx2-texture-compression-threejs/)
   - [A house that turns into its own drawing](https://iamerfan.me/writing/wireframe-transition-post-processing-shader/)
@@ -160,7 +161,7 @@ Then open `http://localhost:3000`. `yarn build` and `yarn start` show it the way
 | `src/components/pages` | what the pages are made of, `house` is the drawing that leads back |
 | `src/app/seo.js` | titles, descriptions, structured data, and the ids of Google Analytics and Search Console |
 | `scripts/bicycle`, `scripts/tar`, `scripts/speaker` | build the bicycle, the tar and the loudspeaker out of their outlines |
-| `scripts/pontiac` | builds the car: a 1977 nose, hood and wheels on a body from 1970, its shadow on the floor and what its paint mirrors |
+| `scripts/pontiac` | makes the car light enough for the web, its wheels, its shadow on the floor, and the picture under its paint (`picture.py`) with the light of the same tree on the wall (`wall.py`) |
 | `scripts/strings` | cuts and levels the pieces of the tar and the setar |
 | `scripts/engine` | makes a loop without a seam out of the recording of the idling car |
 | `scripts/lighting` | calculates the light and the occlusion again after the model changes |
@@ -176,7 +177,6 @@ Then open `http://localhost:3000`. `yarn build` and `yarn start` show it the way
 ## Credits
 
 - Music: "Roscoe" by Midlake. The song is theirs and not part of the license below.
-- Car: doors, fenders, roof and windows come from ["1970 Pontiac Firebird Trans Am"](https://sketchfab.com/3d-models/1970-pontiac-firebird-trans-am-192ee303d279425b974ccfe4eb3edfff) by everhard, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), changed. Everything else on it is built in code.
 - Light on the car: ["Forest Slope"](https://polyhaven.com/a/forest_slope) by day and ["Empty Warehouse 01"](https://polyhaven.com/a/empty_warehouse_01) at night, both from Poly Haven, CC0.
 - Tar: ["Segah (7/8, 195 BPM)"](https://remix.berklee.edu/bisa-persian-tar-loops/1) from the Persian Tar Sample Pack of the Berklee Intersectional Soundbox Archive, Berklee College of Music. Played by Erfan Hessampour, recorded by Yangyang Hua, edited by Shuyi Xiong, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: mono, level, and the end fades.
 - Setar: a passage of ["Setar, Alireza Farrokhzadi"](https://freesound.org/people/sonsbcnintercultural/sounds/256120/), played by Alireza Farrokhzadi, published by sonsbcnintercultural, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Changed: cut, less hiss, mono, level, and the end fades.
@@ -190,4 +190,4 @@ Then open `http://localhost:3000`. `yarn build` and `yarn start` show it the way
 
 **© 2026 Erfan Mirasadi.** The code is open: copy it, change it and use it in your own projects.
 
-That goes for the code only. The 3D models, the pictures, the texts and the identity of the site stay mine, and what is listed under [Credits](#credits) belongs to the people named there, under their own terms.
+That goes for the code only. The 3D models, the pictures, the texts and the identity of the site stay mine. What was made by others, like everything under [Credits](#credits), belongs to them, under their own terms.

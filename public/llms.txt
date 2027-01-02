@@ -7,6 +7,7 @@
 - An immersive 3D portfolio: the front page is one continuous 3D place, the pages around it explain how it was made
 - Scroll-driven storytelling with Three.js: a camera path made in Theatre.js, with its own scroll distance for every room
 - Baked light on the web: path traced light for day and for night in small textures, mixed in the shader
+- Photo-like car paint in real time: the light of one picture, sunk under the surface so that it slides like a reflection
 - A custom post-processing pass that turns the real house into an architect's line drawing and back
 - Fast first loading of a large 3D scene: the house draws itself while its textures arrive, and the rooms follow later
 
@@ -32,6 +33,7 @@ Next.js 16, React 19, Three.js, React Three Fiber 9, postprocessing, GLSL, Theat
 
 ## Articles
 
+- [How to make a 3D car look real in Three.js](https://iamerfan.me/writing/realistic-3d-car-threejs/): the sunken plate, a picture turned back into light and projected under the car paint, so that it moves like a reflection; with the shader and its limits
 - [KTX2 vs WebP in Three.js: what a texture really costs](https://iamerfan.me/writing/ktx2-texture-compression-threejs/): 92 real textures measured in WebP, ETC1S and UASTC, file size against GPU memory, quality and speed
 - [A live VFX breakdown in Three.js: wireframe to final render](https://iamerfan.me/writing/vfx-breakdown-wireframe-clay-render-threejs/): wireframe, clay render, ambient occlusion, baked lighting, materials and final render in one pass, with a wipe
 - [Real-time wireframe transition in Three.js with one shader](https://iamerfan.me/writing/wireframe-transition-post-processing-shader/): outlines from the depth buffer, a wave through real space, lenses

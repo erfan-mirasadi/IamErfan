@@ -1,0 +1,165 @@
+There is a black Trans Am in front of [my house](/). It had everything a good real-time car is supposed to have: clean shapes, a clear coat, reflections of the real sky, soft shadows. And you still saw in half a second that it was 3D.
+
+Now I have to look twice myself. The body is the same, the camera is the same, and a frame takes no longer than before. What changed is where the light on the paint comes from.
+
+<Figure size="wide" caption="The same car from the same spot, live in the browser. Before and after.">
+  <Compare left="car-before" right="house-yard" names={["Before", "Now"]} alt="A black Trans Am in the yard of the 3D house, once with plain reflections and once with the light of a photo on its paint" start={22} />
+</Figure>
+
+I call the trick a **sunken plate**. In film, a plate is the photographed picture that everything else has to fit. Mine is sunk: it does not lie on the car but a few metres *under* its paint, like a tree that you see in a mirror. That is the whole idea. This is how it works, and what went wrong on the way.
+
+## Why a 3D car still looks fake
+
+Black paint has no colour of its own. It is a mirror with a bit of dark behind it. So when a black car looks fake, the paint is hardly ever the problem. The world in it is.
+
+In a real yard that world is a mess. Thousands of leaves, holes of sky between them, a bright wall, somebody's roof. A hood bends all of it into long, torn shapes with hard edges right beside deep black. In a game it is usually one blurred panorama, and it says "studio" or "nothing in particular".
+
+I tried the two obvious ways out:
+
+- **Calculate it properly.** I path traced the paint offline and laid the result on the car. It was more correct, and next to the live version one had to search for the difference. Correct was not what was missing.
+- **Write the leaves in the shader.** Random crowns, random holes, blue sky behind them. Up close it was a nice pattern. On the car it looked like blue stains on the paint.
+
+An eye knows very well how chaos looks when it is real. It is hard to make that up with noise.
+
+## Step 1: a picture of what you want
+
+So I stopped building the light and went looking for a picture of it.
+
+I took a screenshot of my own yard, from the exact spot where a visitor starts, and let an image model turn it into a photo of the same place: same car, same camera, late sun through a tree. It is good at exactly the thing I could not write. It has seen a million cars under trees.
+
+As a picture that is worth nothing on a website where people walk around. But it was taken from a camera I know to the last digit, because it is mine. And I have the model of everything in it.
+
+<Figure size="wide" caption="On the left the picture I wanted, on the right what the browser draws now, in every frame.">
+  <Compare left="car-wanted" right="car-drawn" names={["The picture", "Live"]} alt="The front of the black car, on the left as a generated reference picture, on the right rendered live" />
+</Figure>
+
+They are not the same, and they should not be. The picture is a wish. The lamps, the grille, the golden bird and every gap between two panels on the right are still my 3D.
+
+## Step 2: take the light, leave the car
+
+The simple version would be to throw the whole picture onto the car. It falls apart with the first step you take. Lamps are painted next to the real lamps, and a gap in the metal exists twice.
+
+What I need from the picture is only the light on smooth surfaces. So the shader of the car first draws a map of itself, from the same camera: which pixel is paint, which is glass, which is anything else.
+
+<Figure size="wide" caption="What the picture may touch: paint in yellow, the windshield in blue. Everything else is real geometry with a material of its own.">
+  <Picture name="car-parts" alt="The car with its paint in yellow and its windshield in blue, while grille, lamps, wheels and the golden bird stay dark" />
+</Figure>
+
+With that map a Python script cleans the picture:
+
+1. Whatever is not paint or glass is thrown away, and the hole is filled with the light around it.
+2. The gold of the bird goes too. The shader prints the bird itself, sharp at any size.
+3. The gaps in the hood are closed. The model has its own.
+4. Small specks on the bumper are removed. In a photo they are twigs, on a website they look like chipped paint.
+
+Then comes the step that is easy to forget. A finished picture is not light. It went through a film curve, and my site has one as well. Use the picture as it is and the curve is applied twice: the blacks get muddy and the whole car looks like a sticker.
+
+So I drew grey cards of known brightness, read what arrived on the screen, and turned that table around:
+
+| Light on the card | Red, green, blue on the screen |
+| --- | --- |
+| 0.01 | 9, 10, 12 |
+| 0.04 | 38, 44, 48 |
+| 0.16 | 106, 111, 113 |
+| 0.64 | 193, 186, 179 |
+
+Cold in the shadows, warm in the lights. That is my grading, and the script takes it off again. What is left is light in numbers the scene understands, stored as a cube root so that 8 bits are enough for the darkest corners:
+
+<Figure size="wide" caption="The whole file, 93 KB. Light on paint and glass, and nothing of the lamps or the bird. On the right is the wheel, which gets the same treatment from the side.">
+  <Picture name="car-light" alt="A texture: the light on the body of the car with its grilles and lamps filled in, and beside it a golden wheel seen from the side" />
+</Figure>
+
+## Step 3: throw it back, and sink it
+
+The picture goes back the way it came: from the camera it was taken with, onto the model. This is camera projection, and film has done it for decades. From the first spot it is perfect. Then you take a step, and the magic is gone.
+
+The reason is simple. **A reflection is not on the paint.** A flat mirror shows a tree as far behind the glass as it stands in front of it. Walk past, and the tree slides over the surface. If it sticks to the metal, your eye says: printed.
+
+So the plate must not lie on the paint. It has to lie under it:
+
+```glsl
+// behind: how many metres under the paint the plate lies
+vec3 sunkenPlate( vec3 toEye, vec2 behind ) {
+  vec3 at = LOOK * ( place - PLATE_EYE ); // seen from the plate's camera
+  vec3 way = LOOK * toEye;                // to where you stand now
+  vec2 uv = ( at.xy - way.xy * behind ) / ( way.z * behind - at.z );
+  vec3 root = texture2D( uPlate, ( uv - FRAME.xy ) / FRAME.zw ).rgb;
+  return root * root * root * BRIGHT;
+}
+```
+
+With `behind` at zero this is the ordinary projection. Above zero, the ray from your eye goes *through* the paint and picks up the light a bit further on. And it has a property I like a lot: from the spot where the plate was taken, every depth gives the same picture. The first view stays exact, whatever number you choose.
+
+<Figure caption="The same step forward. Above, the picture lies on the paint. Below, it is sunk under it. Watch the bright sky on the hood.">
+  <Clip file="car-reflection" width={720} height={808} label="Two views of the hood while the camera moves: above, the reflection sticks to the metal, below it slides over it" />
+</Figure>
+
+How deep depends on how much the metal is bent. A bent mirror pulls the world up to its surface:
+
+| Part | Depth |
+| --- | --- |
+| Hood, nearly flat | 3.2 m |
+| Windshield | 1.2 m |
+| Nose and bumper, strongly bent | 15 cm sideways, 5 cm up and down |
+
+None of this is physically correct. It is right in the one thing an eye checks while you walk.
+
+## Step 4: where the camera saw nothing
+
+A picture from the front knows nothing about the doors. There the paint mirrors a live version of the same tree: same leaves, same sky, same brightness.
+
+The question is where one turns into the other. My first answer was to fade while you move: picture at the start, live later. It looked terrible. The car turned into a different car in front of your eyes.
+
+Now the border belongs to the **place on the car** and not to the moment. A spot on the fender is always live, a spot on the hood is always the plate. You walk past the seam, and nothing ever changes.
+
+The wheels are the same idea, once more from the side. The holes of the rim are traced in a picture and cut into real geometry. The picture then lies exactly on the metal it shows.
+
+<Figure size="wide" caption="The side and the wheels. The reflections here are live, the face of the wheel is a picture on real geometry.">
+  <Compare left="wheel-before" right="wheel-after" names={["Before", "Now"]} alt="The front wheel and the side of the black car, before with a plain dark side and a shiny white rim, now with leaves in the paint and a golden cast wheel" />
+</Figure>
+
+## Step 5: one plate, day and night
+
+Since the script gives me light and not a picture, the sun can go down. At night the shader looks for what is warm in the plate. That was the sun, so it goes. The rest loses most of its colour and becomes moonlight:
+
+```glsl
+float sun = smoothstep( 0.0, 0.45, ( color.r - color.b ) / ( bright + 0.02 ) );
+vec3 night = mix( vec3( bright ), color, 0.4 ) * ( 1.0 - 0.9 * sun )
+           / ( 1.0 + 4.0 * bright ) * MOONLIT;
+```
+
+Film people call it day for night. The leaves stay where they are, because it is still the same tree.
+
+<Figure size="wide" caption="The same night, before and after. The car at night is the plate of the day without its sun.">
+  <Compare left="car-night-before" right="car-comp" names={["Before", "Now"]} alt="The yard at night, before with an orange glowing wall, now in cool moonlight with the shadow of a tree on the wall" />
+</Figure>
+
+The wall behind the car learned from pictures too. The spots of light between the branches are taken from the same photo, and the moonlight from one of the night. Together they are 16 KB. This matters more than it sounds. A car under a tree needs a tree, and its shadow has to be somewhere else in the frame as well.
+
+## Nothing moves on its own
+
+At some point I was proud of a breeze. The leaves in the paint swayed, the spots on the wall too. Then I looked at it as a visitor: the camera stands still, and the car wobbles as if it were under water.
+
+I took out every bit of it. The reflections move when **you** move and at no other time. It looks better, and it costs nothing.
+
+That was the lesson of the whole project. I kept adding life, and the picture got better each time I removed some.
+
+## What it costs
+
+Two files, 93 and 16 KB. In the shader it is a texture read and a bit of arithmetic. Where the plate lies, the live reflection is not even worked out, and that pays for a good part of it.
+
+On my laptop a frame of the yard takes 7.1 milliseconds now and took 7.7 before. I made other things faster in the same week, so that is not all thanks to the plate. But I was ready to pay for this look, and the bill never came.
+
+## Try it with your own car
+
+1. **Fix the first view.** You need one camera that matters, and its exact numbers.
+2. **Get a picture from that camera.** A photo, a path traced render, a painting or a generated image. Everything in it has to stand where it stands in your scene.
+3. **Mask it with your own model.** Keep paint and glass. Lamps, prints and gaps stay 3D.
+4. **Take your grading off.** Measure grey cards, turn the curve around.
+5. **Project it, and sink it.** Start with three metres for flat metal and a few centimetres for bent metal.
+6. **Switch by place, never by time.**
+7. **Then walk.** If something sticks, sink it deeper. If something swims, bring it up.
+
+It has limits. It works around one view and along a path, not for a car that people can turn in every direction. One plate is one weather. And the picture has to be honest about the shape, otherwise the light runs over an edge that is not there.
+
+The scripts are [in the repository](https://github.com/erfan-mirasadi/IamErfan/tree/main/scripts/pontiac): `picture.py` makes the plate, `wall.py` the wall, `wheels.mjs` the wheels. And the car stands [in the yard](/), day and night.
