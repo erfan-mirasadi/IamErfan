@@ -1,5 +1,5 @@
 // The preview pictures of the pages, for a link in a chat or in a search: 1200 x 630.
-// The page is a drawing on paper, and a lens in it shows the real thing, as in the house.
+// The page is a drawing, and a glass lens in it shows the real thing.
 //
 //   yarn build && yarn start                            (or yarn dev)
 //   npm install --no-save playwright && npx playwright install chromium
@@ -48,7 +48,7 @@ function lay({ name, picture, move = 270 }) {
       .card .lines { opacity: 0.4; mask: linear-gradient(90deg, transparent 4%, #000 46%); }
       .card .real { inset: 0; clip-path: path("${hole}"); }
       .card .real img { position: absolute; }
-      .card .rim { inset: 0; fill: none; stroke: var(--ink); stroke-width: 3px; width: 1200px; height: 630px; }
+      .card .rim { inset: 0; fill: none; stroke: url(#rim); stroke-width: 3px; width: 1200px; height: 630px; }
       .card h1 { left: 56px; bottom: 116px; width: 800px; margin: 0; font: 900 ${size}px/0.94 "Anybody"; font-stretch: 100%; letter-spacing: -0.02em; text-wrap: balance;
         -webkit-text-stroke: 16px var(--paper); paint-order: stroke fill; }
       .card p { left: 58px; bottom: 50px; margin: 0; font-size: 28px; font-weight: 600; line-height: 1; }
@@ -56,7 +56,10 @@ function lay({ name, picture, move = 270 }) {
     <div class="card">
       <img class="lines" src="/images/pages/${picture}-lines.webp" alt="">
       <div class="real"><img src="/images/pages/${picture}.webp" alt=""></div>
-      <svg class="rim"><path d="${hole}"/></svg>
+      <svg class="rim">
+        <linearGradient id="rim" x1="0.16" y1="0.13" x2="0.84" y2="0.87"><stop stop-color="var(--ink)"/><stop offset="0.5" stop-color="var(--ink)" stop-opacity="0.42"/><stop offset="1" stop-color="var(--ink)" stop-opacity="0.87"/></linearGradient>
+        <path d="${hole}"/>
+      </svg>
       <h1>${name}</h1>
       <p>iamerfan.me</p>
     </div>`;

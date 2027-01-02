@@ -4,8 +4,8 @@
   "description": "An interactive autobiography by Erfan Mirasadi. An immersive 3D portfolio website you walk through: one house, one scroll, day and night. Built in Three.js, React Three Fiber and WebGL. Web Design Awards winner 2025.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#38373a",
-  "theme_color": "#38373a",
+  "background_color": "#2a2928",
+  "theme_color": "#2a2928",
   "orientation": "landscape-primary",
   "icons": [
     {

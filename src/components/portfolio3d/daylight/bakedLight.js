@@ -93,7 +93,6 @@ const fragmentHead = /* glsl */ `
     uniform float uGloss;
     uniform float uSurface;
     uniform float uDepth;
-    uniform float uAlpha; // 0: this one stays real in the drawing, see Blueprint.jsx
   #endif
   uniform sampler2D uDetailMap;
   varying vec3 vHousePlace;
@@ -234,7 +233,6 @@ const STRIP = 10;
 const glowOf = (intensity) => (intensity > STRIP ? 3.6 : Math.min(intensity, 2.6));
 
 const STICKERS = "KB3D_CPI_DecalGraphics";
-const OPAQUE = { value: 1 };
 
 const variants = new Map(); // source material + where it is used -> its baked version
 // Baked version -> source material. Never in its userData: every clone() writes that out as text,
@@ -242,13 +240,6 @@ const variants = new Map(); // source material + where it is used -> its baked v
 const sources = new WeakMap();
 /** The material without the light that was baked for one place in the house. */
 export const plainOf = (material) => sources.get(material) ?? material;
-/** A copy that still knows where it comes from. */
-export function copyOf(material) {
-  const copy = material.clone();
-  copy.defines = { ...material.defines }; // clone() leaves out what was added
-  if (sources.has(material)) sources.set(copy, sources.get(material));
-  return copy;
-}
 const roomMaterials = new Set();
 let roomView = null; // what they mirror, see createRoomReflections
 
@@ -323,7 +314,7 @@ export function bakedVariant(source, { light, zone }) {
   material.userData.clear = Boolean(material.transparent) && /glass/i.test(source.name);
   material.onBeforeCompile = function (shader) {
     const { inMap, grain = 1, gloss = 1, clear } = this.userData;
-    Object.assign(shader.uniforms, uniforms, inRoom ? { uAlpha: OPAQUE } : facadeUniforms);
+    Object.assign(shader.uniforms, uniforms, !inRoom && facadeUniforms);
     Object.assign(shader.uniforms, { uInMap: { value: inMap }, uGrain: { value: grain }, uGloss: { value: gloss } });
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>\n${vertexHead}`)
@@ -333,8 +324,7 @@ export function bakedVariant(source, { light, zone }) {
       .replace("#include <normal_fragment_maps>", inRoom ? fragmentDetail : facadeSurface)
       .replace("#include <lights_fragment_begin>", inRoom ? fragmentLights : facadeLights)
       .replace("#include <lights_fragment_maps>", inRoom ? fragmentLight : facadeLight)
-      .replace("#include <emissivemap_fragment>", inRoom ? "#include <emissivemap_fragment>" : "totalEmissiveRadiance += facadeGlow;")
-      .replace("#include <dithering_fragment>", inRoom ? "#include <dithering_fragment>\n#ifdef OPAQUE\ngl_FragColor.a = uAlpha;\n#endif" : "#include <dithering_fragment>");
+      .replace("#include <emissivemap_fragment>", inRoom ? "#include <emissivemap_fragment>" : "totalEmissiveRadiance += facadeGlow;");
     // (the outside has its relief in the shader, so clay shows that one)
     addLayers(shader, inRoom ? { seen: "howOpen()", clear } : { seen: "howOpen() * facadeShade", shape: "normal" });
   };

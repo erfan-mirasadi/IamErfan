@@ -23,7 +23,7 @@
 
 My portfolio is a house. You scroll, and a camera walks past the car in the yard, through a round window and from room to room. The things in its rooms tell a story, and my projects play on its screens.
 
-It starts as a small model of itself in the dark, and its lamps go on one by one while the real one arrives. Then it is an architect's drawing: thin lines on matte black. A wave of light goes through it and gives everything its colours. Everything that tells a story keeps a small hole in reality, where the drawing shows through. Press one and the house turns back into lines, while the thing you pressed stays real.
+It starts as a small model of itself in the dark, and its lamps go on one by one while the real one arrives. Then it is an architect's drawing: thin lines on black. A wave of light goes through it and gives everything its colours. Everything that tells a story keeps a small hole in reality, where the drawing shows through. Press one and the house turns back into lines, while the thing you pressed stays real.
 
 <table>
   <tr>

@@ -1,6 +1,6 @@
 Click on something in [the house](/) and the room around it turns into a drawing. The lines run out from the thing you touched, over the floor, up the walls and into the next room. The thing itself stays real. Close it, and everything runs back.
 
-The scene is not rendered twice for that, and there is no second model made of lines. It is **one post-processing effect that reads the depth buffer**. Not a single extra draw call.
+The scene is not rendered twice for that, and there is no second model made of lines. It is **one post-processing effect that reads the depth buffer**. Not a single extra draw call for the whole drawing.
 
 This is how it works, from the first line to the wave. The code is the one that is running on this site, only shorter.
 
@@ -144,7 +144,7 @@ That one line with `distance` is the whole effect. The front climbs over the edg
 
 ## Lenses that melt together
 
-While you look around, a round hole follows the cursor and shows the drawing under the house. Every thing that can be opened has such a hole too, and when two of them come close they flow into each other like drops.
+While you look around, a round glass follows the cursor and shows the drawing under the house. Every thing that can be opened has such a hole too, and when two of them come close they flow into each other like drops.
 
 That needs no physics. Every lens has a distance to its rim, and instead of taking the smallest one, add them up as exponentials:
 
@@ -160,28 +160,58 @@ float lens = 1.0 - smoothstep( - 0.6, 0.6, edge );
 
 It is called a smooth minimum. 16 is in pixels, and it says from how far away they start to reach for each other.
 
+The rim is glass. `edge` already is the distance to it in pixels, so all that is missing is a light: bright where the rim looks to the top left, a little less on the opposite side where the light leaves the glass, and thin in between.
+
+```glsl
+// outwards: the way out of the nearest lenses, summed up in the same loop
+float facing = dot( normalize( outwards ), vec2( - 0.684, 0.729 ) );
+float gloss = 0.42 + ( facing > 0.0 ? 0.58 : 0.45 ) * pow( abs( facing ), 3.0 );
+```
+
+## Behind the lines it is a film
+
+At first the lines lay on flat grey paper. It was clean, and it was a little dead: inside the drawing the house was gone. Now the room stays there as a black and white film, and the lines lie on top of it.
+
+The film has to be dark. In the first try the thin lines disappeared, and it looked as if somebody had turned down their opacity. Nobody had. The picture behind them had become brighter, and a thin line lives from the difference. So all of the greys are pressed into the dark end:
+
+```glsl
+vec3 filmOf( vec3 color ) {
+  float grey = toSRGB( dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ) );
+  return toLinear( ( 0.06 + 0.37 * pow( grey, 1.15 ) ) * vec3( 1.0, 0.99, 0.972 ) );
+}
+```
+
+And a line is not mixed into the film, it is added to it. It is as much brighter than what lies behind it as it would be on the flat paper, so a faint measuring line reads the same over a white wall and over a black screen.
+
 ## One thing stays real
 
 When you open a thing, everything becomes a drawing except the thing. The usual way is a second render pass with only that object as a mask. For a book on a table that is a lot of trouble.
 
-I had an unused channel. The alpha of the picture is always 1 in an opaque scene, nobody reads it. So the object that should stay real **writes 0 into it**, and the effect looks there:
+My first answer was a channel nobody used. The alpha of the picture is always 1 in an opaque scene, so the object that should stay real wrote a 0 into it. It cost nothing, and for a while it was my favourite line of the whole effect. Then I made the picture smaller in memory, with three small floats per pixel instead of four half floats. That format has no alpha. The mask was gone, and the thing you had just opened turned into a drawing with everything else.
+
+What works now is the same idea as everywhere else in this effect: **compare depths**. While something is open, that one object is drawn once more into a buffer of its own. No light, no textures, no colour, nothing but its depth. And where the finished picture has the same depth, you are looking at the object itself:
+
+```js
+stage.overrideMaterial = new MeshBasicMaterial({ side: DoubleSide, colorWrite: false });
+stage.children = [openedThing];
+renderer.setRenderTarget(kept);
+renderer.clear();
+renderer.render(stage, camera);
+```
 
 ```glsl
-// at the end of the material of everything in the house
-gl_FragColor.a = uAlpha;
-
-// in the effect
-float kept = uKeep * ( 1.0 - texture2D( inputBuffer, uv ).a );
+// slope: how much the depth changes from one pixel to the next here
+float kept = step( texture2D( uKept, uv ).r, depth + slope );
 mask *= 1.0 - kept;
 ```
 
-No extra pass, no stencil, and it is right at every edge and behind every table leg, because it is drawn together with everything else. Two things to watch: transparent materials need their own blending for alpha, and anything that glows on top of the picture must leave that channel alone. In the house that is the sunbeam. It adds its light to the colour and keeps its hands off the rest.
+A table leg in front of it is nearer, so it stays a drawing. It is right at every edge too, as long as the extra buffer has as many samples as the picture. With a single one, the leaves of the plants got dotted rims. And it only costs something while a thing is open: for a bicycle that is one more bicycle without a material.
 
 ## Last in the pass, and why that matters
 
 The effect sits in one `EffectPass` of the [postprocessing](https://github.com/pmndrs/postprocessing) library, together with motion blur, focus, bloom and the film look. One pass means one shader for all of them.
 
-The order is a trap, though. The library sorts effects that announce that they read depth **to the front**. Then the film look goes over the drawing, and the paper is no longer the colour I picked. The fix is a small lie. Say nothing in the options, and answer only when asked:
+The order is a trap, though. The library sorts effects that announce that they read depth **to the front**. Then the film look goes over the drawing, and its blacks and its lines are no longer the ones I picked. The fix is a small lie. Say nothing in the options, and answer only when asked:
 
 ```js
 class BlueprintEffect extends Effect {
@@ -210,7 +240,7 @@ ink *= 1.0 - smoothstep( - 0.12 * uDrawn, 0.0, pen );
 
 A drawing needs no textures and no light, only shapes. So the house can be shown long before its pictures are there. While they load, a pen draws the house from your feet to the horizon, as far as the loading has come. Then a wave turns it real. There is no loading bar any more, the house itself is it. How that works on a phone is [another article](/writing/optimize-threejs-scene-for-mobile/).
 
-<Figure size="wide" caption="Everything together: folds, shade, measuring lines and what is painted on.">
+<Figure size="wide" caption="Everything together: folds, measuring lines and what is painted on, over the film.">
   <Picture name="buffer-drawn" alt="The finished drawing of the living room" />
 </Figure>
 
@@ -219,6 +249,6 @@ A drawing needs no textures and no light, only shapes. So the house can be shown
 - **Second derivative, not first.** `left + right - 2 × middle` of the raw depth is zero on every flat surface. Nearly all noise in edge shaders comes from ignoring that.
 - **Know the size of a pixel in metres.** Thin lines, fading and thresholds all hang on it.
 - **Do transitions in the world.** Getting the position back from depth is one matrix. A mask made of real distances looks like it belongs there.
-- **Look for a channel nobody uses** before you add a pass.
+- **Depth can also say what something is.** Draw one object again with nothing but its depth, and you have a mask that knows what stands in front of it.
 
-The whole shader is about 150 lines and [open on GitHub](https://github.com/erfan-mirasadi/IamErfan/blob/main/src/components/blueprint/BlueprintEffect.js). If you build something with it, show me.
+The whole shader is about 180 lines and [open on GitHub](https://github.com/erfan-mirasadi/IamErfan/blob/main/src/components/blueprint/BlueprintEffect.js). If you build something with it, show me.

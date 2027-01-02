@@ -5,8 +5,8 @@ body {
   height: 100%;
   margin: 0;
   padding: 0;
-  /* the matte black of the loading screen (blueprint/colors.js), from the very first paint */
-  background: #38373a;
+  /* the black of the loading screen (blueprint/colors.js), from the very first paint */
+  background: #2a2928;
   color: #f4efe6;
   overflow: hidden;
 }
@@ -31,7 +31,7 @@ body {
   padding: 24px 30px;
   max-height: 100%;
   overflow: auto;
-  background: #38373a;
+  background: #2a2928;
 }
 .pages-list:not(:focus-within) {
   width: 1px;

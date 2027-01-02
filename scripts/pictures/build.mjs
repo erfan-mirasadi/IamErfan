@@ -19,18 +19,26 @@ const sharp = createRequire(path.join(ROOT, "scripts/lighting/package.json"))("s
 const OUT = path.join(ROOT, "public/images/pages");
 const LIST = path.join(ROOT, "src/content/pictures.json");
 const WIDEST = 1800;
-const PAPER = [0x38, 0x37, 0x3a]; // blueprint/colors.js
+// as in the house (blueprint/colors.js): the lines lie on a black and white film of the picture
+const PAPER = [0x2a, 0x29, 0x28];
 const LINE = [0xd5, 0xcf, 0xc6];
+const FILM = [1, 0.99, 0.972];
+const linear = Float32Array.from({ length: 256 }, (_, v) => (v <= 10 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+const filmOf = (r, g, b) => {
+  const grey = linear[r] * 0.2126 + linear[g] * 0.7152 + linear[b] * 0.0722;
+  return 255 * (0.06 + 0.37 * (grey <= 0.0031308 ? grey * 12.92 : 1.055 * grey ** (1 / 2.4) - 0.055) ** 1.15);
+};
 
 const smoothstep = (a, b, v) => {
   const t = Math.min(Math.max((v - a) / (b - a), 0), 1);
   return t * t * (3 - 2 * t);
 };
 
-/** Outlines of a flat picture: where the brightness changes fast, on paper. */
+/** Outlines of a flat picture: where the brightness changes fast. */
 async function draw(picture, width, height, isSoft) {
   const soft = async (sigma) => (await sharp(picture).resize(width, height).removeAlpha().greyscale().blur(sigma).raw().toBuffer());
   const [fine, wide] = [await soft(0.8), await soft(2.2)];
+  const colors = await sharp(picture).resize(width, height).removeAlpha().toColorspace("srgb").raw().toBuffer();
   const out = Buffer.alloc(width * height * 3);
   const light = Float32Array.from(fine, (v) => Math.log2(0.035 + v / 255));
   const hills = isSoft && Float32Array.from(await soft(5), (v) => Math.log2(0.06 + v / 255) * 5);
@@ -48,7 +56,8 @@ async function draw(picture, width, height, isSoft) {
         const off = Math.abs(((((hills[i] - 0.5) % 1) + 1) % 1) - 0.5) / Math.max(steep, 1e-6); // pixels to the next height line
         ink = Math.max(ink, (1 - smoothstep(0.5, 1.5, off)) * smoothstep(0.011, 0.03, steep) * (1 - smoothstep(0.1, 0.2, steep)) * 0.85);
       }
-      for (let c = 0; c < 3; c++) out[i * 3 + c] = PAPER[c] + (LINE[c] - PAPER[c]) * ink;
+      const film = filmOf(colors[i * 3], colors[i * 3 + 1], colors[i * 3 + 2]);
+      for (let c = 0; c < 3; c++) out[i * 3 + c] = Math.min(film * FILM[c] + (LINE[c] - PAPER[c]) * ink, 255);
     }
   }
   return sharp(out, { raw: { width, height, channels: 3 } }).png().toBuffer();

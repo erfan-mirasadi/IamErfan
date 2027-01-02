@@ -1,13 +1,21 @@
 import { BlendFunction, Effect, EffectAttribute } from "postprocessing";
-import { Color, Matrix4, Uniform, Vector2, Vector3 } from "three";
-import { MAX_LENSES } from "./state";
-import { CREST, INK, LINE, PAPER, SHADE } from "./colors";
+import { Color, DepthTexture, DoubleSide, Matrix4, MeshBasicMaterial, RedFormat, Scene, Uniform, Vector2, Vector3, WebGLRenderTarget } from "three";
+import { look, MAX_LENSES } from "./state";
+import { CREST, FILM, INK, LINE, PAPER, SHADE } from "./colors";
 import { FINAL, layerUniforms } from "../portfolio3d/scene/layers";
 
 // Draws the house as its own blueprint, from nothing but the depth of the finished picture:
 // no second render of the scene, no extra draw call. It shows through round lenses, or
-// spreads through the rooms as a wave in real 3D space.
+// spreads through the rooms as a wave in real 3D space. Behind the lines the house is a black and white film.
 const REACH = "46.0"; // meters: lines fade out before it
+
+// The one thing that stays real is drawn once more, nothing but its depth. Where the picture is
+// not nearer than that, one is looking at the thing itself.
+const kept = new WebGLRenderTarget(1, 1, { format: RedFormat, samples: 4, depthTexture: new DepthTexture() });
+const stage = new Scene();
+stage.matrixWorldAutoUpdate = false; // they stand in the house, and that one is up to date
+stage.overrideMaterial = new MeshBasicMaterial({ side: DoubleSide, colorWrite: false });
+
 const fragmentShader = /* glsl */ `
   uniform mat4 uUnproject;
   uniform mat4 uCameraWorld;
@@ -24,7 +32,9 @@ const fragmentShader = /* glsl */ `
   uniform float uTall;
   uniform float uQuiet;
   uniform float uKeep;
+  uniform highp sampler2D uKept;
   uniform float uDrawn; // meters: how far the pen has come
+  uniform float uFilm; // 0 = lines on flat paper, before there is a picture. 1 = on the film
   uniform vec3 uPaper;
   uniform vec3 uShade;
   uniform vec3 uInk;
@@ -46,6 +56,15 @@ const fragmentShader = /* glsl */ `
     return mix( raw * ( 1.0 - exp( - top ) ) / top, 1.0 - exp( - raw ), 0.6 );
   }
 
+  ${FILM}
+  vec3 seen( const in vec3 color ) { return sRGBTransferOETF( vec4( color, 1.0 ) ).rgb; }
+  // a line is as much brighter than what is behind it as it would be on the flat paper
+  vec3 drawOn( const in vec3 behind, const in vec3 paper, const in float line ) {
+    vec3 drawn = seen( mix( paper, uInk, line ) );
+    vec3 lifted = max( seen( behind ) + drawn - seen( paper ), mix( seen( behind ), drawn, smoothstep( 0.0, 0.35, line ) ) );
+    return sRGBTransferEOTF( vec4( min( lifted, vec3( 1.0 ) ), 1.0 ) ).rgb;
+  }
+
   vec3 viewAt( const in vec2 uv, const in float depth ) {
     vec4 p = uUnproject * vec4( vec3( uv, depth ) * 2.0 - 1.0, 1.0 );
     return p.xyz / p.w;
@@ -63,7 +82,8 @@ const fragmentShader = /* glsl */ `
     // 1. the lenses: circles that melt into each other when they come close
     vec2 at = uv * uSize;
     float field = 0.0;
-    float nearest = 1e4;
+    float size = 0.0;
+    vec2 outwards = vec2( 0.0 );
     for ( int i = 0; i < ${MAX_LENSES}; i ++ ) {
       vec3 lens = uLens[ i ];
       if ( lens.z < 0.5 ) continue;
@@ -72,12 +92,13 @@ const fragmentShader = /* glsl */ `
       float turn = atan( off.y, off.x );
       float r = lens.z * ( 1.0 + 0.022 * sin( turn * 3.0 + uTime * 1.7 + float( i ) ) + 0.02 * sin( turn * 5.0 - uTime * 2.3 ) );
       r += min( lens.z / 90.0, 1.0 ) * ( uSound.x * sin( turn * 3.0 + uTime * 2.6 ) * sin( turn * 2.0 - uTime * 1.9 ) + uSound.y * sin( turn * 5.0 - uTime * 4.3 ) * sin( turn * 4.0 + uTime * 3.1 ) + uSound.z * sin( turn * 11.0 + uTime * 7.0 ) * sin( turn * 3.0 - uTime * 2.2 ) );
-      float d = length( off ) - r;
-      field += exp( - d / 16.0 );
+      float pull = exp( ( r - length( off ) ) / 16.0 );
+      field += pull;
+      size += pull * lens.z;
+      outwards += pull * off / max( length( off ), 0.01 );
     }
     float edge = field > 0.0 ? - 16.0 * log( field ) : 1e4;
     float lensMask = 1.0 - smoothstep( - 0.6, 0.6, edge );
-    float rim = 1.0 - smoothstep( 0.7, 1.9, abs( edge + 1.2 ) );
 
     vec3 color = inputColor.rgb;
     if ( uLayers.x < ${FINAL}.0 ) {
@@ -108,8 +129,6 @@ const fragmentShader = /* glsl */ `
       if ( uWave > 0.001 && uWave < 60.0 ) crest = exp( - abs( front ) / ( 0.03 + 0.02 * uWave ) );
     }
     if ( max( lensMask, waveMask ) > 0.001 ) {
-      // 3. the one thing that stays real wrote its place into the alpha of the picture (keepReal)
-      float kept = far > ${ REACH } ? 0.0 : uKeep * ( 1.0 - clamp( texture2D( inputBuffer, uv ).a, 0.0, 1.0 ) );
       vec3 eye = uCameraWorld[ 3 ].xyz;
 
       // 1 / distance is linear across a flat surface, so whatever is left after taking the
@@ -130,6 +149,13 @@ const fragmentShader = /* glsl */ `
       vec3 dy = abs( b - depth ) < abs( t - depth ) ? view - viewAt( uv - py, b ) : viewAt( uv + py, t ) - view;
       vec3 across = cross( dx, dy );
       vec3 normal = far > ${ REACH } ? vec3( 0.0, 1.0, 0.0 ) : mat3( uCameraWorld ) * across / max( length( across ), 1e-9 );
+      // 3. the one thing that stays real. Its edge is soft over a pixel, like all edges in the picture
+      float kept = 0.0;
+      if ( uKeep > 0.0 && far < ${ REACH } ) {
+        float slope = min( abs( l - depth ), abs( r - depth ) ) + min( abs( b - depth ), abs( t - depth ) ) + 1e-6;
+        vec4 around = vec4( texture2D( uKept, uv - px ).r, texture2D( uKept, uv + px ).r, texture2D( uKept, uv - py ).r, texture2D( uKept, uv + py ).r );
+        kept = uKeep * ( step( texture2D( uKept, uv ).r, depth + slope ) + dot( step( around, vec4( l, r, b, t ) + slope ), vec4( 0.25 ) ) ) * 0.5;
+      }
       float mask = waveMask * ( 1.0 - kept );
       // the lens shows the drawing under the house
       mask = mix( mask, 1.0, lensMask );
@@ -151,10 +177,18 @@ const fragmentShader = /* glsl */ `
       // faint lines behind the text: left on a wide screen, below on a tall one
       float beside = uTall > 0.5 ? smoothstep( 0.42, 0.56, uv.y ) : smoothstep( 0.4, 0.6, uv.x );
       float strength = mix( 1.0, mix( 0.1, 0.5, beside * ( 1.0 - uQuiet ) ), uCalm * ( 1.0 - lensMask ) );
-      vec3 drawing = mix( paper, uInk, ink * strength );
-      color = mix( color, drawing, mask );
+      vec3 behind = mix( paper, filmOf( color ) * mix( 1.0, mix( 0.55, 1.0, beside ), uCalm * ( 1.0 - lensMask ) ), uFilm );
+      color = mix( color, drawOn( behind, paper, ink * strength ), mask );
     }
-    color = mix( color, uInk, rim * step( 1e-3, field ) );
+    if ( edge < 40.0 ) {
+      // the rim is the edge of the clock and the record (light.js): the light comes in at the top left and goes out on the other side
+      float facing = dot( normalize( outwards + 1e-5 ), vec2( - 0.684, 0.729 ) );
+      float gloss = 0.42 + ( facing > 0.0 ? 0.58 : 0.45 ) * pow( abs( facing ), 3.0 );
+      float deep = clamp( 1.0 + edge * field / ( 0.16 * size ), 0.0, 1.0 );
+      float shine = gloss * max( 1.0 - smoothstep( 0.6, 1.7, abs( edge + 1.0 ) ), 0.3 * deep * deep * lensMask );
+      color *= 1.0 - 0.3 * exp( - max( edge, 0.0 ) / 5.0 ) * ( 1.0 - lensMask );
+      color = sRGBTransferEOTF( vec4( mix( seen( color ), seen( uCrest ), shine ), 1.0 ) ).rgb;
+    }
     color = mix( color, uCrest, crest * 0.9 );
     outputColor = vec4( color, 1.0 );
   }
@@ -181,7 +215,9 @@ export class BlueprintEffect extends Effect {
           uTall: 0,
           uQuiet: 0,
           uKeep: 0,
+          uKept: kept.depthTexture,
           uDrawn: 1e4,
+          uFilm: 0,
           uPaper: new Color(PAPER),
           uShade: new Color(SHADE),
           uInk: new Color(LINE),
@@ -198,6 +234,13 @@ export class BlueprintEffect extends Effect {
     const u = (name) => this.uniforms.get(name);
     const { camera } = this;
     if (!camera) return;
+    if (look.keep.t > 0) {
+      kept.setSize(inputBuffer.width, inputBuffer.height);
+      stage.children = look.keep.nodes;
+      renderer.setRenderTarget(kept);
+      renderer.clear();
+      renderer.render(stage, camera);
+    }
     u("uUnproject").value.copy(camera.projectionMatrixInverse);
     u("uCameraWorld").value.copy(camera.matrixWorld);
     u("uLinear").value = (camera.far - camera.near) / (camera.far * camera.near);

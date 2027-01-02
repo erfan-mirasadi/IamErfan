@@ -1,22 +1,16 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useScroll } from "@react-three/drei";
 import {
   Box3,
-  CustomBlending,
   MathUtils,
   Matrix4,
-  NormalBlending,
-  OneFactor,
-  OneMinusSrcAlphaFactor,
   Quaternion,
   Raycaster,
-  SrcAlphaFactor,
   Vector2,
   Vector3,
-  ZeroFactor,
 } from "three";
 import { BlueprintEffect } from "./BlueprintEffect";
 import { THINGS } from "./things";
@@ -27,7 +21,6 @@ import { isWaiting, placeNow } from "../portfolio3d/journey";
 import { paintProgress } from "../portfolio3d/loading/pictures";
 import { daylight } from "../portfolio3d/daylight/daylight";
 import { facadeUniforms } from "../portfolio3d/daylight/facade";
-import { copyOf } from "../portfolio3d/daylight/bakedLight";
 import { firstPictureIsDone } from "../portfolio3d/loading/sceneLoader";
 import { answer, speakerCovers, touch, wouldAnswer } from "../portfolio3d/touch";
 
@@ -99,54 +92,7 @@ function spotOf(node, pin) {
   return (node.userData.spot = start.add(across).add(down).applyMatrix4(node.matrixWorld));
 }
 
-/**
- * Lets a node mark its own pixels: while `uAlpha` is 0 they carry alpha 0 through the picture,
- * and the effect leaves them real. Same shaders otherwise, and nothing extra is drawn.
- */
-function keepReal(node) {
-  const alpha = { value: 1 };
-  const seeThrough = [];
-  const mark = (source) => {
-    const material = copyOf(source);
-    if (source.transparent) {
-      // leaves and strings keep their own alpha, only the way it is stored changes
-      material.onBeforeCompile = source.onBeforeCompile;
-      material.customProgramCacheKey = source.customProgramCacheKey;
-      if (source.blending !== NormalBlending || source.premultipliedAlpha) return source;
-      material.blending = CustomBlending;
-      material.blendSrc = SrcAlphaFactor;
-      material.blendDst = OneMinusSrcAlphaFactor;
-      material.blendSrcAlpha = OneFactor;
-      material.blendDstAlpha = OneMinusSrcAlphaFactor;
-      seeThrough.push(material);
-      return material;
-    }
-    material.onBeforeCompile = (shader, gl) => {
-      source.onBeforeCompile.call(material, shader, gl);
-      shader.uniforms.uAlpha = alpha; // its own one, in the shader that everything has (bakedLight.js)
-    };
-    material.customProgramCacheKey = source.customProgramCacheKey;
-    return material;
-  };
-  node.traverse((object) => {
-    if (!object.isMesh) return;
-    object.material = Array.isArray(object.material) ? object.material.map(mark) : mark(object.material);
-  });
-  return (real) => {
-    alpha.value = real ? 0 : 1;
-    for (const material of seeThrough) material.blendSrcAlpha = real ? ZeroFactor : OneFactor;
-  };
-}
-
-const alphas = new Map(); // node -> its switch
 const namesOf = (thing) => (thing.with ? [thing.node, thing.with] : [thing.node]); // two things that belong together
-/** Gives everything under `root` that can be opened its switch. Before its shaders are compiled. */
-export function prepareThings(root) {
-  for (const name of Object.values(THINGS).flat().flatMap(namesOf)) {
-    const node = root.getObjectByName(name);
-    if (node && !alphas.has(node)) alphas.set(node, keepReal(node));
-  }
-}
 
 /** Sends the blueprint out of a point (aim 1) or lets it run back into it (aim 0). */
 export function sendWave(from, aim, seconds = 1.3) {
@@ -180,9 +126,6 @@ export default function Blueprint({ effect }) {
   useEffect(() => {
     look.scroll.el = scroll.el;
   }, [scroll]);
-
-  // before SceneWarmup compiles the scene
-  useLayoutEffect(() => prepareThings(scene), [scene]);
 
   // opening and closing things, the map and the contact page all come down to one wave
   useEffect(() => {
@@ -361,11 +304,7 @@ export default function Blueprint({ effect }) {
   const lastPick = useRef(0);
   const answering = useRef(null); // what the pointer rests on and would answer
   const hasHand = useRef(false);
-  const setHand = (hand) => {
-    if (hand === hasHand.current) return;
-    hasHand.current = hand;
-    document.body.style.cursor = hand ? "pointer" : "";
-  };
+  const cursor = useRef("");
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.1);
     const now = performance.now();
@@ -398,11 +337,11 @@ export default function Blueprint({ effect }) {
         aim();
         answering.current = wouldAnswer(_raycaster.ray, place, daylight.night);
       }
-      setHand(hovered.current >= 0 || answering.current !== null);
+      hasHand.current = hovered.current >= 0 || answering.current !== null;
     } else if (!free || !pointer.inside) {
       if (!free) hovered.current = -1;
       answering.current = null;
-      if (!free) setHand(false);
+      if (!free) hasHand.current = false;
     }
     const small = size.width < 700;
     const breathe = Math.sin(state.clock.elapsedTime * 2.2);
@@ -444,6 +383,9 @@ export default function Blueprint({ effect }) {
     const awake = pointer.inside && !pointer.touch && now - pointer.movedAt < IDLE;
     lead.aim = awake && !ui.making && hovered.current < 0 && wave.t < 0.5 ? 58 + Math.min(speed * 0.35, 46) : 0;
     lead.r = damp(lead.r, lead.aim, awake ? 0.14 : 0.35, dt);
+    // the circle is the cursor. The hand still says what answers, and without the circle the arrow is back
+    const shown = hasHand.current ? "pointer" : lead.aim ? "none" : "";
+    if (shown !== cursor.current) document.body.style.cursor = cursor.current = shown;
 
     // the wave
     const step = dt / wave.seconds;
@@ -474,10 +416,10 @@ export default function Blueprint({ effect }) {
       look.drawn = MathUtils.clamp(look.drawn + (ui.leaving ? -dt : dt) / UNDRAWING, 0, 1);
     }
     u("uDrawn").value = look.drawn < 1 ? 0.8 * 90 ** look.drawn : 1e4;
+    u("uFilm").value = damp(u("uFilm").value, ui.phase === "real" && !ui.leaving ? 1 : 0, 0.2, dt);
 
     facadeUniforms.uFacadeSketch.value = ui.phase === "real" ? 0 : 1; // the pen finds the holes in the wall by their light
     stepMaking(dt, state);
-    for (const [node, setReal] of alphas) setReal(keep.t > 0 && keep.nodes.includes(node));
     // for the small map
     camera.getWorldDirection(_point);
     look.camera.yaw = Math.atan2(_point.x, -_point.z);

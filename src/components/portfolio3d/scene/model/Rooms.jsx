@@ -2,7 +2,6 @@
 
 import { useEffect } from "react";
 import { useThree } from "@react-three/fiber";
-import { prepareThings } from "../../../blueprint/Blueprint";
 import { takeNew } from "../../../blueprint/takeApart";
 import { openTheRooms } from "../../journey";
 import { depthSlowly, dropShade, loadBicycle, loadingProgress, loadRooms } from "../../loading/sceneLoader";
@@ -33,7 +32,6 @@ export default function Rooms({ house }) {
       // house already, but nobody sees it
       const prepare = async (part) => {
         castShadows(part);
-        prepareThings(part);
         await compileQuietly(gl, part, camera, scene);
         part.traverse((object) => object.isMesh && rehearsal.hide(object));
         house.parent.add(part);

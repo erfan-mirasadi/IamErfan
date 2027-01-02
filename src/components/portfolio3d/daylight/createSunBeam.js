@@ -71,12 +71,9 @@ export function createSunBeam() {
     vertexShader,
     fragmentShader: withLayers(fragmentShader, 5), // the air belongs to the camera
     uniforms: { ...layerUniforms, color: { value: new THREE.Color() }, opacity: { value: 0 } },
-    // added on top, but the alpha of the picture stays as it is (see keepReal in blueprint/)
     blending: THREE.CustomBlending,
     blendSrc: THREE.OneFactor,
     blendDst: THREE.OneFactor,
-    blendSrcAlpha: THREE.ZeroFactor,
-    blendDstAlpha: THREE.OneFactor,
     side: THREE.DoubleSide,
     transparent: true,
     depthWrite: false,

@@ -12,7 +12,7 @@ import {
   Vector3,
 } from "three";
 import { createLiveCode } from "./liveCode";
-import { INK, PAPER } from "@/components/blueprint/colors";
+import { FILM, INK } from "@/components/blueprint/colors";
 import { CLIPS } from "@/components/blueprint/things";
 import { fillBlanks } from "../../daylight/bakedLight";
 import { SKILL_SCREENS } from "./houseNodes";
@@ -71,11 +71,11 @@ const clipFragment = /* glsl */ `
     #define CLIP( x, y ) dot( texture2D( emissiveMap, vEmissiveMapUv + texel * vec2( x, y ) ).rgb, vec3( 0.3, 0.6, 0.1 ) )
     vec3 clip = texture2D( emissiveMap, vEmissiveMapUv ).rgb;
     vec2 slope = vec2( CLIP( 1.0, 0.0 ) - CLIP( -1.0, 0.0 ), CLIP( 0.0, 1.0 ) - CLIP( 0.0, -1.0 ) );
-    vec3 drawn = mix( uPaper, uInk, smoothstep( 0.05, 0.3, length( slope ) ) * 0.9 );
+    clip = pow( clip, vec3( 2.2 ) ); // the picture is stored for screens, the light here is linear
+    vec3 drawn = mix( filmOf( clip ), uInk, smoothstep( 0.05, 0.3, length( slope ) ) * 0.9 );
     float reach = length( vEmissiveMapUv - 0.5 ) / 0.72;
     float front = uShown * 1.12;
-    float rim = smoothstep( front - 0.05, front, reach ) * step( reach, front ) * step( 0.001, uShown );
-    clip = pow( clip, vec3( 2.2 ) ); // the picture is stored for screens, the light here is linear
+    float rim = 0.8 * ( 1.0 - smoothstep( 0.0, 0.014, abs( front - reach - 0.008 ) ) ) * step( 0.001, uShown );
     totalEmissiveRadiance *= mix( mix( clip, drawn, step( front, reach ) ), uInk, rim );
   }
   #endif
@@ -90,9 +90,9 @@ function clipMaterial(source, clip) {
   material.defines = { ...source.defines };
   material.onBeforeCompile = (shader, gl) => {
     source.onBeforeCompile.call(material, shader, gl);
-    Object.assign(shader.uniforms, { uShown: clip.shown, uPaper: { value: new Color(PAPER) }, uInk: { value: new Color(INK) } });
+    Object.assign(shader.uniforms, { uShown: clip.shown, uInk: { value: new Color(INK) } });
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float uShown;\nuniform vec3 uPaper;\nuniform vec3 uInk;")
+      .replace("#include <common>", `#include <common>\nuniform float uShown;\nuniform vec3 uInk;\n${FILM}`)
       .replace("#include <emissivemap_fragment>", clipFragment)
       // matte glass: black in the clip has to stay black
       .replace("totalDiffuse + totalSpecular", "( totalDiffuse + totalSpecular ) * 0.2");

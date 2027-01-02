@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, CustomBlending, MathUtils, Mesh, OneFactor, ShaderMaterial, SrcAlphaFactor, Vector3, ZeroFactor } from "three";
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, MathUtils, Mesh, ShaderMaterial, Vector3 } from "three";
 import { layerUniforms, withLayers } from "../portfolio3d/scene/layers";
 import { strikes } from "./pieces";
 
@@ -88,12 +88,7 @@ function createBlur({ strings, across }) {
     transparent: true,
     depthWrite: false,
     side: 2,
-    // adds light but leaves the alpha of the picture alone: that is where the thing marks itself as real
-    blending: CustomBlending,
-    blendSrc: SrcAlphaFactor,
-    blendDst: OneFactor,
-    blendSrcAlpha: ZeroFactor,
-    blendDstAlpha: OneFactor,
+    blending: AdditiveBlending,
   });
   const mesh = new Mesh(geometry, material);
   mesh.raycast = () => {};

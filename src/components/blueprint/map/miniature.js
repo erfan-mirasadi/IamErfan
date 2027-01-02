@@ -52,7 +52,7 @@ const fragmentShader = /* glsl */ `#version 300 es
   const vec3 PAPER = ${vec(inkOf(PAPER))};
   const vec3 LINE = ${vec(inkOf(LINE))};
   const vec3 GOLD = ${vec(inkOf(GOLD))};
-  const vec3 WALL = vec3( 0.306, 0.302, 0.322 );
+  const vec3 WALL = vec3( 0.240, 0.235, 0.229 );
   const vec3 POOL = vec3( 0.439, 0.784, 0.871 );
   const vec3 SUN = vec3( 1.0, 0.604, 0.235 );
   const float TOP = ${HIGHEST.toFixed(1)};
@@ -140,8 +140,9 @@ const fragmentShader = /* glsl */ `#version 300 es
     float shade = smoothstep( 0.0, 0.9, textureLod( tMask, uv, 5.0 ).r * 2.0 ) * 0.5;
     vec2 rim = smoothstep( 0.0, 0.08, min( uv, 1.0 - uv ) );
     float ground = uGround * rim.x * rim.y;
-    float alpha = mix( mix( shade, 1.0, cover ), 1.0, ground );
-    color = vec4( min( mix( PAPER * 0.6, there, max( cover, ground ) ), 1.0 ) * alpha, alpha );
+    there = min( there, 1.0 );
+    float alpha = mix( shade, 1.0, cover );
+    color = mix( vec4( mix( PAPER * 0.6, there, cover ) * alpha, alpha ), vec4( there, 1.0 ), ground );
   }
 `;
 

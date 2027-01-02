@@ -7,7 +7,7 @@ const WAVE = 1.5; // seconds until the drawing has turned real
 const IDLE = 2600; // ms without moving, then the lens closes
 const POINTS = 44;
 
-/** The rim of a hole as in the house: a circle whose edge is never quite still (BlueprintEffect.js). */
+/** The rim of a hole as in the house: a circle whose edge is never quite still, of glass (BlueprintEffect.js). */
 function rim(x, y, r, time) {
   const points = Array.from({ length: POINTS }, (_, i) => {
     const turn = (i / POINTS) * 2 * Math.PI;
@@ -154,7 +154,12 @@ export default function Drawn({ name, alt, sizes = "100vw", isFirst = false, fro
         {isWanted && <img {...files(`${name}-lines`)} alt="" />}
       </div>
       <svg className="drawn-rim" aria-hidden="true">
-        <path ref={edge} />
+        <linearGradient id={`rim-${name}`} x1="0.16" y1="0.13" x2="0.84" y2="0.87">
+          <stop offset="0" stopColor="var(--ink)" />
+          <stop offset="0.5" stopColor="var(--ink)" stopOpacity="0.42" />
+          <stop offset="1" stopColor="var(--ink)" stopOpacity="0.87" />
+        </linearGradient>
+        <path ref={edge} stroke={`url(#rim-${name})`} />
       </svg>
     </div>
   );

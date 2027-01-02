@@ -1,5 +1,6 @@
 import { preload } from "react-dom";
 import Statistics from "@/components/statistics/Statistics";
+import { PAPER } from "@/components/blueprint/colors";
 import { BASICS, DESCRIPTION, HOUSE, JSON_LD, KEYWORDS, PREVIEW, SITE, TITLE } from "../seo";
 import "../globals.css";
 
@@ -30,7 +31,7 @@ export const viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
-  themeColor: "#38373a",
+  themeColor: PAPER,
 };
 
 // A script that got lost on a weak connection is asked for again, and nobody else hears that it failed:

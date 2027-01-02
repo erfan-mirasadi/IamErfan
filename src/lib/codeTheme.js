@@ -4,9 +4,9 @@ const [INK, LINE, QUIET, LAMP, WARM] = ["#f4efe6", "#d5cfc6", "#a39e96", "#ffc98
 export default {
   name: "ink",
   type: "dark",
-  colors: { "editor.background": "#2d2c2f", "editor.foreground": LINE },
+  colors: { "editor.background": "#201f1e", "editor.foreground": LINE },
   settings: [
-    { settings: { foreground: LINE, background: "#2d2c2f" } },
+    { settings: { foreground: LINE, background: "#201f1e" } },
     { scope: ["comment", "punctuation.definition.comment"], settings: { foreground: QUIET, fontStyle: "italic" } },
     { scope: ["string", "string.template", "constant.other.symbol"], settings: { foreground: WARM } },
     { scope: ["constant.numeric", "constant.language", "constant.character"], settings: { foreground: LAMP } },
