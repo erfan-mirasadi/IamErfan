@@ -63,6 +63,7 @@ ground = material("ground", "#38373a", 1)
 red = material("red", "#8c2b1d", 0.55)
 green = material("green", "#4d6b3c", 0.6)
 wood = material("wood", "#7b4a29", 0.5)
+iron = material("iron", "#8f8a84", 0.45, 0.4)
 cloth = material("cloth", "#b9ada0", 0.95)
 steel = material("steel", "#77736e", 0.35, 0.8)
 paint = material("paint", "#070708", 0.22, 0, 1)
@@ -103,7 +104,12 @@ NOISE = re.compile(
 NOISE_IN_HOUSE = re.compile(r"\.(641|651|667|684|739|1175|1188|2689|2907)$")
 
 
+IN_YARD = {"yard-rail": iron, "yard-palms": green, "yard-pots": wall}
+
+
 def look_of(part, name):
+    if part["file"] == "yard":
+        return IN_YARD[name]
     materials = "|".join(str(m) for m in part["materials"])
     if part["ring"] or name in ("Bike", "BodyBulding"):
         return steel
@@ -176,9 +182,11 @@ for x0, z0, x1, z1 in [(1.15, 0.75, 8.4, 1.13), (0.85, -6.7, 1.2, -4.4), (0.85, 
     box(x0, FLOOR, z0, x1, TOP, z1, wall)
 
 # ---------- the yard: boards, the pool, the sun around the round window ----------
-for i in range(20):
-    x = -13.4 + i * 0.62
-    box(x, FLOOR - 0.28, 12.5, x + 0.6, FLOOR - 0.02, 32, deck, 0.012)
+boards = data["boards"]
+board = (boards["to"] - boards["from"]) / boards["count"]
+for i in range(boards["count"]):
+    x = boards["from"] + i * board
+    box(x, FLOOR - 0.28, 12.5, x + board - 0.02, FLOOR - 0.02, 32, deck, 0.012)
 X0, X1, Z0, Z1 = 0.2, 5.4, 15.2, 26.4
 yard = []
 for x0, z0, x1, z1 in [(-90, -90, 90, Z0), (-90, Z1, 90, 90), (-90, Z0, X0, Z1), (X1, Z0, 90, Z1)]:
@@ -212,7 +220,7 @@ GRID = 40
 spots = [(i / GRID, j / GRID) for j in range(GRID + 1) for i in range(GRID + 1)]
 rows = [j * (GRID + 1) + i for j in range(GRID) for i in range(GRID)]
 # 7, 380, 40 and 32 are the sheet of eagle.json on the floor plan
-bird = mesh("bird", [((7 + 40 * u) / 10 - 12, 3, (380 + 32 * v) / 10 - 15) for u, v in spots], [(a, a + 1, a + GRID + 2, a + GRID + 1) for a in rows], bird_look)
+bird = mesh("bird", [((7 + 40 * u) / 10 - 12 + data["carMoved"], 3, (380 + 32 * v) / 10 - 15) for u, v in spots], [(a, a + 1, a + GRID + 2, a + GRID + 1) for a in rows], bird_look)
 layer = bird.data.uv_layers.new()
 for corner in bird.data.loops:
     u, v = spots[corner.vertex_index]
@@ -241,11 +249,12 @@ def lamp(kind, place, energy, color="#ffb766", soft=0.35, wide=70, to=None, blen
     lamps.append((light, energy))
 
 
-for x in (-10.6, -8.0):
+for x in (data["carMoved"] - 10.6, data["carMoved"] - 8.0):
     lamp("SPOT", (x, 0.62, 27.0), 1500, "#ffdfae", 0.1, 46, (x, -1.5, 29.6), 1)
 lamp("SPOT", (-3.8, 2.2, 12.5), 1500, "#ff9430", 0.6, 110, (-3.8, -1, 18), 1)
 for z in (17, 20.8, 24.6):
     lamp("POINT", (2.8, FLOOR - 0.35, z), 46, "#4fc3dc", 0.9)
+lamp("POINT", (4.4, 0.2, 14.2), 70, "#ffb766", 0.3)  # the palms
 for place, energy, wide, color in [
     ((-2.3, 4.4, -12.7), 1100, 58, "#ffb766"),
     ((0.1, 4.6, -10.6), 900, 52, "#ffc27a"),

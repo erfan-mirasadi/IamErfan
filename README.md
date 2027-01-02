@@ -129,7 +129,7 @@ The house has a door to a quieter part: plain, fast pages without Three.js.
   - [A shader is a Nuke script without the boxes](https://iamerfan.me/writing/from-vfx-compositing-to-webgl/)
 - [About](https://iamerfan.me/about/)
 
-The small house in lines in their corner is the way back. It turns as a line drawing of the real models and comes to rest where the house begins to draw itself.
+The small house in their corner is the way back. Under the pointer it turns as a line drawing of the real models, and it comes to rest as the miniature the house starts with.
 
 ## Run it
 
@@ -151,8 +151,9 @@ Then open `http://localhost:3000`. `yarn build` and `yarn start` show it the way
 | `src/components/portfolio3d/scene/look.js` | how the house is lit and photographed, by day and at night |
 | `src/components/blueprint` | the drawing and everything written on top of it |
 | `src/components/blueprint/things.js` | the texts, the places and the projects |
-| `src/components/blueprint/HouseDrawing.jsx` | the house in lines, drawn on the server: what one sees while it loads, the small house in the corner (where one is, and the way to the map) and the one on the pages |
-| `src/components/blueprint/map` | the map: the small house grows into the house in lines, opened from above, with a name on every place |
+| `src/components/blueprint/loading` | what one sees while it loads: the house as a miniature in the dark, whose lamps go on one by one |
+| `src/components/blueprint/map` | the same miniature for the rest of the visit, small in the corner or large as the map. A wireframe that turns real where one has been |
+| `scripts/maket` | makes the pictures of that miniature out of the real models |
 | `src/components/portfolio3d/scene/layers.js` | the six steps the house can be taken apart into, with `wireframe.js` and `occlusion.js` beside it |
 | `src/components/sound` | the music, the strings, the engine of the car and everything that moves with them |
 | `src/content` | the case studies and articles (MDX), and the lists they are in |

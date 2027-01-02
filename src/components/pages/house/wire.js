@@ -2,34 +2,19 @@
 // shader, and a page to read should not carry a 3D engine. The lines come out of the real models
 // (scripts/wireframe/build.mjs), so what turns here is the house one walks into.
 //
-// Seen as in the small drawing of the house (blueprint/HouseDrawing.jsx) it covers that drawing: that is
-// how the drawing can leave its corner and turn, and stand still in it again.
-// The map inside the house (blueprint/map) is drawn with it too, there every line belongs to a place.
+// Seen as the miniature in the corner (blueprint/map/pose.js) it covers that: so it can leave the corner and
+// turn, and stand still in it again.
 import { INK } from "../../blueprint/colors";
-import { DRAWING, PIVOT, VIEWS } from "../../blueprint/map/views.mjs";
+import { PIVOT } from "../../blueprint/map/views.mjs";
 
 const FILE = "/models/wire.bin";
 const STEP = 0.005; // meters in one whole number of the file
 const GATE = [-7.4, 0, 31]; // the pen starts where the visitor stands
-export const WHOSE = 11; // so many kinds of lines the map knows (blueprint/map/views.mjs), the last one is the way
 
-/** The house standing as in its small drawing, when that fills a box on the screen. */
-export function drawnIn({ left, top, width }) {
-  const size = width / DRAWING.wide;
-  const { yaw, pitch } = VIEWS.tall;
-  return { x: left + DRAWING.x * size, y: top + DRAWING.y * size, scale: DRAWING.perMeter * size, yaw, pitch, deep: 0, wide: 1 };
-}
-
-/** Where a point of the house is on the screen: the same sums as in the shader. */
-export function onScreen({ x, y, scale, yaw, pitch, deep }, point) {
-  const [px, py, pz] = point.map((v, i) => v - PIVOT[i]);
-  const z = px * Math.sin(yaw) + pz * Math.cos(yaw);
-  const near = py * Math.sin(pitch) + z * Math.cos(pitch);
-  const size = scale / Math.max(1 - deep * near, 0.05);
-  return [x + (px * Math.cos(yaw) - pz * Math.sin(yaw)) * size, y - (py * Math.cos(pitch) - z * Math.sin(pitch)) * size];
-}
-
-export const ON_SCREEN = /* glsl */ `
+const vertexShader = /* glsl */ `#version 300 es
+  layout( location = 0 ) in vec3 aFrom;
+  layout( location = 1 ) in vec3 aTo;
+  layout( location = 2 ) in vec2 aWhen; // the pen passes here between these two moments
   uniform vec2 uSize; // CSS pixels
   uniform vec2 uCenter;
   uniform vec4 uTurn; // cos and sin of yaw, cos and sin of pitch
@@ -48,23 +33,11 @@ export const ON_SCREEN = /* glsl */ `
   vec4 onCanvas( vec2 at ) {
     return vec4( at / uSize * vec2( 2.0, - 2.0 ) + vec2( - 1.0, 1.0 ), 0.0, 1.0 );
   }
-`;
-
-const vertexShader = /* glsl */ `#version 300 es
-  layout( location = 0 ) in vec3 aFrom;
-  layout( location = 1 ) in vec3 aTo;
-  layout( location = 2 ) in vec2 aWhen; // the pen passes here between these two moments
-  layout( location = 3 ) in float aWhose; // the place a line belongs to, only on the map
-  ${ON_SCREEN}
   uniform float uDrawn;
   uniform float uWide;
   uniform float uSharp; // screen pixels per CSS pixel
-  uniform float uInks[ ${WHOSE} ]; // how strong the lines of every place are
-  uniform float uFar; // how much fainter things get with the distance
-  uniform float uWalked; // how much of the way has been walked, on the map
   out float vAcross;
   out float vAlpha;
-  out float vWide;
 
   void main() {
     float pen = clamp( ( uDrawn - aWhen.x ) / ( aWhen.y - aWhen.x ), 0.0, 1.0 );
@@ -76,16 +49,12 @@ const vertexShader = /* glsl */ `#version 300 es
     vec2 across = vec2( - along.y, along.x );
     float side = float( gl_VertexID & 1 ) * 2.0 - 1.0;
     float end = float( gl_VertexID >> 1 );
-    float ink = uInks[ int( aWhose ) ];
-    if ( int( aWhose ) == ${WHOSE - 1} && aWhen.x < uWalked ) ink = 0.95;
-    vWide = uWide * max( ink, 1.0 ); // more than all the ink there is: a thicker line
-    float half_ = vWide * 0.5 + 1.0 / uSharp; // room for a soft edge
+    float half_ = uWide * 0.5 + 1.0 / uSharp; // room for a soft edge
     vec2 at = mix( a.xy, b.xy, end ) + across * side * half_ + along * ( end * 2.0 - 1.0 ) * 0.25;
     vAcross = side * half_;
     // what is further away is fainter, as with a hard pencil
     float near = mix( a.z, b.z, end );
-    vAlpha = pen > 0.0 ? mix( 1.0, clamp( 0.62 + near * 0.034, 0.2, 1.0 ), uFar * clamp( uDeep * 90.0, 0.0, 1.0 ) ) : 0.0;
-    vAlpha *= min( ink, 1.0 );
+    vAlpha = pen > 0.0 ? mix( 1.0, clamp( 0.62 + near * 0.034, 0.2, 1.0 ), clamp( uDeep * 90.0, 0.0, 1.0 ) ) : 0.0;
     gl_Position = pen > 0.0 ? onCanvas( at ) : vec4( 2.0, 2.0, 2.0, 1.0 );
   }
 `;
@@ -94,13 +63,13 @@ const fragmentShader = /* glsl */ `#version 300 es
   precision highp float;
   uniform vec3 uInk;
   uniform float uSharp;
+  uniform float uWide;
   uniform float uAlpha;
   in float vAcross;
   in float vAlpha;
-  in float vWide;
   out vec4 color;
   void main() {
-    float inside = clamp( ( vWide * 0.5 - abs( vAcross ) ) * uSharp + 0.5, 0.0, 1.0 );
+    float inside = clamp( ( uWide * 0.5 - abs( vAcross ) ) * uSharp + 0.5, 0.0, 1.0 );
     float alpha = inside * vAlpha * uAlpha;
     color = vec4( uInk * alpha, alpha );
   }
@@ -172,9 +141,9 @@ export function programOf(gl, vertex, fragment) {
 }
 
 export class Wire {
-  /** data: eight numbers for every piece of a line, nine if it also says whose it is. */
-  constructor(canvas, { data, count, numbers = 8 }) {
-    Object.assign(this, { canvas, data, count, numbers });
+  /** data: eight numbers for every piece of a line. */
+  constructor(canvas, { data, count }) {
+    Object.assign(this, { canvas, data, count });
     this.setUp = this.setUp.bind(this);
     this.setUp();
     canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
@@ -190,30 +159,26 @@ export class Wire {
     });
     if (!gl) throw new Error("no WebGL 2, or only a slow one");
     this.gl = gl;
-    this.pen = programOf(gl, vertexShader, fragmentShader);
-    this.pieces = gl.createVertexArray();
-    gl.bindVertexArray(this.pieces);
-    this.ink = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.ink);
-    this.fill();
-    for (const [slot, size, offset] of [[0, 3, 0], [1, 3, 12], [2, 2, 24], [3, 1, 32]].slice(0, this.numbers === 9 ? 4 : 3)) {
+    const { program, at } = programOf(gl, vertexShader, fragmentShader);
+    this.at = at;
+    gl.bindVertexArray(gl.createVertexArray());
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, this.data, gl.STATIC_DRAW);
+    for (const [slot, size, offset] of [[0, 3, 0], [1, 3, 12], [2, 2, 24]]) {
       gl.enableVertexAttribArray(slot);
-      gl.vertexAttribPointer(slot, size, gl.FLOAT, false, this.numbers * 4, offset);
+      gl.vertexAttribPointer(slot, size, gl.FLOAT, false, 32, offset);
       gl.vertexAttribDivisor(slot, 1);
     }
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.useProgram(this.pen.program);
-    gl.uniform3f(this.pen.at.uInk, ...inkOf(INK));
+    gl.useProgram(program);
+    gl.uniform3f(at.uInk, ...inkOf(INK));
   }
 
-  fill() {
-    this.gl.bufferData(this.gl.ARRAY_BUFFER, this.data, this.gl.STATIC_DRAW);
-  }
-
-  /** An empty sheet in the size of the window. */
-  clear() {
-    const { gl, canvas } = this;
+  /** x, y: where the middle of the plan is, in CSS pixels. scale: CSS pixels per meter. drawn: 0..1 of the lines. */
+  draw({ x, y, scale, yaw, pitch, deep, drawn = 1, wide = 1, alpha = 1 }) {
+    const { gl, at, canvas } = this;
+    if (gl.isContextLost()) return;
     const [width, height] = [window.innerWidth, canvas.clientHeight || window.innerHeight];
     // sharp enough on every screen, and never more than about four million pixels
     const sharp = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(4.2e6 / (width * height)));
@@ -225,39 +190,15 @@ export class Wire {
     gl.viewport(0, 0, w, h);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    Object.assign(this, { width, height, sharp });
-  }
-
-  /** From where one looks. x, y: where the middle of the plan is, in CSS pixels. scale: CSS pixels per meter. */
-  look({ program, at }, { x, y, scale, yaw, pitch, deep }) {
-    const { gl } = this;
-    gl.useProgram(program);
-    gl.uniform2f(at.uSize, this.width, this.height);
+    gl.uniform2f(at.uSize, width, height);
     gl.uniform2f(at.uCenter, x, y);
     gl.uniform4f(at.uTurn, Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch));
     gl.uniform1f(at.uScale, scale);
     gl.uniform1f(at.uDeep, deep);
-  }
-
-  /** The pose, and: drawn 0..1, inks: how strong the lines of every place are, walked: 0..1 of the way. */
-  lines({ drawn = 1, wide = 1, alpha = 1, inks = ALL, walked = 0, far = 1, ...pose }) {
-    const { gl, pen } = this;
-    this.look(pen, pose);
-    gl.uniform1f(pen.at.uDrawn, drawn);
-    gl.uniform1f(pen.at.uWide, wide);
-    gl.uniform1f(pen.at.uSharp, this.sharp);
-    gl.uniform1f(pen.at.uAlpha, alpha);
-    gl.uniform1fv(pen.at.uInks, inks);
-    gl.uniform1f(pen.at.uWalked, walked);
-    gl.uniform1f(pen.at.uFar, far);
-    gl.bindVertexArray(this.pieces);
+    gl.uniform1f(at.uDrawn, drawn);
+    gl.uniform1f(at.uWide, wide);
+    gl.uniform1f(at.uSharp, sharp);
+    gl.uniform1f(at.uAlpha, alpha);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.count);
   }
-
-  draw(pose) {
-    if (this.gl.isContextLost()) return;
-    this.clear();
-    this.lines(pose);
-  }
 }
-const ALL = new Float32Array(WHOSE).fill(1);

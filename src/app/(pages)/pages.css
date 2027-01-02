@@ -1,5 +1,6 @@
 @import "../../components/blueprint/fonts.css";
 @import "../../components/blueprint/loading/loading.css";
+@import "../../components/blueprint/corner.css";
 
 /* The pages around the house: the same matte black, the same pen, the same two typefaces.
    Colours come from components/blueprint/colors.js, see layout.js */
@@ -10,7 +11,6 @@ html {
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --edge: clamp(16px, 2.2vw, 32px);
   --side: clamp(20px, 5vw, 88px);
-  --instrument: 104px;
   --vh: 100vh;
   --quiet: #c3bdb4;
   --deep: #2d2c2f; /* the paper under code */
@@ -96,47 +96,20 @@ button { font: inherit; color: inherit; }
 @keyframes stretch { from { font-stretch: 70%; } }
 
 /* ---------- the way back into the house ---------- */
-.house {
-  --w: calc(var(--instrument) * 1.2);
-  --h: calc(var(--w) * 1195 / 1090); /* its sheet: DRAWING in blueprint/map/views.mjs */
-  position: fixed; /* where the small drawing stands in the house (blueprint.css, .bp-plan) */
-  left: calc(100vw - var(--edge) - 10px - var(--instrument) / 2 - var(--w) / 2);
-  top: calc(var(--vh) - var(--edge) - var(--h) - 8px);
-  z-index: 45;
-  width: var(--w);
-  height: var(--h);
-  text-decoration: none;
-  transition: translate 0.5s var(--ease), opacity 0.4s;
-}
+/* it stands where it stood in the house (blueprint/corner.css) */
+.house { z-index: 45; text-decoration: none; transition: translate 0.5s var(--ease), opacity 0.4s; }
 .house::before {
   content: "";
   position: absolute;
-  inset: -30px -34px -30px;
+  inset: -24px -30px;
   background: var(--paper);
   opacity: calc(0.88 * var(--here, 1));
-  mask: radial-gradient(closest-side, #000 52%, transparent);
+  mask: radial-gradient(closest-side, #000 62%, transparent);
 }
-/* the house in lines (blueprint/HouseDrawing.jsx). --unit: so many units of its sheet are one pixel */
-.house-drawing { display: block; overflow: visible; fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; stroke-width: calc(var(--pen) * var(--unit)); }
-.house-drawing .eagle { fill: var(--gold); fill-rule: evenodd; stroke: none; }
-.house { --pen: 1.15px; --unit: tan(atan2(1090px, var(--w))); }
-@supports not (width: calc(1px * tan(atan2(1px, 1px)))) {
-  .house { --unit: 9; }
-}
-.house svg { position: relative; width: var(--w); height: var(--h); opacity: var(--plan, 1); }
-.house-name {
-  position: absolute; /* beside the car, where the house writes the name of the room one is in */
-  left: 31%;
-  bottom: 1%;
-  font: 900 16px/28px "Anybody", "Arial Black", sans-serif;
-  font-stretch: 100%;
-  white-space: nowrap;
-  text-shadow: 0 0 3px var(--paper), 0 0 5px var(--paper), 0 0 8px var(--paper);
-  opacity: var(--here, 1); /* 0 while the house stands on its stage */
-  transition: font-stretch 0.5s var(--ease);
-}
-.house:focus-visible .house-name { opacity: 1; }
-.house:hover .house-name, .house:focus-visible .house-name { font-stretch: 140%; }
+.house img { position: relative; opacity: var(--picture, 1); }
+.house .corner-name { opacity: var(--here, 1); transition: font-stretch 0.5s var(--ease); } /* 0 while the house stands on its stage */
+.house:focus-visible .corner-name { opacity: 1; }
+.house:is(:hover, :focus-visible) .corner-name { font-stretch: 140%; }
 .house-wire { position: fixed; inset: 0; z-index: 0; width: 100vw; height: var(--vh); visibility: hidden; pointer-events: none; }
 .house-cover { position: fixed; inset: 0; z-index: 60; background: var(--paper); opacity: 0; visibility: hidden; transition: opacity 0.5s, visibility 0s 0.5s; }
 .house-cover[data-on="true"] { opacity: 1; visibility: visible; transition: opacity 0.5s; }
@@ -264,7 +237,7 @@ html.js .drawn[data-state="wait"] .drawn-lines, .drawn[data-state="wave"] .drawn
   transition: width 0.6s var(--ease);
 }
 .article:hover::before { width: 100%; }
-.articles .article { padding-right: clamp(0px, 9vw, 150px); } /* the way into the house stands there */
+.articles .article { padding-right: calc(var(--corner) + var(--edge) - var(--side) + 12px); } /* the way into the house stands there */
 .article h2, .article h3 { font-size: clamp(27px, 3.3vw, 56px); font-stretch: 84%; line-height: 0.98; transition: font-stretch 0.5s var(--ease); }
 .article a { text-decoration: none; }
 .article a::after { content: ""; position: absolute; inset: 0; }
@@ -288,7 +261,7 @@ html.js .drawn[data-state="wait"] .drawn-lines, .drawn[data-state="wave"] .drawn
   text-decoration: none;
   transition: font-stretch 0.55s var(--ease);
 }
-.below { display: flex; flex-wrap: wrap; gap: 4px 28px; padding: 40px calc(var(--instrument) + var(--edge) + 40px) calc(var(--edge) + 6px) var(--side); font-size: 16px; }
+.below { display: flex; flex-wrap: wrap; gap: 4px 28px; padding: 40px calc(var(--corner) + var(--edge)) calc(var(--edge) + 6px) var(--side); font-size: 16px; }
 .below a { display: inline-block; padding: 8px 0; text-decoration: none; }
 .below span { flex-basis: 100%; padding: 8px 0; color: var(--quiet); }
 
@@ -387,10 +360,6 @@ html.js .drawn[data-state="wait"] .drawn-lines, .drawn[data-state="wave"] .drawn
 @media (max-width: 999px) {
   .house[data-aside="true"]:not(:focus-visible) { translate: calc(100% + var(--edge) + 60px) 0; opacity: 0; }
   .house { transition-duration: 0.4s; }
-}
-@media (max-width: 700px), (max-aspect-ratio: 1), (max-height: 500px) {
-  html { --instrument: 64px; }
-  .house-name { font-size: 14px; }
 }
 @media (max-width: 800px) {
   body { font-size: 18px; }

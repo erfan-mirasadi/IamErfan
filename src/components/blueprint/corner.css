@@ -1,0 +1,28 @@
+/* The small house in its corner. The house and the pages around it share this: one goes from one to the other,
+   and it stays where it is. map/HouseMap.jsx draws it here, SmallHouse.jsx is a picture of it */
+:root { --corner: clamp(190px, 17vw, 280px); } /* so wide is it, and the text beside it leaves room for it */
+.corner {
+  --w: var(--corner);
+  --h: calc(var(--w) * 0.56); /* MAKET in map/views.mjs */
+  position: fixed;
+  left: calc(100vw - var(--edge) - var(--w) * 0.94); /* there the house ends in its picture */
+  top: calc(var(--vh) - var(--edge) - var(--h));
+  width: var(--w);
+  height: var(--h);
+}
+.corner img { display: block; width: 100%; height: 100%; }
+/* under the house, beside the pool */
+.corner-name {
+  position: absolute;
+  right: 6%;
+  bottom: 0;
+  font: 900 clamp(13px, 1vw, 15px) / 1.15 "Anybody", "Arial Black", sans-serif;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  text-shadow: 0 0 2px var(--paper), 0 0 3px var(--paper), 0 0 5px var(--paper), 0 0 8px var(--paper);
+}
+@media (max-aspect-ratio: 4 / 5) {
+  :root { --corner: clamp(104px, 15vw, 170px); }
+  .corner { --h: calc(var(--w) * 1.4); }
+  .corner-name { right: 4%; }
+}

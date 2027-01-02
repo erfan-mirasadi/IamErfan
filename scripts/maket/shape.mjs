@@ -7,6 +7,7 @@ import path from "node:path";
 import sharp from "sharp";
 import { MAKET, PIVOT } from "../../src/components/blueprint/map/views.mjs";
 import { load, shapeOf } from "../wireframe/shapes.mjs";
+import { BOARDS, CAR_MOVED, yardThings } from "./yard.mjs";
 
 const work = process.argv[2];
 fs.mkdirSync(work, { recursive: true });
@@ -52,26 +53,34 @@ function cutAt(points, index, end) {
 const parts = [];
 const floats = [];
 const ints = [];
+function keep(part, points, index) {
+  parts.push({ ...part, points: [floats.length / 3, points.length], index: [ints.length, index.length] });
+  for (const point of points) floats.push(...point);
+  for (const i of index) ints.push(i);
+}
+
+const potted = {};
 for (const file of ["house", "rooms", "bicycle", "pontiac"]) {
   for (const node of (await load(file)).getRoot().listNodes()) {
     const name = node.getName();
     if (!node.getMesh() || CLUTTER.test(name)) continue;
     const { points, index } = shapeOf(file, node);
+    if (/^(LIVISTONA|PLANTER)/.test(name)) potted[name.split("_")[0]] = { points, index };
     const ring = RING.test(name);
     if (!ring && (file === "house" || file === "rooms") && WALLS.test(name)) continue; // maket.py builds clean ones
     const end = file === "pontiac" || ring || TALL.test(name) || TALL_TOO.test(name) ? HIGH : LOW;
     const { used, triangles } = cutAt(points, index, end);
     if (!triangles.length) continue;
     const materials = node.getMesh().listPrimitives().map((primitive) => primitive.getMaterial()?.getName());
-    parts.push({ name, file, ring, materials, points: [floats.length / 3, used.length], index: [ints.length, triangles.length] });
-    for (const point of used) floats.push(...point);
-    for (const i of triangles) ints.push(i);
+    keep({ name, file, ring, materials }, file === "pontiac" ? used.map(([x, y, z]) => [x + CAR_MOVED, y, z]) : used, triangles);
   }
 }
+for (const [name, { points, index }] of Object.entries(yardThings(potted.LIVISTONA, potted.PLANTER)))
+  keep({ name, file: "yard", ring: false, materials: [] }, points, index);
 
 fs.writeFileSync(path.join(work, "points.f32"), Buffer.from(new Float32Array(floats).buffer));
 fs.writeFileSync(path.join(work, "index.u32"), Buffer.from(new Uint32Array(ints).buffer));
-fs.writeFileSync(path.join(work, "parts.json"), JSON.stringify({ parts, views: MAKET, pivot: PIVOT }));
+fs.writeFileSync(path.join(work, "parts.json"), JSON.stringify({ parts, views: MAKET, pivot: PIVOT, boards: BOARDS, carMoved: CAR_MOVED }));
 // the bird of the drawing, maket.py lays it on the hood
 const bird = JSON.parse(fs.readFileSync("src/components/blueprint/eagle.json")).full;
 await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1280" viewBox="7 380 40 32"><path fill="#fff" fill-rule="evenodd" d="${bird}"/></svg>`))

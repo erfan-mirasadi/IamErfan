@@ -1,7 +1,8 @@
 // The two pictures of the miniature, its lamps off and on, small enough to be there at once, and where
-// every lamp is. Everything loading.css needs to know about them goes into maket.css.
+// every lamp is: everything loading.css needs to know about them goes into maket.css. And the lit one cut
+// out, for the corner of the pages (src/components/blueprint/SmallHouse.jsx).
 //
-// Usage: node scripts/maket/pack.mjs <folder with the renders of maket.py>
+// Usage: node scripts/maket/pack.mjs <folder with the renders of maket.py and the masks of lines.mjs>
 import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
@@ -10,6 +11,7 @@ import { PAPER } from "../../src/components/blueprint/colors.js";
 
 const renders = process.argv[2];
 const WIDTH = { wide: 2000, tall: 1000 };
+const CORNER = { wide: 560, tall: 300 };
 
 // In the order in which they go on: [x, y, z] in the house, then half the width and half the height of
 // the light around it in meters, first lying down, then upright
@@ -51,6 +53,29 @@ function lampRule(view, name, i) {
   return `.maket i:nth-child(${i + 1}) { left: ${l}; top: ${t}; width: ${width}; height: ${height}; background-position: ${percent(left / (1 - w))} ${percent(top / (1 - h))}; background-size: ${percent(1 / w)} ${percent(1 / h)}; }`;
 }
 
+/** The lit house without its ground, and a shade around it: what map/miniature.js draws in the corner when all of it is real. */
+async function cutOut(name, lit) {
+  const width = CORNER[name];
+  const size = [width, Math.round(width * MAKET[name].high)];
+  const mask = path.join(renders, `${name}-mask.png`);
+  const grey = (picture) => picture.extractChannel(0).raw().toBuffer();
+  const house = await grey(sharp(mask).resize(...size, { fit: "fill" }));
+  const around = await grey(sharp(await sharp(mask).resize({ width: Math.round(WIDTH[name] / 40) }).png().toBuffer()).resize(...size, { fit: "fill", kernel: "cubic" }));
+  const colors = await sharp(lit).resize(...size, { fit: "fill" }).removeAlpha().raw().toBuffer();
+  const paper = [1, 3, 5].map((i) => parseInt(PAPER.slice(i, i + 2), 16));
+  const cut = Buffer.alloc(size[0] * size[1] * 4);
+  house.forEach((value, i) => {
+    const cover = Math.min(value / 127, 1);
+    const near = Math.min(around[i] / 115, 1);
+    const shade = near * near * (3 - 2 * near) * 0.5;
+    for (let k = 0; k < 3; k++) cut[i * 4 + k] = paper[k] * 0.6 * (1 - cover) + colors[i * 3 + k] * cover;
+    cut[i * 4 + 3] = 255 * (shade + (1 - shade) * cover);
+  });
+  const picture = sharp(cut, { raw: { width: size[0], height: size[1], channels: 4 } });
+  await picture.clone().avif({ quality: 58, effort: 9 }).toFile(`public/maket/${name}-corner.avif`);
+  await picture.clone().webp({ quality: 72, effort: 6 }).toFile(`public/maket/${name}-corner.webp`);
+}
+
 async function pictures(name) {
   const [w, h] = [WIDTH[name], Math.round(WIDTH[name] * MAKET[name].high)];
   // towards its edge the picture is nothing but paper: one never sees where it ends
@@ -64,6 +89,7 @@ async function pictures(name) {
     await sharp(picture).avif({ quality, effort: 9 }).toFile(`public/maket/${name}-${state}.avif`);
     await sharp(picture).webp({ quality: quality + 4, effort: 6 }).toFile(`public/maket/${name}-${state}.webp`);
   }
+  await cutOut(name, on);
   // travels inside the styles: the house is there before its pictures are
   const first = await sharp(off).resize({ width: name === "wide" ? 320 : 180 }).avif({ quality: 42, effort: 9 }).toBuffer();
   const file = (state) => `image-set(url("/maket/${name}-${state}.avif") type("image/avif"), url("/maket/${name}-${state}.webp") type("image/webp"))`;

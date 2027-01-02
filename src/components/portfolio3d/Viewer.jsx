@@ -89,7 +89,7 @@ function AnimatedScene({ onActiveStepUpdate }) {
   return null;
 }
 
-export default function PortfolioViewer({ assetBytes, drawing }) {
+export default function PortfolioViewer({ assetBytes }) {
   const [activeStep, setActiveStep] = useState("intro");
   // sceneWarm: shaders compiled + textures uploaded -> start the render loop
   const [sceneWarm, setSceneWarm] = useState(false);
@@ -172,7 +172,7 @@ export default function PortfolioViewer({ assetBytes, drawing }) {
           )}
         </SceneErrorBoundary>
 
-        <Interface drawing={drawing} activeStep={activeStep} failed={Boolean(loadError)} sizes={assetBytes} />
+        <Interface activeStep={activeStep} failed={Boolean(loadError)} sizes={assetBytes} />
       </div>
     </>
   );

@@ -17,7 +17,7 @@ const YARD_BYTES = yard.reduce((sum, [, bytes]) => sum + bytes, 0);
 // One frame hands about this many pixels to the graphics card. Behind the loader nobody sees a
 // frame that stops, so there it is about being ready sooner. Later it is a strip of a large
 // picture or a few small ones: a whole large one held up a frame for 60 ms, right beside the car.
-const PIXELS_PER_FRAME = { loading: 8e6, lines: 2e6, real: 512 * 1024 };
+const PIXELS_PER_FRAME = { loading: 8e6, shrinking: 2e6, lines: 2e6, real: 512 * 1024 };
 
 const missing = new Set(yard.map(([url]) => url)); // what the first view still waits for
 const waiting = []; // downloaded and unpacked, on the way to the graphics card

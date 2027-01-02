@@ -10,29 +10,21 @@ import { paintProgress } from "../portfolio3d/loading/pictures";
 import DayNight from "./DayNight";
 import MusicSwitch from "../sound/MusicSwitch";
 import Loading from "./loading/Loading";
-import Plan from "./Plan";
+import Corner from "./Corner";
+import SmallHouse from "./SmallHouse";
 import Making from "./Making";
 import { openMaking } from "./takeApart";
 import { track } from "@/lib/track";
 import { GOLD, INK, LAMP, PAPER } from "./colors";
 import "./blueprint.css";
 
-const PATIENCE = 900; // ms the large map may take to arrive, for fingers that never rested on the small one
-
-// The large map is a drawing of its own. It is not part of the first download: it comes when the
-// visitor is inside and nothing else is going on, or when the pointer goes to the small one.
-let coming;
+// The map draws the miniature of the loading screen from there on. It is not part of the first scripts, and comes
+// while the house is loading.
 const bringMap = () =>
-  (coming ??= import("./map/HouseMap")
-    .then(async (map) => {
-      await map.loadMap();
-      return map.default;
-    })
-    .catch((error) => {
-      coming = undefined; // the next try starts over
-      throw error;
-    }));
-const bringMapEarly = () => bringMap().catch(() => {});
+  import("./map/HouseMap").then(async (map) => {
+    await map.loadMap();
+    return map.default;
+  });
 
 const COLORS = { "--paper": PAPER, "--ink": INK, "--lamp": LAMP, "--gold": GOLD };
 
@@ -114,9 +106,9 @@ function Onward() {
   );
 }
 
-/** The way to the pages around the house: the pen takes the house back, line by line, and only its
-    small drawing stays in the corner. The next page has it on the same spot (components/pages/house).
-    From the map it is the same: the house goes back into its corner first. */
+/** The way to the pages around the house: the pen takes the house back, line by line, and only the small
+    one stays in its corner, all of it real. The next page has it on the same spot (components/pages/house).
+    From the map it is the same: it goes back into its corner first. */
 function PagesLink({ className = "bp-line" }) {
   const leave = (e) => {
     if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -210,7 +202,7 @@ function Story({ thing }) {
   );
 }
 
-export default function Interface({ drawing, activeStep, failed, sizes }) {
+export default function Interface({ activeStep, failed, sizes }) {
   const ui = useUi();
   const [arrived, setArrived] = useState(false);
   const last = useRef(null);
@@ -220,10 +212,28 @@ export default function Interface({ drawing, activeStep, failed, sizes }) {
 
   useEffect(() => setUi({ step: activeStep }), [activeStep]);
 
-  // loading (the miniature) -> lines (the house draws itself) -> real, see Blueprint.jsx
+  // loading (the miniature) -> shrinking (it goes into its corner) -> lines (the house draws itself) -> real,
+  // see Blueprint.jsx
+  const [HouseMap, setHouseMap] = useState(null);
+  useEffect(() => {
+    bringMap().then(
+      (it) => setHouseMap(() => it),
+      () => {}, // then the corner is a picture, and the map a list
+    );
+  }, []);
+  const withoutMap = useCallback(() => setHouseMap(null), []);
+  const shrink = useCallback(() => setUi({ phase: "shrinking" }), []);
   const openHouse = useCallback(() => setUi({ phase: "lines" }), []);
+  useEffect(() => {
+    if (ui.phase !== "shrinking") return;
+    if (!HouseMap || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return openHouse();
+    look.isCovered = true;
+    return () => {
+      look.isCovered = false;
+    };
+  }, [ui.phase, HouseMap, openHouse]);
 
-  // a place picked on the plan: contact and the small plan wait until the camera is there
+  // a place picked on the map: contact waits until the camera is there
   useEffect(() => {
     const timer = setInterval(() => setArrived(look.scroll.goal === null), 120);
     return () => clearInterval(timer);
@@ -244,43 +254,11 @@ export default function Interface({ drawing, activeStep, failed, sizes }) {
 
   const { phase, step, open, map, making, leaving } = ui;
   const free = phase === "real" && !open && !map && !making;
-  const loading = phase === "loading";
+  const loading = phase === "loading" || phase === "shrinking";
   const contact = phase === "real" && step === "contact" && arrived && !map && !open;
 
-  // the large map: the house in lines, or its small drawing with a list of the rooms where that does not work
-  const [HouseMap, setHouseMap] = useState(null);
-  const [flat, setFlat] = useState(false);
-  const [isMapUp, setMapUp] = useState(false); // it has not landed in its corner yet
-  const covered = map && !flat;
-  const noLines = useCallback(() => {
-    setHouseMap(null);
-    setMapUp(false);
-    setFlat(true);
-  }, []);
-  const landed = useCallback(() => setMapUp(false), []);
-  useEffect(() => {
-    if (!map) return setFlat(false);
-    if (HouseMap) return setMapUp(true);
-    let isLate = false;
-    const timer = setTimeout(() => {
-      isLate = true;
-      setFlat(true);
-    }, PATIENCE);
-    bringMap().then(
-      (it) => {
-        clearTimeout(timer);
-        if (isLate) return;
-        setHouseMap(() => it);
-        setMapUp(true);
-      },
-      () => setFlat(true),
-    );
-    return () => {
-      isLate = true;
-      clearTimeout(timer);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map]);
+  const covered = map && Boolean(HouseMap);
+  const stage = leaving ? "leave" : map ? "map" : { loading: "wait", shrinking: "shrink" }[phase] ?? "corner";
   // behind it nobody sees the house: its pictures can wait
   useEffect(() => {
     if (!covered) return;
@@ -297,12 +275,6 @@ export default function Interface({ drawing, activeStep, failed, sizes }) {
     if (inside) track("house_enter");
   }, [inside]);
   useEffect(() => {
-    if (!inside || navigator.connection?.saveData) return;
-    const wait = window.requestIdleCallback ?? ((then) => setTimeout(then, 2000));
-    const timer = setTimeout(() => wait(bringMapEarly), 2500);
-    return () => clearTimeout(timer);
-  }, [inside]);
-  useEffect(() => {
     if (contact) track("contact_view");
   }, [contact]);
   useEffect(() => {
@@ -314,7 +286,7 @@ export default function Interface({ drawing, activeStep, failed, sizes }) {
 
   return (
     <div className="bp" data-phase={phase} data-leaving={leaving} style={COLORS} onWheel={open || map ? undefined : scrollOn}>
-      {phase !== "real" && <Loading sizes={sizes} onDone={openHouse} />}
+      {phase !== "real" && <Loading sizes={sizes} isTaken={Boolean(HouseMap)} onDone={shrink} />}
       {!loading && (
         <div className="bp-head" data-away={Boolean(open || map)}>
           <DayNight />
@@ -366,7 +338,9 @@ export default function Interface({ drawing, activeStep, failed, sizes }) {
       {open && <Story key={open.node} thing={open} />}
       {making && !map && <Making step={ui.made ?? 0} outside={step === "intro"} onGo={goTo} />}
       <div className="bp-map-paper" data-on={covered} aria-hidden="true" />
-      {HouseMap && <HouseMap look={look} open={covered && !leaving} step={step} onGo={goTo} onLand={landed} onFail={noLines} />}
+      {HouseMap && (
+        <HouseMap look={look} stage={stage} isAway={Boolean(open || making)} step={step} onGo={goTo} onUncover={openHouse} onFail={withoutMap} />
+      )}
       {map && (
         <div className="bp-close">
           <PagesLink className="bp-solid" />
@@ -375,9 +349,9 @@ export default function Interface({ drawing, activeStep, failed, sizes }) {
           </button>
         </div>
       )}
-      {!loading && (
-        <Plan drawing={drawing} view={map && flat ? "large" : open || making || isMapUp ? "away" : "small"} step={step} onGo={goTo} onNear={bringMapEarly} />
-      )}
+      <Corner view={map && !HouseMap ? "large" : loading || open || making || map ? "away" : "small"} step={step} onGo={goTo}>
+        {!loading && !HouseMap && <SmallHouse />}
+      </Corner>
     </div>
   );
 }

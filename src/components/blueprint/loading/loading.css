@@ -13,9 +13,11 @@
   animation: count 24s cubic-bezier(0.1, 0.5, 0.4, 1) both;
   transition: opacity 0.8s ease;
 }
-/* the real house was behind it all the time: one goes down to the car */
-.bp:not([data-phase="loading"]) .loading { opacity: 0; }
-.bp:not([data-phase="loading"]) .maket { scale: 1.14; }
+/* the real house was behind it all the time. The miniature shrinks into the corner (map/HouseMap.jsx), and without
+   that one goes down to the car */
+.bp[data-phase="lines"] .loading { opacity: 0; }
+.bp[data-phase="lines"] .maket { scale: 1.14; }
+.bp:not([data-phase="loading"]) .loading[data-taken="true"] .maket { visibility: hidden; }
 
 .maket {
   --wide: min(100vw, calc(var(--vh) / var(--high)));
@@ -51,7 +53,7 @@
 }
 .loading-percent::before { counter-reset: percent var(--percent); content: counter(percent) "%"; }
 .bp:has(.bp-stuck) .loading-percent { visibility: hidden; } /* the button to try again stands there then */
-.bp:not([data-phase="loading"]) .loading-percent { opacity: 0; transition: opacity 0.2s; }
+.loading[data-done] .loading-percent { opacity: 0; transition: opacity 0.2s 0.2s; }
 @media (max-aspect-ratio: 4 / 5) {
   .loading-percent { left: 0; top: auto; bottom: 3.5%; width: 100%; text-align: center; font-size: min(17vw, 8vh); }
 }

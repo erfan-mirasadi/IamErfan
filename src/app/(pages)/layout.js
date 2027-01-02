@@ -2,7 +2,6 @@ import Link from "next/link";
 import { preload } from "react-dom";
 import Statistics from "@/components/statistics/Statistics";
 import HouseButton from "@/components/pages/house/HouseButton";
-import { SmallHouse } from "@/components/blueprint/HouseDrawing";
 import TopLinks from "@/components/pages/TopLinks";
 import { GOLD, INK, LINE, PAPER, SHADE } from "@/components/blueprint/colors";
 import { CONTACT } from "@/components/blueprint/things";
@@ -62,7 +61,7 @@ export default function PagesLayout({ children }) {
           <a href="/feed.xml">RSS</a>
           <span>Music: “Roscoe” by Midlake</span>
         </footer>
-        <HouseButton plan={<SmallHouse />} files={FIRST} />
+        <HouseButton files={FIRST} />
         <Statistics />
       </body>
     </html>

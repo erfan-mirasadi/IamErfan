@@ -1,4 +1,5 @@
 @import "./fonts.css";
+@import "./corner.css";
 
 .bp {
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -32,7 +33,7 @@
 /* every short text on the picture: the letters of the contact page, in one size. Only the hint at things
    that answer to a touch stays small and quiet (.bp-answers) */
 .bp { --word: clamp(13px, 1vw, 15px); }
-.bp-scroll, .bp-painting, .bp-thing span, .bp-plan-name {
+.bp-scroll, .bp-painting, .bp-thing span {
   font: 900 var(--word) / 1.15 "Anybody", "Arial Black", sans-serif;
   font-stretch: 84%;
   letter-spacing: -0.01em;
@@ -43,7 +44,7 @@
 /* text on the picture: no box, a soft matte black edge keeps it readable on every wall */
 .bp { --halo: 0 0 2px var(--paper), 0 0 2px var(--paper), 0 0 3px var(--paper), 0 0 3px var(--paper), 0 0 5px var(--paper), 0 0 8px var(--paper), 0 1px 14px var(--paper); }
 
-/* day and night: over the small house in the corner, same axis */
+/* day and night, over the small house in the corner */
 .bp-head {
   position: absolute;
   top: calc(var(--edge) - 6px);
@@ -428,78 +429,21 @@
   --wide: 146%;
 }
 
-/* The house in lines (HouseDrawing.jsx), small in its corner. --w: how wide it is, --x and --y: where its
-   middle is. Registered, so that it flies there and its lines stay as fine as they are on the way */
-@property --w { syntax: "<length>"; inherits: true; initial-value: 125px; }
-@property --x { syntax: "<length>"; inherits: true; initial-value: 0px; }
-@property --y { syntax: "<length>"; inherits: true; initial-value: 0px; }
-.bp-plan {
-  --w: calc(var(--instrument) * 1.2);
-  --h: calc(var(--w) * 1195 / 1090); /* its sheet: DRAWING in map/views.mjs */
-  --x: calc(100vw - var(--edge) - 10px - var(--instrument) / 2); /* under the button for day and night */
-  --y: calc(var(--vh) - var(--edge) - var(--h) / 2 - 8px);
-  --unit: tan(atan2(1090px, var(--w))); /* so many units of the sheet are one pixel: lines are as wide at every size */
-  position: absolute;
-  left: calc(var(--x) - var(--w) / 2);
-  top: calc(var(--y) - var(--h) / 2);
-  width: var(--w);
-  height: var(--h);
-  transition: --w 1s var(--ease), --x 1s var(--ease), --y 1s var(--ease), opacity 0.4s;
-  animation: bp-fade 0.5s 0.3s backwards; /* the number of the loading screen stood there */
+/* the small house in its corner (corner.css), and the way to the map. No button to be seen: the house itself lifts
+   under the pointer */
+.bp-corner { animation: bp-fade 0.5s backwards; }
+.bp-corner-open { position: absolute; inset: 0; z-index: 1; padding: 0; border: 0; border-radius: 16px; background: none; }
+.bp-corner-open:focus-visible { outline-offset: 0; }
+.bp-corner > :is(picture, .corner-name) { opacity: 1; transition: opacity 0.4s; }
+.bp-corner[data-view="away"] > :is(picture, .corner-name), .bp[data-leaving="true"] .corner-name { opacity: 0; transition: opacity 0.2s; }
+/* where the map cannot be drawn: the rooms as a list under the picture */
+.bp-corner[data-view="large"] {
+  --w: min(80vw, 560px, calc(var(--vh) * 0.8));
+  left: calc(50vw - var(--w) / 2);
+  top: calc(var(--vh) * 0.33 - var(--h) / 2);
 }
-@supports not (width: calc(1px * tan(atan2(1px, 1px)))) {
-  .bp-plan { --unit: 9; }
-  .bp-plan[data-view="large"] { --unit: 2.6; }
-}
-/* leaves room for the list of rooms and the buttons under it */
-.bp-plan[data-view="large"] { --w: min(76vw, calc(var(--vh) * 0.44)); --x: 50vw; --y: calc(var(--vh) * 0.33); }
-.bp-plan[data-view="away"] {
-  opacity: 0;
-  visibility: hidden;
-  /* fades where it is, then waits in its corner */
-  transition: opacity 0.4s, visibility 0s 0.4s, --w 0s 0.4s, --x 0s 0.4s, --y 0s 0.4s;
-}
-.bp-plan .house-drawing {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  fill: none;
-  stroke: var(--ink);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: translate 0.3s var(--ease), scale 0.3s var(--ease);
-}
-/* in its corner it lies on the picture: a soft matte black edge keeps it readable on every wall */
-.bp-plan:is([data-view="small"], [data-view="away"]) .house-drawing { filter: drop-shadow(0 0 1.5px var(--paper)) drop-shadow(0 0 3px var(--paper)) drop-shadow(0 0 6px var(--paper)); }
-/* no button to be seen: the drawing itself lifts under the pointer */
-.bp-plan-open { position: absolute; inset: -4px -6px; z-index: 1; padding: 0; border: 0; border-radius: 16px; background: none; }
-.bp-plan-open:focus-visible { outline: 2px solid var(--ink); outline-offset: 0; }
-.bp-plan-open:is(:hover, :focus-visible) ~ .house-drawing { translate: -5% -4%; scale: 1.06; }
-.bp-plan .ink { stroke-width: calc(1.15px * var(--unit)); }
-.bp-plan .fine { stroke-width: calc(0.9px * var(--unit)); transition: opacity 0.5s; }
-.bp-plan:is([data-view="small"], [data-view="away"]) .fine { opacity: 0; }
-/* the bird on the hood. The large one only where one can read it */
-.house-drawing .eagle { fill: var(--gold); fill-rule: evenodd; stroke: none; }
-.bp-plan .eagle .small { visibility: hidden; }
-.bp-plan:is([data-view="small"], [data-view="away"]) .eagle :is(.full, .small) { transition: visibility 0s 0.75s; }
-.bp-plan:is([data-view="small"], [data-view="away"]) .eagle .full { visibility: hidden; }
-.bp-plan:is([data-view="small"], [data-view="away"]) .eagle .small { visibility: visible; }
-/* the floor of the place one is at (--here, --place: their numbers) in the light of a lamp, and the visitor */
-.bp-plan .floor { stroke: none; fill: var(--lamp); transition: opacity 0.5s 0.6s; }
-.bp-plan[data-view="large"] .floor { opacity: 0; transition: none; }
-.bp-plan .body { stroke: none; fill: var(--paper); } /* the car stands on its floor */
-.bp-plan .floor rect { opacity: calc(0.5 - 0.5 * min(1, max(var(--here) - var(--place), var(--place) - var(--here)))); transition: opacity 0.4s; }
-.bp-plan .you path { fill-opacity: 0.55; }
-.bp-plan .you circle { stroke: var(--paper); stroke-width: 0.5px; paint-order: stroke; }
-/* beside the car, in front of the house */
-.bp-plan-name { position: absolute; left: 31%; bottom: 1%; opacity: 0; transition: opacity 0.3s; animation: bp-fade 0.5s both; }
-.bp-plan[data-view="small"] .bp-plan-name { opacity: 1; transition: opacity 0.3s 0.8s; }
-.bp[data-leaving="true"] .bp-plan-name { opacity: 0; }
-/* where the large map cannot be drawn: the rooms as a list under the drawing */
-.bp-plan nav { position: absolute; left: 50%; top: calc(100% + 6px); translate: -50% 0; display: flex; flex-wrap: wrap; justify-content: center; width: min(92vw, 620px); animation: bp-fade 0.5s 0.5s both; }
-.bp-plan-room {
+.bp-corner nav { position: absolute; left: 50%; top: calc(100% + 6px); translate: -50% 0; display: flex; flex-wrap: wrap; justify-content: center; width: min(92vw, 620px); animation: bp-fade 0.5s 0.2s both; }
+.bp-corner nav button {
   min-height: 44px;
   padding: 0 12px;
   border: 0;
@@ -513,8 +457,8 @@
   white-space: nowrap;
   transition: font-stretch 0.4s var(--ease);
 }
-.bp-plan-room:is(:hover, :focus-visible) { --wide: 118%; }
-.bp-plan-room[aria-current] { color: var(--lamp); }
+.bp-corner nav button:is(:hover, :focus-visible) { --wide: 118%; }
+.bp-corner nav button[aria-current] { color: var(--lamp); }
 .bp-close {
   position: absolute;
   left: 50%;
@@ -525,11 +469,14 @@
 .bp-close { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: max-content; max-width: calc(100vw - 2 * var(--edge)); animation: bp-fade 0.4s 0.15s both; }
 .bp .bp-close .bp-pages { min-height: 48px; padding: 0 22px; border-radius: 24px; }
 
-/* the large map: the house in lines (map/HouseMap.jsx) on a clean sheet */
+/* the miniature (map/HouseMap.jsx): small in its corner, or the map on a clean sheet */
 .bp-map-paper { position: absolute; inset: 0; background: var(--paper); opacity: 0; visibility: hidden; transition: opacity 0.45s, visibility 0s 0.45s; }
 .bp-map-paper[data-on="true"] { opacity: 1; visibility: visible; transition: opacity 0.3s; }
 .bp-map { position: absolute; inset: 0; }
-.bp-map canvas { position: absolute; inset: 0; width: 100vw; height: var(--vh); visibility: hidden; }
+.bp-map canvas { position: absolute; }
+.bp-map > :is(canvas, svg) { transition: opacity 0.4s; }
+.bp-map[data-away="true"] > :is(canvas, svg) { opacity: 0; }
+.bp[data-phase="loading"] .bp-map { visibility: hidden; }
 /* the part of the window that is free for it: the buttons stand under it */
 .bp-map nav { position: absolute; inset: 14px 10px calc(100vh - var(--vh) + var(--edge) + 58px); }
 .bp-map-place > * { position: absolute; left: 0; top: 0; }
@@ -540,7 +487,7 @@
 /* the size of the names grows with the house, so that nothing ever runs into anything */
 .bp-map nav { --name: 2; }
 .bp-map nav[data-view="tall"] { --name: 2.35; }
-.bp-map-place:last-child { --name: 3.3; } /* contact: what all of this is for */
+.bp-map-place:last-child { --name: 3; } /* contact: what all of this is for */
 .bp-map nav[data-view="tall"] .bp-map-place:last-child { --name: 3.15; }
 .bp-map-place button {
   --wide: 100%;
@@ -567,23 +514,25 @@
 .bp-map-place[data-side="under"] button { translate: -8px 4px; }
 .bp-map-place[data-side="over"] button { translate: -34% calc(-100% - 2px); }
 /* they come when the house stands, and leave before it lies down */
-.bp-map-place, .bp-map-you { opacity: 0; transition: opacity 0.18s; }
-.bp-map nav[data-on="true"] .bp-map-place, .bp-map-you[data-on="true"] { opacity: 1; transition: opacity 0.45s var(--late, 0s); }
-.bp-map-you { position: absolute; left: -40px; top: -40px; width: 80px; height: 80px; transform-origin: 40px 40px; overflow: visible; }
-/* the bird on the hood: its picture is 40 by 32 units of the floor plan, the script lays it on the car */
-.bp-map-bird { position: absolute; left: -20px; top: -16px; width: 40px; height: 32px; transform-origin: 20px 16px; overflow: visible; visibility: hidden; fill: var(--gold); fill-rule: evenodd; }
-.bp-map-you path { fill: var(--lamp); fill-opacity: 0.45; }
-.bp-map-you circle { fill: var(--lamp); stroke: var(--paper); stroke-width: 2px; }
+.bp-map-place { opacity: 0; transition: opacity 0.18s; }
+.bp-map nav[data-on="true"] .bp-map-place { opacity: 1; transition: opacity 0.45s var(--late, 0s); }
+/* the visitor: a pin where they stand, and what they look at */
+.bp-map-you { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; fill: var(--visitor); --visitor: #ff7a2e; }
+.bp-map-you:not([data-on="true"]) { opacity: 0; }
+.bp-map-you g { fill-opacity: 0.42; }
+.bp-map-you > path { stroke: var(--visitor); stroke-width: 3px; stroke-linecap: round; }
+.bp-map-you > circle { stroke: var(--paper); stroke-width: 2px; }
 
 @keyframes bp-in { from { opacity: 0; transform: translateY(28px); } }
 @keyframes bp-fade { from { opacity: 0; } }
 @keyframes bp-stretch { from { font-stretch: 70%; } }
 
-/* a phone on its side: no room under the plan, so the button stands beside it */
+/* a phone on its side: no room under the map, so the button stands beside it */
 @media (max-height: 560px) {
   .bp-close { left: auto; right: var(--edge); translate: none; }
-  .bp-plan[data-view="large"] { --w: calc(var(--vh) * 0.7); --x: 26vw; --y: calc(var(--vh) * 0.48); }
-  .bp-plan nav { left: calc(100% + 12px); top: 50%; translate: 0 -60%; justify-content: flex-start; width: 46vw; }
+  .bp-map-place:last-child { --name: 2.6; } /* the music stands beside it */
+  .bp-corner[data-view="large"] { --w: min(44vw, calc(var(--vh) * 1.2)); left: 3vw; top: calc(var(--vh) * 0.48 - var(--h) / 2); }
+  .bp-corner nav { left: calc(100% + 12px); top: 50%; translate: 0 -60%; justify-content: flex-start; width: 46vw; }
 }
 
 @media (max-width: 480px) {
@@ -637,10 +586,9 @@
 }
 @media (max-width: 700px), (max-aspect-ratio: 1), (max-height: 500px) {
   .bp { --instrument: 78px; --word: 13px; }
-  .bp-plan-name { left: 24%; font-stretch: 78%; } /* the longest one ends before the window does */
 }
 @media (prefers-reduced-motion: reduce) {
-  .bp *, .bp-plan { animation: none !important; transition-duration: 0.01s !important; }
+  .bp * { animation: none !important; transition-duration: 0.01s !important; }
 }
 @media (hover: none) {
   .bp-contact > a:hover { --wide: 84%; }

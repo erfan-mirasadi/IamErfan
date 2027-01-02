@@ -4,8 +4,9 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { track } from "@/lib/track";
-import { MAKET } from "../../blueprint/map/views.mjs";
-import { drawnIn, loadWire, Wire } from "./wire";
+import { clamp, inOut, inPicture, mix, mixPose, onLoading, smooth, viewNow } from "../../blueprint/map/pose";
+import SmallHouse from "../../blueprint/SmallHouse";
+import { loadWire, Wire } from "./wire";
 
 const FLIGHT = 1.55; // seconds from the corner to the front of the house
 const ARRIVAL = 1.7; // seconds the house takes from its corner to a stage
@@ -15,21 +16,9 @@ const DEEP = 0.017; // how strong the perspective is while the house stands
 const TILT = 0.52; // from how high one looks at it
 const SPAN = { wide: 45, high: 33 }; // meters the turning house needs on a stage
 
-const clamp = (v) => Math.min(Math.max(v, 0), 1);
-const mix = (a, b, t) => a + (b - a) * t;
-const smooth = (t) => t * t * (3 - 2 * t);
-const inOut = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 const bend = (a, b, c, t) => mix(mix(a, b, t), mix(b, c, t), t); // from a to c, on the way past b
 const wholeTurn = (yaw) => Math.round(yaw / (2 * Math.PI)) * 2 * Math.PI;
-const mixPose = (a, b, t) => Object.fromEntries(Object.keys(b).map((key) => [key, mix(a[key], b[key], t)]));
-
-/** The house standing as the miniature of the next page does (blueprint/loading). */
-function asMaket() {
-  const [w, h] = [window.innerWidth, window.innerHeight];
-  const { yaw, pitch, span, high, middle } = window.matchMedia("(max-aspect-ratio: 4 / 5)").matches ? MAKET.tall : MAKET.wide;
-  const scale = Math.min(w, h / high) / span;
-  return { x: w / 2 - middle[0] * scale, y: h / 2 + middle[1] * scale, scale, yaw, pitch, deep: 0, wide: 1 };
-}
+const FLAT = { deep: 0, wide: 1 }; // lines without perspective, as thin as they are: how the miniature stands
 
 let isFetched = false;
 /** Someone is about to go in: the first files of the house can already be on their way. */
@@ -45,13 +34,13 @@ function fetchAhead(files) {
 }
 
 /**
- * The way back into the 3D house. It is the small drawing from the corner of the house, on the same
- * spot. Under the pointer it lifts and turns, and a click turns it once and sets it down as the
+ * The way back into the 3D house. It is the miniature from the corner of the house, on the same spot. Under
+ * the pointer it is a wireframe that lifts and turns, and a click turns it once and sets it down as the
  * miniature the house starts with: the next page goes on with the same picture. A page can give the house
  * a stage (data-house-stage), there it stands large until one scrolls on.
  * Without scripts, or for visitors who like it calm, it is a link and nothing else.
  */
-export default function HouseButton({ plan, files }) {
+export default function HouseButton({ files }) {
   const link = useRef(null);
   const canvas = useRef(null);
   const landed = useRef(null);
@@ -67,7 +56,7 @@ export default function HouseButton({ plan, files }) {
       hover: 0,
       isNear: false,
       since: 0, // when the house began to stand up on this stage
-      cameFrom: "", // "house": the drawing was already in its corner, so it takes off from there
+      cameFrom: "", // "house": it was already in its corner, so it takes off from there
       turn: 0.62,
       lean: { x: 0, y: 0 }, // the pointer turns it a little
       pointer: { x: 0, y: 0 },
@@ -81,6 +70,7 @@ export default function HouseButton({ plan, files }) {
     };
     house.current = me;
 
+    const inCorner = () => ({ ...inPicture(link.current.getBoundingClientRect(), viewNow()), ...FLAT });
     const show = (pose, alpha, inFront) => {
       const { style } = canvas.current;
       if (alpha <= 0.002) {
@@ -98,13 +88,13 @@ export default function HouseButton({ plan, files }) {
       if (!me.wire || document.hidden) return;
       const dt = Math.min((now - me.before) / 1000, 0.05);
       me.before = now;
-      const corner = drawnIn(link.current.firstElementChild.getBoundingClientRect());
+      const corner = inCorner();
       // the same corner, but with the turns the house has made by now
       const cornerAt = (yaw) => ({ ...corner, yaw: corner.yaw + wholeTurn(yaw - corner.yaw) });
 
       if (me.leaving) {
         const t = clamp((now - me.leaving) / 1000 / FLIGHT);
-        const [a, z] = [me.from, asMaket()];
+        const [a, z] = [me.from, { ...onLoading(viewNow()), ...FLAT }];
         const e = inOut(t);
         const tall = Math.min(window.innerWidth / SPAN.wide, window.innerHeight / SPAN.high) * 1.12;
         show(
@@ -157,14 +147,14 @@ export default function HouseButton({ plan, files }) {
         } else drawn = clamp(old / DRAWING);
         pose = me.calm.matches ? standing : mixPose(standing, cornerAt(standing.yaw), smooth(away));
       }
-      let there = smooth(clamp((1 - away) * 5)); // how much of it is the turning house and not the drawing
+      let there = smooth(clamp((1 - away) * 5)); // how much of it is the turning house and not the picture
       if (me.hover && away === 1) {
         const up = smooth(me.hover);
         const { width } = link.current.getBoundingClientRect();
         pose = mixPose(cornerAt(me.turn), { x: corner.x - width * 0.1, y: corner.y - width * 0.1, scale: corner.scale * 1.12, yaw: me.turn, pitch: TILT, deep: DEEP, wide: 1 }, up);
         there = smooth(clamp(up * 4));
       }
-      link.current.style.setProperty("--plan", (1 - there).toFixed(3));
+      link.current.style.setProperty("--picture", (1 - there).toFixed(3));
       link.current.style.setProperty("--here", smooth(clamp(away * 2 - 1)).toFixed(3));
       show({ ...pose, drawn }, me.calm.matches ? 1 - away : there, away === 1);
       if (me.hover || isArriving || (me.stage && away < 1 && !me.calm.matches)) me.frame = requestAnimationFrame(tick);
@@ -181,7 +171,7 @@ export default function HouseButton({ plan, files }) {
           me.wire = new Wire(canvas.current, lines);
           me.wake();
         })
-        .catch(() => {})); // no lines: the drawing stays, and it is still a link
+        .catch(() => {})); // no lines: the picture stays, and it is still a link
 
     let to = "/"; // or a certain way into the house, like /#steps
     const enter = async () => {
@@ -196,9 +186,9 @@ export default function HouseButton({ plan, files }) {
         setTimeout(() => window.location.assign(to), me.calm.matches ? 60 : 420);
         return;
       }
-      me.from = canvas.current.style.visibility === "visible" ? me.pose : drawnIn(link.current.firstElementChild.getBoundingClientRect());
+      me.from = canvas.current.style.visibility === "visible" ? me.pose : inCorner();
       me.leaving = performance.now();
-      link.current.style.setProperty("--plan", 0);
+      link.current.style.setProperty("--picture", 0);
       me.wake();
     };
     const onClick = (e) => {
@@ -217,7 +207,7 @@ export default function HouseButton({ plan, files }) {
       me.leaving = 0;
       cover.current.dataset.on = "false";
       landed.current.style.opacity = 0;
-      link.current.style.setProperty("--plan", 1);
+      link.current.style.setProperty("--picture", 1);
       canvas.current.style.visibility = "hidden";
       me.wake();
     };
@@ -263,7 +253,7 @@ export default function HouseButton({ plan, files }) {
       const { origin, pathname } = new URL(document.referrer);
       isFromHouse = origin === window.location.origin && pathname === "/";
     } catch {}
-    // inside these pages the plan is in the corner too
+    // inside these pages it is in the corner too
     me.cameFrom = isFromHouse || me.wire ? "house" : "";
     if (me.stage) me.load();
     me.wake();
@@ -287,7 +277,7 @@ export default function HouseButton({ plan, files }) {
       </div>
       <a
         ref={link}
-        className="house"
+        className="corner house"
         href="/"
         data-house
         onPointerEnter={near(true)}
@@ -296,8 +286,8 @@ export default function HouseButton({ plan, files }) {
         onFocus={near(true)}
         onBlur={near(false)}
       >
-        {plan}
-        <span className="house-name">3D house</span>
+        <SmallHouse />
+        <span className="corner-name">3D house</span>
         <span className="sr-only">, back to the walk through the house</span>
       </a>
     </>

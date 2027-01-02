@@ -28,8 +28,9 @@ function progressAt(seconds, sizes) {
  * The house as a miniature in the dark. Its lamps go on one after the other while the real one arrives.
  * All of it is there with the first paint: two pictures and styles, nothing is drawn by a script. This
  * only says how far the downloads are, and then that the house can open.
+ * isTaken: there is a canvas (map/HouseMap.jsx) that goes on with the same picture then.
  */
-export default function Loading({ sizes, onDone }) {
+export default function Loading({ sizes, isTaken, onDone }) {
   const ref = useRef(null);
 
   useEffect(() => {
@@ -52,8 +53,10 @@ export default function Loading({ sizes, onDone }) {
       if (goal === 1) shown = Math.min(1, shown + dt * FINISH); // the house is there: what is missing in one go
       const percent = Math.round(shown * 100);
       if (percent !== written) current.style.setProperty("--percent", (written = percent));
-      if (shown === 1) timer = setTimeout(onDone, STAY);
-      else frame = requestAnimationFrame(tick);
+      if (shown === 1) {
+        current.dataset.done = true;
+        timer = setTimeout(onDone, STAY);
+      } else frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => {
@@ -63,7 +66,7 @@ export default function Loading({ sizes, onDone }) {
   }, [sizes, onDone]);
 
   return (
-    <div ref={ref} className="loading" aria-hidden="true">
+    <div ref={ref} className="loading" data-taken={isTaken} aria-hidden="true">
       <div className="maket">
         {Array.from({ length: LAMPS + 1 }, (_, i) => (
           <i key={i} />
