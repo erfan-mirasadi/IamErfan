@@ -60,24 +60,17 @@
   top: calc(var(--edge) - 6px);
   right: calc(var(--edge) + 10px);
   width: var(--instrument);
+  height: 58px; /* of the music, the clock is bigger around the same middle */
   display: flex;
   justify-content: center;
+  align-items: center;
   animation: bp-in 0.7s 0.2s var(--ease) both;
   transition: opacity 0.4s, visibility 0.4s;
 }
 .bp-head[data-away="true"] { opacity: 0; visibility: hidden; }
 .bp-light { position: relative; padding: 0; border: 0; border-radius: 50%; background: none; }
-.bp-light canvas { position: relative; display: block; width: 58px; height: 58px; }
-/* no face and no edge: only a shade that fades out, so the light reads on a bright wall */
-.bp-light::before {
-  content: "";
-  position: absolute;
-  inset: -14px;
-  background: var(--paper);
-  mask: radial-gradient(closest-side, rgb(0 0 0 / 0.92) 30%, rgb(0 0 0 / 0.84) 46%, rgb(0 0 0 / 0.64) 60%, rgb(0 0 0 / 0.36) 74%, rgb(0 0 0 / 0.12) 88%, transparent);
-  transition: background 0.8s;
-}
-.bp-light[data-dark="true"]::before { background: #161518; }
+.bp-light canvas { position: relative; display: block; width: 78px; height: 78px; }
+.bp-music .bp-light canvas { width: 58px; height: 58px; }
 /* the music: the same instrument on the other side */
 .bp-music { right: auto; left: calc(var(--edge) + 10px); z-index: 1; }
 

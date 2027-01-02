@@ -4,8 +4,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { daylight, getMode, getServerMode, subscribe, toggleMode } from "../portfolio3d/daylight/daylight";
 import { drawDial } from "./dial";
 
-const SIZE = 58; // of the canvas, with room for the glow
-const RADIUS = 25;
+const SIZE = 78; // of the canvas, with room for the glow
+const RADIUS = 34;
 const other = (mode) => (mode === "night" ? "day" : "night");
 
 /**
@@ -13,7 +13,7 @@ const other = (mode) => (mode === "night" ? "day" : "night");
  * pointer it runs twelve hours ahead, its sun turns into the moon (or back) and the house already
  * leans to that light: that is what a click does.
  */
-export default function DayNight({ outside }) {
+export default function DayNight() {
   const mode = useSyncExternalStore(subscribe, getMode, getServerMode);
   const [ahead, setAhead] = useState(false); // shows what a click would do
   const shown = ahead ? other(mode) : mode;
@@ -68,7 +68,6 @@ export default function DayNight({ outside }) {
       type="button"
       className="bp-light"
       data-ui
-      data-dark={mode === "night" && !outside}
       role="switch"
       aria-checked={mode === "night"}
       aria-label="Night in the house"

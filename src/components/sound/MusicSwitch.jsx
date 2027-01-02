@@ -1,18 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { PAPER } from "../blueprint/colors";
 import { daylight } from "../portfolio3d/daylight/daylight";
 import { getMusic, heard, subscribeMusic, toggleMusic, waitForClick } from "./sound";
 
-const SIZE = 58; // of the canvas, the same as the clock on the other side
+const SIZE = 58; // of the canvas
 const RADIUS = 21;
 const TAU = Math.PI * 2;
 const DAY = [255, 233, 196]; // warm by day, cool by night, like the clock
 const NIGHT = [216, 227, 255];
 const SILENT = { playing: false };
 
-/** on: 0..1, how much the music plays. At 0 the ring lies still and a line crosses the note. */
-function drawNote(ctx, on, night, time) {
+/** on: 0..1, how much the music plays. At 0 the ring lies still and a line crosses the note. face: what fills the ring */
+function drawNote(ctx, on, night, time, face) {
   const light = DAY.map((c, i) => Math.round(c + (NIGHT[i] - c) * night)).join(" ");
   const ink = (alpha) => `rgb(${light} / ${alpha})`;
   ctx.clearRect(0, 0, SIZE, SIZE);
@@ -33,6 +34,10 @@ function drawNote(ctx, on, night, time) {
     ctx.lineTo(Math.cos(turn) * r, Math.sin(turn) * r);
   }
   ctx.closePath();
+  ctx.fillStyle = face;
+  ctx.globalAlpha = 0.9;
+  ctx.fill();
+  ctx.globalAlpha = 1;
   ctx.shadowColor = ink(0.9);
   ctx.shadowBlur = 5 * on * ctx.getTransform().a;
   ctx.strokeStyle = ink(0.4 + 0.6 * on);
@@ -115,14 +120,14 @@ export default function MusicSwitch({ dark }) {
       shown = look;
       if (canvas.width !== Math.round(SIZE * scale)) canvas.width = canvas.height = Math.round(SIZE * scale);
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
-      drawNote(ctx, on, daylight.night, now / 1000);
+      drawNote(ctx, on, daylight.night, now / 1000, dark && daylight.night > 0.5 ? "#161518" : PAPER);
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [dark]);
 
   return (
-    <button type="button" className="bp-light" data-ui data-music data-dark={dark && daylight.night > 0.5} role="switch" aria-checked={playing} aria-label="Music" onClick={toggleMusic}>
+    <button type="button" className="bp-light" data-ui data-music role="switch" aria-checked={playing} aria-label="Music" onClick={toggleMusic}>
       <canvas ref={canvasRef} width={SIZE} height={SIZE} aria-hidden="true" />
     </button>
   );

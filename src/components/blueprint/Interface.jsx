@@ -320,12 +320,12 @@ export default function Interface({ drawing, activeStep, ready, failed, sizes })
       <div className="bp-cover" aria-hidden="true" />
       {!loading && (
         <div className="bp-head" data-away={Boolean(open || map)}>
-          <DayNight outside={activeStep === "intro"} />
+          <DayNight />
         </div>
       )}
       {!loading && (
         <div className="bp-head bp-music">
-          <MusicSwitch dark={!open && !map} />
+          <MusicSwitch dark={!open && !map && activeStep !== "intro"} />
         </div>
       )}
       {(ui.stuck || failed) && (
