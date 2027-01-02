@@ -10,7 +10,7 @@ const SAG = 0.2; // how far a string hangs down in the middle of a span
 const BULB_SPACING = 0.32;
 const BULB_RADIUS = 0.042;
 const WIRE_SEGMENTS = 12; // per span
-const GLOW = 4; // emissive intensity at night: warm glow, not blown-out white
+const GLOW = 1.7; // emissive intensity at night
 const SWAY = 0.035; // meters at the middle of a span
 const PUSH = { far: 0.3, seconds: 9 }; // the same after somebody touched them
 
@@ -24,7 +24,7 @@ export function bulbMaterial() {
     color: "#c4a486",
     roughness: 0.25,
     metalness: 0,
-    emissive: "#ffb257",
+    emissive: "#ffdcb4",
     emissiveIntensity: 0,
   });
   material.onBeforeCompile = (shader) => addLayers(shader);

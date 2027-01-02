@@ -78,10 +78,10 @@ const fragmentShader = /* glsl */ `
     float edge = min( ground.x - ${DECK.right.toFixed(2)}, ground.z - ${TERRACE_FRONT.toFixed(2)} );
     float open = 0.25 + 0.75 * smoothstep( - 0.2, 2.6, edge );
     float net = caustics( mod( ground.xz * 2.4, 6.2831853 ) - 250.0, time * 0.45 );
-    vec3 light = uSkyLight * 2.0 * open + uSunLight * 0.2 * open * ( 0.35 + 3.4 * net );
+    vec3 light = uSkyLight * mix( 2.0, 0.7, uFacadeNight ) * open + uSunLight * mix( 0.2, 0.014, uFacadeNight ) * open * ( 0.35 + 3.4 * net );
     // at night lamps in its walls, every few steps along the edge
     float lamp = exp( - max( edge, 0.0 ) * 0.32 ) * ( 0.75 + 0.25 * cos( ( edge == ground.x - ${DECK.right.toFixed(2)} ? ground.z : ground.x ) * 1.26 ) );
-    light += vec3( 0.36, 0.86, 1.0 ) * uFacadeNight * ( 0.55 + 1.7 * lamp ) * ( 0.7 + 0.8 * net );
+    light += vec3( 0.055, 0.068, 0.08 ) * uFacadeNight * ( 0.55 + 1.7 * lamp ) * ( 0.25 + 6.0 * net );
     vec3 water = vec3( 0.28, 0.72, 0.80 );
     color = color * light * pow( water, vec3( t * 0.22 ) ) + water * light * 0.012;
 
@@ -107,7 +107,7 @@ const fragmentShader = /* glsl */ `
     color = color * ( 1.0 + 0.8 * ring ) + ( uSkyLight * 0.3 + vec3( 0.05, 0.12, 0.14 ) * uFacadeNight ) * pow2( max( ring, 0.0 ) );
     // and the string lights along the edge, broken into flakes
     float beads = exp( - pow2( ( vPlace.x - ${(DECK.right + 1.1).toFixed(2)} + wave.x * 0.16 ) * 1.7 ) ) * smoothstep( 0.35, 1.0, sin( vPlace.z * 9.0 + wave.y * 2.2 ) );
-    color += vec3( 1.0, 0.56, 0.2 ) * beads * shine * 1.3 * uFacadeNight * step( ${TERRACE_FRONT.toFixed(2)}, vPlace.z );
+    color += vec3( 1.0, 0.78, 0.55 ) * beads * shine * 0.07 * uFacadeNight * step( ${TERRACE_FRONT.toFixed(2)}, vPlace.z );
     gl_FragColor = vec4( color, 1.0 );
   }
 `;

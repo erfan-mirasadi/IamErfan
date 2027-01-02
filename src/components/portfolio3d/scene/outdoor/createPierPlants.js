@@ -22,7 +22,7 @@ const LEAF_COLORS = /* glsl */ `
   float young = 0.5 + 0.5 * sin( vHousePlace.x * 3.1 + vGrown.y * 40.0 ) * sin( vHousePlace.y * 3.7 + vHousePlace.z * 2.3 );
   young = 0.55 * young + 0.45 * vGrown.y;
   vec3 leaf = mix( vec3( 0.52, 0.6, 0.45 ), vec3( 3.1, 1.85, 0.45 ), young * young ) * mix( 0.5, 1.1, smoothstep( 0.25, 0.9, vGrown.x ) );
-  diffuseColor.rgb *= mix( leaf, vec3( 1.0 ), uYardNight );
+  diffuseColor.rgb = byMoon( diffuseColor.rgb * mix( leaf, vec3( 1.0 ), uYardNight ) );
 `;
 
 export function windyLeaves(material) {

@@ -8,7 +8,8 @@ const BOUGHS = 17;
 export function createCanopy() {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = SIZE;
-  const context = canvas.getContext("2d");
+  // by the processor: the graphics card would first have to make a shader for it, behind all those of the house
+  const context = canvas.getContext("2d", { willReadFrequently: true });
   context.fillStyle = "#fff";
   context.fillRect(0, 0, SIZE, SIZE);
   context.fillStyle = context.strokeStyle = "#000";

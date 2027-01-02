@@ -74,7 +74,7 @@ export default function HouseScene({ blueprint }) {
     bloom.intensity = at(LOOK.bloom, night, yard);
     setRooms({
       surface: LOOK.surface,
-      depth: at(LOOK.depth, night),
+      depth: at(LOOK.depth, night, yard),
       strips: tinted("strips", [1, 1, 1], night),
       halo: tinted("halo", [1, 1, 1], night, yard),
     });

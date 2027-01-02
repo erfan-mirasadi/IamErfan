@@ -23,9 +23,17 @@ export const INNER_LAMP = 0.35;
 export const inBeam = /* glsl */ `
   float inBeam( vec3 way ) { return 1.0 - smoothstep( 0.12, 0.42, abs( way.x ) / max( way.z, 1e-3 ) ); }
 `;
-// where the hood mirrors the sun to whoever stands in front of the car: right beside the ridge in its middle, between
-// the tail of the bird and the front edge, in meters. way: the paint would have to look there to do it, in the house
-export const GLINT = { at: [0.75, 0.76, -0.05], way: [-0.313, 0.279, 0.908] };
+// The opening view of the car was photographed once (scripts/pontiac/picture.py), and by day that photograph lies on its
+// paint and its windshield. eye: where it was taken from, in the house. look: the axes of that camera, one row per axis of
+// the house. frame: its left and lower edge, its width and its height, one unit in front of the eye
+export const PICTURE = {
+  eye: [-6.8553, 1.6213, 32.0914],
+  look: [0.99823, 0.0057, -0.05919, 0, 0.9954, 0.09585, 0.05946, -0.09568, 0.99363],
+  frame: [-0.83248, -0.2617, 0.77271, 0.41989],
+};
+// The same file shows a wheel on its right, straight from the side (scripts/pontiac/wheels.mjs). In parts of its width:
+// how much belongs to the car, where the wheel begins. around: how far it goes, in radii of the tire
+export const WHEEL = { car: 1060 / 1652, from: 1076 / 1652, around: 1.02 };
 // the tires in meters: how far out their middle is, radius, half their width, how far behind the front ones
 // the rear ones are (scripts/pontiac/model.py). The rear ones are a little taller than the front ones
 export const TIRE = { side: 0.7855, radius: 0.3545, half: 0.1385, rear: 2.7605 };

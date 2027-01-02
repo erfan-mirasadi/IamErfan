@@ -9,7 +9,7 @@
  * Writes public/models/pontiac.{json,bin}, public/textures/pontiac-{gold,lamps}.webp and
  * src/components/portfolio3d/scene/car/pontiac.data.json
  *
- * With --wheels the work dir only holds the wheels (wheels.py): they replace those of the car that is
+ * With --wheels the work dir only holds the wheels (wheels.mjs): they replace those of the car that is
  * in the repo already, everything else on it stays as it is. With --model it holds the body an artist
  * built (model.py): its paint brings a picture of its seams and soft shadows along (body.png) and stays
  * as it is. Of the car in the repo the cabin stays, the artist's is empty, and the picture of the headlights.
@@ -134,8 +134,8 @@ const io = new NodeIO().registerExtensions([KHRDracoMeshCompression]).registerDe
 });
 
 // ---------- the finished car: without its wheels, or only its cabin ----------
-// everything that is this near to an axle and stands outside
-const WHEEL = { axle: 299, reach: 368, from: 430, kinds: [1, 2, 3, 4, 5, 6, 7, 8] };
+// the metal that is this near to an axle and stands outside, on the side one sees. Its tires stay
+const WHEEL = { front: [0, 307.5], rear: [-2760.5, 312.5], reach: 240, from: -430, kinds: [2, 4, 5] };
 const CABIN = 10;
 if (onlyWheels || onlyModel) {
   const json = JSON.parse(readFileSync(join(repo, "public/models/pontiac.json")));
@@ -151,8 +151,8 @@ if (onlyWheels || onlyModel) {
     const leaves = Array.from({ length: position.length / 3 }, (_, v) => {
       if (onlyModel) return kind(v) !== CABIN;
       const [x, y, z] = position.subarray(v * 3, v * 3 + 3);
-      const far = Math.hypot(x > -1400 ? x : x + 2748, y - WHEEL.axle);
-      return far < WHEEL.reach && Math.abs(z) > WHEEL.from && WHEEL.kinds.includes(kind(v));
+      const axle = x > -1400 ? WHEEL.front : WHEEL.rear;
+      return Math.hypot(x - axle[0], y - axle[1]) < WHEEL.reach && z < WHEEL.from && WHEEL.kinds.includes(kind(v));
     });
     const index = [];
     const gone = {};

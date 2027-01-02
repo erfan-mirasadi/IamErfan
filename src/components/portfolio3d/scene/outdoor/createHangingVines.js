@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { facadeUniforms, VINE_SHADE, WALL_Z } from "../../daylight/facade";
 import { inYardLight, OUTSIDE_SUN } from "../../daylight/yardLight";
 import { addLayers } from "../layers";
+import { leafMatrix, random } from "./leaf";
+import { growBoughs } from "./treeBoughs";
 
 // Ivy that spills over the roof edges of the house front. Every leaf is a real one: a small
 // folded shape with five lobes that hangs from a stem by its stalk, turned to the light like
@@ -130,7 +132,7 @@ const FRAGMENT_COLOR = /* glsl */ `
     float away = min( side, abs( dot( vec2( side, vBlade.y ), vec2( toLobe.y, - toLobe.x ) ) ) );
     float thin = max( fwidth( vBlade.x ), fwidth( vBlade.y ) );
     float vein = ( 1.0 - smoothstep( 0.012, 0.03 + thin, away ) ) * clamp( 0.05 / ( thin + 0.02 ), 0.0, 1.0 );
-    diffuseColor.rgb *= mix( 0.86 + 0.3 * side, 1.75, vein * 0.5 );
+    diffuseColor.rgb = byMoon( diffuseColor.rgb * mix( 0.86 + 0.3 * side, 1.75, vein * 0.5 ) );
   }
 `;
 const FRAGMENT_SKY = /* glsl */ `
@@ -173,15 +175,6 @@ export function ivyMaterial() {
 }
 
 // ---------- how it grows ----------
-// small seeded random, the same plants on every visit
-function random(seed) {
-  let state = seed;
-  return (min = 0, max = 1) => {
-    state = (state * 16807) % 2147483647;
-    return min + ((state - 1) / 2147483646) * (max - min);
-  };
-}
-
 const UP = new THREE.Vector3(0, 1, 0);
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -193,13 +186,7 @@ function grow() {
   const dry = new THREE.Color(0.19, 0.14, 0.045);
   const bark = new THREE.Color(0.06, 0.042, 0.026);
 
-  const add = (at, tip, face, long, wide, color, strand) => {
-    const y = tip.clone().normalize();
-    const z = face.clone().addScaledVector(y, -face.dot(y)).normalize();
-    const x = y.clone().cross(z);
-    const matrix = new THREE.Matrix4().makeBasis(x.multiplyScalar(wide), y.multiplyScalar(long), z.multiplyScalar(long));
-    parts.push({ matrix: matrix.setPosition(at), color, ...strand });
-  };
+  const add = (at, tip, face, long, wide, color, strand) => parts.push({ matrix: leafMatrix(at, tip, face, long, wide), color, ...strand });
 
   // age: 0 an old leaf at the edge .. 1 the newest at the tip
   const addLeaf = (node, out, age, strand, lift = 0) => {
@@ -302,7 +289,8 @@ function shadowOnWall(parts) {
   const canvas = document.createElement("canvas");
   canvas.width = pixels;
   canvas.height = Math.round((pixels * height) / width);
-  const context = canvas.getContext("2d");
+  // by the processor: the graphics card would first have to make a shader for it, behind all those of the house
+  const context = canvas.getContext("2d", { willReadFrequently: true });
   context.fillStyle = "#000";
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.fillStyle = "#fff";
@@ -327,7 +315,8 @@ function shadowOnWall(parts) {
 }
 
 export function createHangingVines() {
-  const parts = grow();
+  const ivy = grow();
+  const parts = [...ivy, ...growBoughs()]; // the tree is made of the same leaves
   const sun = openTo(OUTSIDE_SUN, parts, 0.55);
   const sky = openTo(v(0, 0.55, 0.83).normalize(), parts, 0.72);
 
@@ -347,7 +336,7 @@ export function createHangingVines() {
   mesh.computeBoundingSphere();
   mesh.boundingSphere.radius += 0.2; // room for the sway
 
-  const shade = shadowOnWall(parts);
+  const shade = shadowOnWall(ivy);
   facadeUniforms.uVineShade.value = shade;
 
   return {

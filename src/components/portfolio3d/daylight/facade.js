@@ -12,12 +12,14 @@ import { yardHead, yardUniforms } from "./yardLight";
 // holes that get smaller toward the end of each ray, a portal of dark bronze turned on a lathe
 // and a floor of narrow wet stones. At night the light behind the metal comes through: an
 // eclipse. One program for all of it. The sun comes through the palms of the terrace and the
-// ivy on the roof edge: their shadows move over the wall.
+// ivy on the roof edge: their shadows lie on the wall.
 
 const PORTAL = [-3.77, 1.91]; // middle of the round window (house coordinates)
 export const WALL_Z = 12.1; // front of the wall
 // the piece of wall that uVineShade covers, see outdoor/createHangingVines.js
 export const VINE_SHADE = { x: -4.2, y: 1.4, width: 13, height: 4.9, pixels: 1024 };
+// and the one that uWallLight covers (scripts/pontiac/wall.py)
+const WALL_LIGHT = { x: -21.4, y: 0.6, width: 13.5, height: 4.46 };
 
 const POTS = PLANTERS.map(({ x, z, pot: [width] }) => `vec3( ${[x, z, width].map((n) => n.toFixed(2)).join(", ")} )`);
 
@@ -25,6 +27,7 @@ export const facadeUniforms = {
   uBoardMap: { value: null }, // red/green: slope, blue: tone. Eight boards on top of each other
   uDetailMap: { value: null }, // grain of all big surfaces, see bakedLight.js
   uVineShade: { value: null }, // shadow of the ivy
+  uWallLight: { value: null }, // the sun through the tree on the left of the wall, and below it the moon, taken from two pictures
   uCanopy: { value: null }, // the tree over the yard, see outdoor/createCanopy.js
   uFacadeTime: { value: 0 },
   uFacadeNight: { value: 0 },
@@ -48,6 +51,7 @@ export const facadeUniforms = {
 export const facadeHead = /* glsl */ `
   uniform sampler2D uBoardMap;
   uniform sampler2D uVineShade;
+  uniform sampler2D uWallLight;
   uniform sampler2D uCanopy;
   uniform float uFacadeTime;
   uniform float uFacadeNight;
@@ -166,9 +170,11 @@ export const facadeHead = /* glsl */ `
   vec3 lightBehind( float r, float sheet ) {
     float far = r - RIM;
     float breath = 0.86 + 0.14 * sin( r * 2.1 - uFacadeTime * 0.55 + sheet * 1.7 ); // slow waves run outward
-    vec3 color = mix( uHaloColor, vec3( 1.0, 0.24, 0.05 ), smoothstep( 0.2, 3.0, far ) );
+    vec3 color = mix( uHaloColor, mix( vec3( 1.0, 0.24, 0.05 ), vec3( 0.9, 0.76, 0.62 ), uFacadeNight ), smoothstep( 0.2, 3.0, far ) );
     float dark = max( uFacadeNight, uFacadeSketch * 0.7 );
-    float light = 0.24 + 1.5 * exp( - far * 0.8 );
+    // at night a little is enough. A second row of lamps stands behind the long sheets, no two of them as bright
+    float second = far > 0.86 ? exp( ( 0.86 - far ) * 1.5 ) * mix( 0.15, 0.75, hash1( vec2( sheet, 9.0 ) ) ) : 0.0;
+    float light = mix( 0.24 + 1.5 * exp( - far * 0.8 ), 0.03 + 0.62 * exp( - far * 1.9 ) + second, uFacadeNight );
     if ( uMusic > 0.0 ) {
       // music: every ray is one voice, the bass at the bottom, the cymbals on top, the same on
       // both sides. The louder it is, the further its light runs out from the portal
@@ -199,7 +205,7 @@ export const facadeHead = /* glsl */ `
 
   float facadeSun = 0.0; // how much sun gets here past the leaves and the portal
   // the low sun glances over the wall, a little weaker towards the sea
-  float wallSun( vec2 at ) { return yardSun( vec3( at, WALL_Z ) ); }
+  float wallSun( vec2 at ) { return yardSun( vec3( at, WALL_Z ) ) * ( 1.0 - uFacadeNight ); }
   // the corner where the wall meets the floor sees less of the sky, and the last hand's breadth nearly none
   float skyOnFloor( vec3 p ) {
     float d = max( p.z - ( p.x > 1.25 ? 10.84 : WALL_Z ), 0.0 );
@@ -233,7 +239,7 @@ export const facadeHead = /* glsl */ `
   }
   // In the shade of the house next door a tall tree lets a few beams through: soft spots of warm light
   // that stand still on the floor and on the car, long ones, because the sun is low. They end a step
-  // before the wall: it keeps its plain shade
+  // before the wall: it has its own, see leafLight
   // soft: how many meters of it are seen as one spot, in the bent chrome of the car many. Then it is only a bit of light
   #define LEAF_GAPS 1.0
   float dappledSun( vec3 p, float soft ) {
@@ -246,19 +252,28 @@ export const facadeHead = /* glsl */ `
     if ( soft < 0.6 ) gaps = mix( gaps, smoothstep( 0.72, 0.94, 0.65 * textureLod( uCanopy, at / 14.0 + vec2( 0.75, 0.66 ), 4.0 ).r + 0.35 * textureLod( uCanopy, at / 4.0 + 0.3, 3.0 ).r ), smoothstep( 0.6, 0.1, soft ) );
     return max( open, LEAF_GAPS * gaps * smoothstep( WALL_Z + 0.2, WALL_Z + 1.6, p.z ) * ( 1.0 - uFacadeNight ) );
   }
-  // palm leaves between the sun and the terrace, moving in the wind. The wall stays clear of them
+  // what comes through the tree on the left of the wall. hour: 0 = the sun, 1 = the moon
+  float throughTree( vec2 p, float hour ) {
+    vec2 at = ( p - vec2( ${WALL_LIGHT.x.toFixed(2)}, ${WALL_LIGHT.y.toFixed(2)} ) ) / vec2( ${WALL_LIGHT.width.toFixed(2)}, ${WALL_LIGHT.height.toFixed(2)} );
+    return textureLod( uWallLight, vec2( at.x, ( clamp( at.y, 0.0015, 0.9985 ) + 1.0 - hour ) * 0.5 ), 0.0 ).r;
+  }
+  // palm leaves between the sun and the terrace. The wall stays clear of them
   float leafLight( vec3 p ) {
+    bool onWall = p.z < WALL_Z + 0.2;
+    float moon = onWall && uFacadeNight > 0.0 ? 3.6 * throughTree( p.xy, 1.0 ) : 0.0; // a long exposure: on the leaves it would be too much
+    if ( onWall ) moon += 0.24 * smoothstep( - 2.5, 2.5, p.x ); // behind the palms nothing stands in its way, it only has to go through a thin cloud
+    if ( onWall && uFacadeNight > 0.99 ) return moon;
     vec2 at = alongSun( p, WALL_Z );
     float light = dappledSun( p, 0.0 );
-    if ( light < 0.01 ) return 0.0;
+    if ( onWall && p.x < - 8.0 ) light = mix( light, throughTree( p.xy, 0.0 ), smoothstep( - 8.0, - 9.0, p.x ) );
+    if ( light + moon < 0.01 ) return 0.0;
     light *= palmSun( p );
     if ( p.z < WALL_Z + 0.11 ) light *= smoothstep( 5.1, 5.0, p.y ); // the shadow of the roof edge
     vec2 ivy = ( at - vec2( ${VINE_SHADE.x.toFixed(2)}, ${VINE_SHADE.y.toFixed(2)} ) ) / vec2( ${VINE_SHADE.width.toFixed(2)}, ${VINE_SHADE.height.toFixed(2)} );
     if ( ivy.x > 0.0 && ivy.y > 0.0 && ivy.x < 1.0 && ivy.y < 1.0 ) {
-      ivy.x += sin( uFacadeTime * 1.25 + at.x * 2.0 + at.y ) * 0.0016 * ( 1.0 - ivy.y );
       light *= 1.0 - 0.9 * textureLod( uVineShade, ivy, 0.8 ).r;
     }
-    return light;
+    return onWall ? mix( light, moon, uFacadeNight ) : light;
   }
 
   #define SUN_ON_FLOOR( p, soft ) dappledSun( p, soft )
@@ -392,20 +407,25 @@ export const facadeSurface = /* glsl */ `
         float melt = smoothstep( 0.25, 0.6, pixel / PITCH );
         open = mix( open, mean, melt );
         through = min( open, mix( through, mean * 0.8, melt ) );
+        // the sheets are screwed to a frame: at night it is what stands dark between them
+        float frame = mix( 1.0, smoothstep( 0.03, 0.085, s.joint ), uFacadeNight );
+        open *= frame;
+        through *= frame;
 
-        diffuseColor.rgb *= ( 1.0 - 0.92 * joint ) * mix( 1.0, 0.45, open ) * ( 1.0 - 0.93 * through );
+        diffuseColor.rgb *= ( 1.0 - mix( 0.92, 0.35, uFacadeNight ) * joint ) * mix( 1.0, 0.45, open ) * ( 1.0 - 0.93 * through );
         metalnessFactor *= 1.0 - open;
         roughnessFactor = mix( roughnessFactor, 0.8, open );
         facadeSheet = 1.0 - open;
-        float shows = through + 0.30 * ( open - through ) + joint * 0.5 * uFacadeNight;
+        float shows = through + 0.30 * ( open - through );
         if ( shows > 0.001 ) {
           float hot = 0.45 + 1.1 * smoothstep( 0.2, 0.85, grainAt( vec2( s.angle * 0.182, r * 0.117 ), 0.13, pixel ).z * 0.5 + 0.5 );
+          hot *= mix( 1.0, 0.45 + 0.75 * smoothstep( 0.05, 0.28, s.joint ), uFacadeNight );
           facadeGlow = lightBehind( r, s.number ) * hot * shows;
         }
       }
       slope = top ? vec3( bump.x, 0.0, bump.y ) : ( side ? vec3( 0.0, bump.y, bump.x ) : vec3( bump, 0.0 ) );
       // the light behind the bronze
-      if ( front ) facadeGlow += HALO * 14.0 * ( 1.0 - smoothstep( 0.012, 0.012 + max( 0.01, pixel ), abs( r - RIM - 0.012 ) ) );
+      if ( front ) facadeGlow += HALO * mix( vec3( 14.0 ), vec3( 7.5, 5.8, 4.2 ), uFacadeNight ) * ( 1.0 - smoothstep( 0.012, 0.012 + max( 0.01, pixel ), abs( r - RIM - 0.012 ) ) );
     }
     normal = normalize( normal + ( viewMatrix * vec4( slope, 0.0 ) ).xyz );
     vec3 bumpy = inverseTransformDirection( normal, viewMatrix );
@@ -452,7 +472,7 @@ export const facadeMirror = /* glsl */ `
         Sheet s = sheetAt( hit.xy );
         wall += lightBehind( r, s.number ) * 0.5 * s.ray * s.ray;
       }
-      vec3 room = mix( vec3( 2.6, 1.4, 0.68 ), vec3( 0.5, 0.29, 0.14 ), uFacadeNight );
+      vec3 room = mix( vec3( 2.6, 1.4, 0.68 ), vec3( 0.46, 0.33, 0.22 ), uFacadeNight );
       float pane = mix( 0.8, 1.25, uFacadeNight ); // by day only the lamps in the middle of the room are that bright
       vec3 portal = mix( room, uBronzeColor * 0.35, smoothstep( pane - soft, pane + soft, r ) );
       wall = mix( portal, wall, smoothstep( RIM - soft, RIM + soft, r ) );
@@ -498,7 +518,9 @@ export const facadeMirror = /* glsl */ `
     if ( facadeSheet > 0.0 ) seen = mix( vec3( luminance( seen ) ), seen, 0.45 ) * mix( 0.8, 0.5, uFacadeNight );
     if ( facadeMetal > 0.0 ) {
       // the sky behind the visitor is deep orange: metal only keeps a hint of it
-      seen = mix( vec3( luminance( seen ) ), seen, 0.25 ) * mix( vec3( 1.0 ), vec3( 0.16, 0.2, 0.34 ), uFacadeNight );
+      seen = mix( vec3( luminance( seen ) ), seen, 0.25 ) * mix( vec3( 1.0 ), vec3( 0.3, 0.33, 0.42 ), uFacadeNight );
+      // and a little of the lights over the water, in every step of the rim
+      if ( uFacadeNight > 0.0 ) seen += vec3( 0.50, 0.46, 0.43 ) * uFacadeNight * pow4( saturate( dot( vec3( abs( toMirror.x ), toMirror.yz ), vec3( 0.7, - 0.2, 0.685 ) ) ) );
       // turned metal throws the light back in two wedges
       vec3 sun = ( viewMatrix * vec4( OUTSIDE_SUN, 0.0 ) ).xyz;
       float across = dot( groove, normalize( sun + geometryViewDir ) );

@@ -43,8 +43,11 @@ export function createCar(house, car, sky) {
   shape.frustumCulled = false;
   group.add(shape);
   const flare = createFlare();
+  flare.visible = false; // until the lights are on
   group.add(flare);
   carUniforms.uGold.value = car.gold;
+  carUniforms.uPicture.value = car.picture;
+  facadeUniforms.uWallLight.value = car.wallLight;
   carUniforms.uLamps.value = car.lamps;
   carUniforms.uCarBody.value = car.body;
   carUniforms.uCarShade.value = car.shade;
@@ -55,7 +58,7 @@ export function createCar(house, car, sky) {
   return {
     object: group,
     update(eye, night) {
-      const { uSunLight, uSkyLight, uCarLights, uGlint, uHouseOrigin } = carUniforms;
+      const { uSunLight, uSkyLight, uCarLights, uHouseOrigin } = carUniforms;
       // not before now: the house gets its place after the car is built
       uHouseOrigin.value.setFromMatrixPosition(house.matrixWorld);
       uSunLight.value.setRGB(...at(LOOK.outdoors.sun, night));
@@ -66,8 +69,7 @@ export function createCar(house, car, sky) {
       carUniforms.uEye.value.copy(eye);
       // they come on when it gets dark, not all at once like the sky
       uCarLights.value = flashed(Math.min(Math.max((night - 0.35) / 0.4, 0), 1));
-      uGlint.value = Math.max(1 - night * 2, 0) * (1 - facadeUniforms.uFacadeSketch.value); // a drawing has no sun
-      flare.visible = uCarLights.value > 0 || uGlint.value > 0;
+      flare.visible = uCarLights.value > 0;
     },
     dispose() {
       Object.values(materials).forEach((material) => material.dispose());
