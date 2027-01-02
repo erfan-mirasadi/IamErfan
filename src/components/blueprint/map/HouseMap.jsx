@@ -42,8 +42,8 @@ function isIn(corners, x, y) {
 
 /**
  * The miniature of the loading screen, for the rest of the visit. It shrinks into the corner and turns into a
- * wireframe on the way. Every place one walks to turns real in it, and in the end all of it is. Opened it is the
- * map: every place has its name, lights up under the pointer, and a click walks there.
+ * wireframe on the way. There it is of glass, and every place one walks to goes on in it like neon. Under the
+ * pointer it has its colours. Opened it is the map: every place has its name, lights up, and a click walks there.
  * It draws only while something changes, and in its corner the canvas is as small as the house.
  * stage: "wait" (the house loads), "shrink", "corner", "map" or "leave" (to the other pages: there it stands in
  * the same corner as a picture, all of it real).
@@ -77,6 +77,7 @@ export default function HouseMap({ look, stage, isAway, step, onGo, onUncover, o
       over: -1, // the place under the pointer
       light: [0, 0, -1],
       lift: 0,
+      quiet: 0,
       isNear: false, // the pointer is on the corner
       lean: { x: 0, y: 0 },
       pointer: { x: 0, y: 0 },
@@ -175,6 +176,7 @@ export default function HouseMap({ look, stage, isAway, step, onGo, onUncover, o
         yard: me.yard,
         drained: me.drained,
         ground: flight?.isFirst ? 1 - smooth(clamp((flight.gone - 0.1) / 0.5)) : 0,
+        quiet: me.quiet,
         lit: me.light,
       });
       stand(pose, few);
@@ -212,6 +214,7 @@ export default function HouseMap({ look, stage, isAway, step, onGo, onUncover, o
       me.far = Math.max(me.far, me.at);
       if (Math.abs(look.camera.yaw - me.yaw) > 0.004) change("yaw", look.camera.yaw);
       me.lift = follow(me.lift, me.isNear && me.stage === "corner" ? 1 : 0, 0.09);
+      me.quiet = follow(me.quiet, me.stage === "corner" && !me.isNear ? 1 : 0, me.isNear ? 0.12 : 0.3);
       me.lean.x = follow(me.lean.x, isMap ? me.pointer.x : 0, 0.2);
       me.lean.y = follow(me.lean.y, isMap ? me.pointer.y : 0, 0.2);
       if (me.over >= 0 && me.light[2] < 0) me.light = [...LIGHTS[me.over].slice(0, 2), -0.5];

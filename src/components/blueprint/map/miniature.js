@@ -44,7 +44,7 @@ const fragmentShader = /* glsl */ `#version 300 es
   uniform vec4 uFrom; // how the pictures see it: cos and sin of yaw, cos and sin of pitch
   uniform vec4 uTo; // and how it stands now
   uniform float uTurned;
-  uniform float uWalked, uYard, uDrained, uGround, uFew, uGain;
+  uniform float uWalked, uYard, uDrained, uGround, uQuiet, uFew, uGain;
   uniform vec3 uLit; // x and z of a place under the pointer, and how far its light reaches
   uniform vec4 uReal[ ${REAL.length} ];
   out vec4 color;
@@ -55,6 +55,7 @@ const fragmentShader = /* glsl */ `#version 300 es
   const vec3 WALL = vec3( 0.240, 0.235, 0.229 );
   const vec3 POOL = vec3( 0.439, 0.784, 0.871 );
   const vec3 SUN = vec3( 1.0, 0.604, 0.235 );
+  const vec3 NEON = vec3( 1.0, 0.913, 0.769 );
   const float TOP = ${HIGHEST.toFixed(1)};
   const float DOWN = ${(FLOOR - PIVOT[1]).toFixed(4)};
 
@@ -70,6 +71,24 @@ const fragmentShader = /* glsl */ `#version 300 es
     return vec2( 0.5, 0.5 ) + ( at - uPicture.xy ) / uPicture.zw * vec2( 1.0, - 1.0 );
   }
   float highAt( vec2 uv ) { return textureLod( tHigh, uv, 0.0 ).r * TOP; }
+
+  vec4 tint( vec3 color, float strength ) { return vec4( color, 1.0 ) * strength; }
+  vec4 over( vec4 above, vec4 below ) { return above + below * ( 1.0 - above.a ); }
+
+  // How it looks in the corner: thin lines on clear glass. They are switched on (0..1) where one has been
+  vec4 quiet( vec2 uv, float line, float bird, float cover, float shade, float standing, float on ) {
+    float fromLeft = uv.x * 1.3 + uv.y;
+    float gleam = 0.2 * ( 1.0 - smoothstep( 0.0, 0.16, abs( fromLeft - 0.86 ) ) ) + 0.13 * ( 1.0 - smoothstep( 0.0, 0.05, abs( fromLeft - 1.12 ) ) );
+    float rim = ( 1.0 - smoothstep( 0.5, 0.95, textureLod( tMask, uv, 2.0 ).r * 2.0 ) ) * mix( 1.0, 0.35, smoothstep( 0.6, 1.25, fromLeft ) );
+    float around = textureLod( tFew, uv, 3.0 ).r;
+    vec4 house = over( tint( LINE, 0.1 + 0.09 * standing + gleam + 0.5 * rim ), tint( PAPER * 0.5, 0.5 * smoothstep( 0.03, 0.3, around ) ) );
+    house = over( tint( LINE, line * mix( 0.4, 1.0, on ) ), house );
+    float glow = 1.0 - exp( - 1.35 * textureLod( tFew, uv, 1.6 ).r - 1.65 * around - 1.95 * textureLod( tFew, uv, 4.4 ).r );
+    vec4 neon = tint( NEON, 0.31 * on * glow );
+    house = over( tint( vec3( 1.0, 0.985, 0.95 ), 0.5 * min( on * smoothstep( 0.12, 0.6, line ), 1.0 ) ), over( neon, house ) );
+    house = over( tint( GOLD, min( bird * 1.8, 1.0 ) ), house );
+    return mix( over( neon, tint( PAPER * 0.6, shade * 0.55 ) ), house, cover );
+  }
 
   // the first thing the eye meets, from the top down
   float meet( vec2 seen ) {
@@ -143,6 +162,8 @@ const fragmentShader = /* glsl */ `#version 300 es
     there = min( there, 1.0 );
     float alpha = mix( shade, 1.0, cover );
     color = mix( vec4( mix( PAPER * 0.6, there, cover ) * alpha, alpha ), vec4( there, 1.0 ), ground );
+    // the light runs ahead for a moment where it goes on
+    if ( uQuiet > 0.0 ) color = mix( color, quiet( uv, line, bird, cover, shade, standing, smoothstep( 0.0, 0.1, far ) + edge * 0.8 ), uQuiet );
   }
 `;
 
@@ -206,9 +227,9 @@ export class Miniature {
    * box: the part of the window the canvas covers. isMoving: then it is a little less sharp. pose: see pose.js. few: 0..1, how much of it is the few lines
    * for a small house. walked: how far the visitor came, 0..10. yard: 0..1, how much of the yard is real. drained:
    * 0 = all of it is real, 1 = only what was walked. ground: 1 = with the ground the loading screen shows around
-   * it. lit: [x, z, meters], a place with the light on.
+   * it. quiet: 1 = of glass and neon, as it stands in the corner. lit: [x, z, meters], a place with the light on.
    */
-  draw({ box, isMoving, pose, few, walked, yard, drained, ground, lit }) {
+  draw({ box, isMoving, pose, few, walked, yard, drained, ground, quiet, lit }) {
     const { gl, at, canvas } = this;
     if (!this.view || gl.isContextLost()) return;
     const sharp = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt((isMoving ? MOST_PIXELS.moving : MOST_PIXELS.still) / (box.width * box.height)));
@@ -226,6 +247,7 @@ export class Miniature {
     gl.uniform1f(at.uYard, yard);
     gl.uniform1f(at.uDrained, drained);
     gl.uniform1f(at.uGround, ground);
+    gl.uniform1f(at.uQuiet, quiet);
     gl.uniform1f(at.uFew, few);
     gl.uniform1f(at.uGain, Math.min(Math.max((LINES_WIDE[this.view] / own.span / scale) * 0.9, 1), 2.1)); // thin lines fade when they get smaller
     gl.uniform3f(at.uLit, ...lit);

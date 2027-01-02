@@ -153,7 +153,7 @@ Then open `http://localhost:3000`. `yarn build` and `yarn start` show it the way
 | `src/components/blueprint` | the drawing and everything written on top of it |
 | `src/components/blueprint/things.js` | the texts, the places and the projects |
 | `src/components/blueprint/loading` | what one sees while it loads: the house as a miniature in the dark, whose lamps go on one by one |
-| `src/components/blueprint/map` | the same miniature for the rest of the visit, small in the corner or large as the map. A wireframe that turns real where one has been |
+| `src/components/blueprint/map` | the same miniature for the rest of the visit, small in the corner or large as the map. Glass in the corner, with neon lines where one has been |
 | `scripts/maket` | makes the pictures of that miniature out of the real models |
 | `src/components/portfolio3d/scene/layers.js` | the six steps the house can be taken apart into, with `wireframe.js` and `occlusion.js` beside it |
 | `src/components/sound` | the music, the strings, the engine of the car and everything that moves with them |
