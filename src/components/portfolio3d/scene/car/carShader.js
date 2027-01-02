@@ -3,7 +3,7 @@ import { facadeHead, facadeUniforms } from "../../daylight/facade";
 import { DECK, WALL_LEFT } from "../outdoor/yard";
 import { CAR_AROUND_WIDTH } from "../../loading/sceneAssets";
 import { carUniforms } from "./carUniforms";
-import { INNER_LAMP, LAMPS, PICTURE, TIRE, WHEEL } from "./place";
+import { INNER_LAMP, LAMPS, PICTURE, STEER, TIRE, WHEEL } from "./place";
 import { layerUniforms, withLayers } from "../layers";
 
 // Black paint has no color of its own, it is a mirror. So all the work goes into what it mirrors:
@@ -378,12 +378,14 @@ const fragmentShader = /* glsl */ `
     // The wheels are a photograph too, taken straight from the side. What looks another way, the hub and the tread, is not in it
     bool wheel = false;
     float printed = 0.0; // how much of it is the photograph
-    vec2 wheelDx = dFdx( vMeters.xy ), wheelDy = dFdy( vMeters.xy );
+    vec2 tireAt = toTire( vMeters.xz );
+    vec2 wheelDx = dFdx( vec2( tireAt.x, vMeters.y ) ), wheelDy = dFdy( vec2( tireAt.x, vMeters.y ) );
     if ( ( kind == 4 || kind == 5 || kind == 7 ) && vMeters.y < 0.68 && abs( vMeters.z ) > 0.42 ) {
       // in radii of its tire: the rear ones are taller (scripts/pontiac/model.py), and have rolled half a turn further
       bool rear = vMeters.x < - 1.4;
       float tire = rear ? 0.3595 : ${TIRE.radius};
-      vec2 at = ( vMeters.xy - ( rear ? vec2( - ${TIRE.rear}, 0.3125 ) : vec2( 0.0, 0.3075 ) ) ) / tire;
+      vec2 at = vec2( tireAt.x, vMeters.y - ( rear ? 0.3125 : 0.3075 ) ) / tire;
+      vec3 axle = rear ? vec3( 1.0, 0.0, 0.0 ) : vec3( ${Math.cos(STEER).toFixed(4)}, 0.0, ${Math.sin(STEER).toFixed(4)} );
       float r = length( at );
       wheel = r < 1.03;
       if ( wheel ) {
@@ -391,16 +393,16 @@ const fragmentShader = /* glsl */ `
         vec2 middle = vec2( ${((1 + WHEEL.from) / 2).toFixed(5)}, 0.5 );
         vec3 photo = textureGrad( uPicture, middle + at * scale, wheelDx * scale / tire, wheelDy * scale / tire ).rgb;
         photo *= photo * photo;
-        printed = smoothstep( 0.3, 0.65, abs( n.x ) );
+        printed = smoothstep( 0.3, 0.65, abs( dot( n, axle ) ) );
         if ( kind == 7 ) {
           // short ribs at the shoulder
           at /= max( r, 1e-3 );
           float ribs = smoothstep( 0.907, 0.913, r ) * smoothstep( 0.963, 0.954, r ) * ( 1.0 - smoothstep( 0.0057, 0.0143, fwidth( r ) ) ) * sin( atan( at.y, at.x ) * 150.0 );
-          n = normalize( n + vec3( 0.0, at.x, - at.y ) * 0.25 * ribs );
+          n = normalize( n + vec3( axle.z * at.y, at.x, - axle.x * at.y ) * 0.25 * ribs );
           color = mix( color * 3.0, photo, printed ) * ( 1.0 + 0.25 * ribs );
         } else if ( kind == 5 ) {
           // gold paint. The picture would be drawn out into stripes on the walls of the openings: they get darker the deeper they go
-          float deep = smoothstep( 0.9, 0.835, abs( vMeters.z ) );
+          float deep = smoothstep( 0.1145, 0.0495, tireAt.y * sign( vMeters.z ) );
           color = mix( GOLD_PAINT * ( 0.75 + 0.35 * n.y ) * ( 1.0 - 0.75 * deep ), photo * vec3( 0.58, 0.5, 0.42 ), printed );
           printed = 1.0;
           rough = 0.6;

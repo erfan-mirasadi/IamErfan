@@ -24,6 +24,8 @@ WIDE = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
 # its middle
 AXLE_AHEAD, DOWN, MIDDLE = 1635, 54, 12.5
 FLOOR = -47  # the lowest point of every tire: a little under the floor, as rubber gives way
+# it was parked with the wheel turned to the right: so its left rim looks at the camera (STEER, TIRE in place.js)
+STEER, PIN = np.radians(6), 712
 
 
 def turned(q):
@@ -93,12 +95,16 @@ def shade(name, uv, f):
     return map_[(u[:, 1] * map_.shape[0]).astype(int), (u[:, 0] * map_.shape[1]).astype(int)].T
 
 
-def wheels(v):
-    """Every tire stands on the floor."""
+def wheels(v, n):
+    """Every tire stands on the floor, the front ones are steered."""
+    turn = np.array([[np.cos(STEER), 0, np.sin(STEER)], [0, 1, 0], [-np.sin(STEER), 0, np.cos(STEER)]])
     for x in (v[:, 0] > -1400, v[:, 0] < -1400):
         for z in (v[:, 2] > 0, v[:, 2] < 0):
             own = x & z
             v[own, 1] += FLOOR - v[own, 1].min()
+            if v[own, 0].max() > 0:
+                pin = [0, 0, PIN * np.sign(v[own, 2].mean())]
+                v[own], n[own] = (v[own] - pin) @ turn + pin, n[own] @ turn
 
 
 def material(name, v, n, uv, f):
@@ -169,7 +175,7 @@ def bird(v, n, uv, f):
 parts = {}
 for name, v, n, uv, f in meshes():
     if name == "08 - Default":
-        wheels(v)
+        wheels(v, n)
     made = material(name, v, n, uv, f)
     for one in np.unique(made):
         if one:

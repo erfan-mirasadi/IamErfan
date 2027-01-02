@@ -11,6 +11,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
 import { ShapeUtils, Vector2 } from "three";
+import { STEER, TIRE } from "../../src/components/portfolio3d/scene/car/place.js";
 
 const [source, work] = process.argv.slice(2);
 mkdirSync(work, { recursive: true });
@@ -223,8 +224,9 @@ function wheel(near) {
   turned("black", around(40), [[0.925, 902], [0.9, 870], [0.89, 760], [0.2, 752]]);
 }
 
-const FRONT = { x: 0, up: 307.5, grown: 1, turn: 1 };
-const REAR = { x: -2760.5, up: 312.5, grown: 0.3595 / 0.3545, turn: -1 }; // half a turn further
+const FRONT = { x: 0, up: 307.5, grown: 1, turn: 1, steer: STEER };
+const REAR = { x: -2760.5, up: 312.5, grown: 0.3595 / 0.3545, turn: -1, steer: 0 }; // half a turn further
+const PIN = -TIRE.pin * 1000;
 
 const out = {};
 for (const at of [FRONT, REAR]) {
@@ -234,8 +236,15 @@ for (const at of [FRONT, REAR]) {
     const part = (out[material] ??= { points: [], normals: [], faces: [] });
     const first = part.points.length / 3;
     // one looks at it from the left of the car: its nose is on the left
-    for (const [x, y, far] of points) part.points.push(at.x - x * at.grown * at.turn, at.up + y * at.grown * at.turn, -far);
-    for (const [x, y, far] of normals) part.normals.push(-x * at.turn, y * at.turn, -far);
+    const steered = (x, z) => [x * Math.cos(at.steer) - z * Math.sin(at.steer), x * Math.sin(at.steer) + z * Math.cos(at.steer)];
+    for (const [x, y, far] of points) {
+      const [ahead, side] = steered(-x * at.grown * at.turn, -far - PIN);
+      part.points.push(at.x + ahead, at.up + y * at.grown * at.turn, side + PIN);
+    }
+    for (const [x, y, far] of normals) {
+      const [ahead, side] = steered(-x * at.turn, -far);
+      part.normals.push(ahead, y * at.turn, side);
+    }
     for (const f of faces) part.faces.push(...f.map((p) => p + first));
   }
 }

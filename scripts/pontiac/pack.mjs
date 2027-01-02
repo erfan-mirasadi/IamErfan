@@ -24,6 +24,7 @@ import { MeshoptSimplifier } from "meshoptimizer";
 import sharp from "sharp";
 import { BufferAttribute, BufferGeometry, DoubleSide, Ray, Vector3 } from "three";
 import { MeshBVH, SAH } from "three-mesh-bvh";
+import { STEER, TIRE } from "../../src/components/portfolio3d/scene/car/place.js";
 
 const [work, repo, only] = process.argv.slice(2);
 const onlyWheels = only === "--wheels";
@@ -151,8 +152,10 @@ if (onlyWheels || onlyModel) {
     const leaves = Array.from({ length: position.length / 3 }, (_, v) => {
       if (onlyModel) return kind(v) !== CABIN;
       const [x, y, z] = position.subarray(v * 3, v * 3 + 3);
-      const axle = x > -1400 ? WHEEL.front : WHEEL.rear;
-      return Math.hypot(x - axle[0], y - axle[1]) < WHEEL.reach && z < WHEEL.from && WHEEL.kinds.includes(kind(v));
+      const front = x > -1400;
+      const axle = front ? WHEEL.front : WHEEL.rear;
+      const ahead = front ? x * Math.cos(STEER) + (z + TIRE.pin * 1000) * Math.sin(STEER) : x - axle[0];
+      return Math.hypot(ahead, y - axle[1]) < WHEEL.reach && z < WHEEL.from && WHEEL.kinds.includes(kind(v));
     });
     const index = [];
     const gone = {};

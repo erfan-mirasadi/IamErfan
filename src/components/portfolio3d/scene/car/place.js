@@ -34,6 +34,8 @@ export const PICTURE = {
 // The same file shows a wheel on its right, straight from the side (scripts/pontiac/wheels.mjs). In parts of its width:
 // how much belongs to the car, where the wheel begins. around: how far it goes, in radii of the tire
 export const WHEEL = { car: 1060 / 1652, from: 1076 / 1652, around: 1.02 };
-// the tires in meters: how far out their middle is, radius, half their width, how far behind the front ones
-// the rear ones are (scripts/pontiac/model.py). The rear ones are a little taller than the front ones
-export const TIRE = { side: 0.7855, radius: 0.3545, half: 0.1385, rear: 2.7605 };
+// the tires in meters: the upright line they are steered on (from the middle of the car), how much further out their
+// middle is, radius, half their width, how far behind the front ones the rear ones are. Those are a little taller.
+// And how far the front ones are steered to the right of the car (scripts/pontiac/model.py and wheels.mjs)
+export const TIRE = { pin: 0.712, out: 0.0735, radius: 0.3545, half: 0.1385, rear: 2.7605 };
+export const STEER = (6 * Math.PI) / 180;
