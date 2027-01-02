@@ -1,15 +1,45 @@
 // The button of the music is a record. The light that lies on it is the light of the clock on the other
 // side: two beams, they turn while the music plays. Its label is the sun, or the moon at night.
-import { startFace, TAU } from "../blueprint/light";
+import { mix, startFace, TAU } from "../blueprint/light";
 
 const GROOVES = [0.5, 0.64, 0.78, 0.9];
+const STEPS = 96; // points on a groove that swings
+const RIPPLE = 0.016; // how far a groove swings in silence, in radii
+const SWING = 0.04; // and how much further when it is loud, so that two of them never cross
 
-/** on: 0..1, how much the music plays. At 0 the light goes down and a line crosses the note. turn: how far the record has turned */
-export function drawRecord(ctx, size, r, { on, turn, bass, night }) {
+/** Circles. Under the pointer each one swings with its own part of the music, the bass inside and the cymbals outside. */
+function shapeGrooves(r, { stir, time, bands }) {
+  return GROOVES.map((groove, i) => {
+    const path = new Path2D();
+    const swing = stir && stir * (RIPPLE + SWING * Math.max(...bands.subarray(i * 3, i * 3 + 3)));
+    const waves = 4 + 2 * i;
+    const way = i % 2 ? -1 : 1;
+    if (!swing) path.arc(0, 0, groove * r, 0, TAU);
+    for (let step = 0; swing && step < STEPS; step++) {
+      const at = (step / STEPS) * TAU;
+      const far = r * (groove + swing * Math.sin(waves * at + way * time * (3 + i)));
+      path.lineTo(Math.cos(at) * far, Math.sin(at) * far);
+    }
+    path.closePath();
+    return path;
+  });
+}
+
+/**
+ * on: 0..1, how much the music plays. At 0 the light goes down and a line crosses the note. turn: how far the
+ * record has turned. stir: 0..1, how much its grooves swing to the music.
+ */
+export function drawRecord(ctx, size, r, { on, turn, stir, time, bass, bands, night }) {
   const { ink, face, lit, gloss, cut, finish, disc, ring, beam, scale } = startFace(ctx, size, r, night);
   for (const side of [0, 0.5]) beam(turn + side, 0.17, 0.16 + on * (0.3 + 0.35 * bass), 0.3);
-  cut(() => GROOVES.forEach((groove) => ring(groove, 0.03, face(0.8))));
-  for (const groove of GROOVES) ring(groove, 0.014, ink(0.14));
+  const grooves = shapeGrooves(r, { stir, time, bands });
+  const trace = (width, stroke) => {
+    ctx.lineWidth = width * r;
+    ctx.strokeStyle = stroke;
+    for (const groove of grooves) ctx.stroke(groove);
+  };
+  cut(() => trace(0.03, face(0.8)));
+  trace(mix(0.014, 0.022, stir), ink(mix(0.14, 0.75, stir)));
   ring(1, 0.032, gloss);
 
   ctx.shadowColor = ink(0.8);

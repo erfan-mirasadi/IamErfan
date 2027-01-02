@@ -9,11 +9,15 @@ import { getMusic, heard, subscribeMusic, toggleMusic, waitForClick } from "./so
 const SPEED = 0.12; // turns in a second
 const SILENT = { playing: false };
 
-/** Music on or off. The first click anywhere on the page starts it, this is where it can be stopped. */
+/**
+ * Music on or off. The first click anywhere on the page starts it, this is where it can be stopped. Under
+ * the pointer the grooves of the record swing to what it plays.
+ */
 export default function MusicSwitch() {
   const { playing } = useSyncExternalStore(subscribeMusic, getMusic, () => SILENT);
   const canvasRef = useRef(null);
   const goal = useRef(0);
+  const near = useRef(false); // the pointer is on it
 
   useEffect(() => waitForClick(), []);
   useEffect(() => void (goal.current = playing ? 1 : 0), [playing]);
@@ -26,29 +30,42 @@ export default function MusicSwitch() {
     let last = 0;
     let on = goal.current;
     let turn = 0.1;
+    let stir = 0;
     let shown = "";
     const draw = (now) => {
       frame = requestAnimationFrame(draw);
-      if (now - last < 30) return; // every second frame is enough for a record this small
+      if (now - last < (stir ? 12 : 30)) return; // 30 pictures a second are enough for a record this small, 60 when it swings
       const delta = Math.min((now - last) / 1000, 0.05);
       last = now;
       on += Math.max(-delta * 3.5, Math.min(delta * 3.5, goal.current - on));
       const scale = Math.min(window.devicePixelRatio || 1, 3);
-      const still = calm.matches || on === 0;
-      const look = `${on.toFixed(3)} ${daylight.night.toFixed(2)} ${scale}`;
+      if (!calm.matches) stir = Math.max(0, Math.min(1, stir + (near.current ? 5 : -3) * delta));
+      const still = calm.matches || (on === 0 && stir === 0);
+      const look = `${on.toFixed(3)} ${stir} ${daylight.night.toFixed(2)} ${scale}`;
       if (still && look === shown) return; // nothing moves: nothing to draw
       shown = look;
       if (canvas.width !== Math.round(SIZE * scale)) canvas.width = canvas.height = Math.round(SIZE * scale);
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
       if (!calm.matches) turn += SPEED * on * delta;
-      drawRecord(ctx, SIZE, RADIUS, { on, turn, bass: heard.bass, night: daylight.night });
+      drawRecord(ctx, SIZE, RADIUS, { on, turn, stir, time: now / 1000, bass: heard.bass, bands: heard.bands, night: daylight.night });
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
   }, []);
 
   return (
-    <button type="button" className="bp-light" data-ui data-music role="switch" aria-checked={playing} aria-label="Music" onClick={toggleMusic}>
+    <button
+      type="button"
+      className="bp-light"
+      data-ui
+      data-music
+      role="switch"
+      aria-checked={playing}
+      aria-label="Music"
+      onPointerEnter={(e) => (near.current = e.pointerType === "mouse")}
+      onPointerLeave={() => (near.current = false)}
+      onClick={toggleMusic}
+    >
       <canvas ref={canvasRef} width={SIZE} height={SIZE} aria-hidden="true" />
     </button>
   );
