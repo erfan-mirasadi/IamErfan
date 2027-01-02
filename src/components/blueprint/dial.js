@@ -10,7 +10,7 @@ const STARS = [[0.09, 0.4, 0.8], [0.3, 0.52, 0.55], [0.47, 0.36, 0.6], [0.66, 0.
 
 /** hour, minute, second = directions in turns, 0 is up. night = 0..1, r = radius of the clock. */
 export function drawDial(ctx, size, r, { hour, minute, second, night }) {
-  const { ink, face, disc, ring, beam, scale } = startFace(ctx, size, r, night);
+  const { ink, face, gloss, cut, finish, disc, ring, beam, scale } = startFace(ctx, size, r, night);
   const spread = (reach, stops) => {
     const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, reach * r);
     for (const [stop, color] of stops) gradient.addColorStop(stop, color);
@@ -18,14 +18,14 @@ export function drawDial(ctx, size, r, { hour, minute, second, night }) {
   };
 
   beam(hour, 0.17, 0.75, 0.26);
-  disc(0, 0, r + 0.5, spread(1, [[0.1, face(0)], [0.6, face(0.36)], [1, face(0.78)]])); // the wide beam fades on its way
+  cut(() => disc(0, 0, r + 0.5, spread(1, [[0.1, face(0)], [0.6, face(0.36)], [1, face(0.78)]]))); // the wide beam fades on its way
   beam(minute, 0.034, 1);
   beam(second, 0.014, 0.4);
-  disc(0, 0, r * 0.3, spread(0.3, [[0, face(night)], [0.62, face(night)], [1, face(0)]])); // light comes off the moon, not out of its shadow
-  disc(0, 0, r, spread(0.8, [[0, ink(0.16)], [0.5, ink(0.05)], [1, ink(0)]]));
+  cut(() => disc(0, 0, r * 0.3, spread(0.3, [[0, face(night)], [0.62, face(night)], [1, face(0)]]))); // light comes off the moon, not out of its shadow
+  disc(0, 0, r, spread(0.8, [[0, ink(0.1)], [0.5, ink(0.02)], [1, ink(0)]]));
 
-  // a thin line around it, brighter where the minute and the second arrive
-  ring(1, 0.028, ink(0.24));
+  // the minute and the second light up the edge where they arrive
+  ring(1, 0.032, gloss);
   const edge = ctx.createConicGradient(-TAU / 4, 0, 0);
   for (let i = 0; i <= 180; i++) edge.addColorStop(i / 180, ink(Math.max(glow(apart(i / 180, minute), 0.08), 0.7 * glow(apart(i / 180, second), 0.035))));
   ring(1, 0.06, edge);
@@ -37,17 +37,19 @@ export function drawDial(ctx, size, r, { hour, minute, second, night }) {
     const turn = i / 12;
     const lit = Math.min(1, 1.5 * glow(apart(turn, hour), 0.075));
     const passing = Math.max(glow(apart(turn, minute), 0.06), 0.8 * glow(apart(turn, second), 0.03));
-    disc(turn, 0.86, r * 0.024, ink((0.32 + 0.68 * passing) * Math.max(0, 1 - 3 * lit)));
+    disc(turn, 0.86, r * 0.024, ink((0.5 + 0.5 * passing) * Math.max(0, 1 - 3 * lit)));
     if (!lit) continue;
     const box = ctx.measureText(i);
     const x = Math.sin(turn * TAU) * r * 0.69;
     const y = -Math.cos(turn * TAU) * r * 0.69 + box.actualBoundingBoxAscent / 2;
-    // a soft dark edge keeps it readable in the light. The text itself is off the canvas, only its shadow lands
+    // the light keeps a little distance from it. The text itself is off the canvas, only its shadow lands
     ctx.fillStyle = "#000";
     ctx.shadowColor = face(lit ** 2);
     ctx.shadowBlur = r * 0.1 * scale;
     ctx.shadowOffsetX = 2 * size * scale;
-    for (let layer = 0; layer < 3; layer++) ctx.fillText(i, x - 2 * size, y);
+    cut(() => {
+      for (let layer = 0; layer < 3; layer++) ctx.fillText(i, x - 2 * size, y);
+    });
     ctx.shadowColor = "transparent";
     ctx.fillStyle = ink(lit);
     ctx.fillText(i, x, y);
@@ -85,5 +87,6 @@ export function drawDial(ctx, size, r, { hour, minute, second, night }) {
     ctx.arc(Math.cos(tilt) * away, Math.sin(tilt) * away, size2, tilt - inner, tilt + inner - TAU, true);
   }
   ctx.fill();
-  ctx.restore();
+  ctx.shadowBlur = 0;
+  finish();
 }

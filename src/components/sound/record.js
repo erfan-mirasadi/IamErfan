@@ -6,20 +6,22 @@ const GROOVES = [0.5, 0.64, 0.78, 0.9];
 
 /** on: 0..1, how much the music plays. At 0 the light goes down and a line crosses the note. turn: how far the record has turned */
 export function drawRecord(ctx, size, r, { on, turn, bass, night }) {
-  const { ink, face, lit, disc, ring, beam, scale } = startFace(ctx, size, r, night);
+  const { ink, face, lit, gloss, cut, finish, disc, ring, beam, scale } = startFace(ctx, size, r, night);
   for (const side of [0, 0.5]) beam(turn + side, 0.17, 0.16 + on * (0.3 + 0.35 * bass), 0.3);
-  for (const groove of GROOVES) ring(groove, 0.022, face(0.75));
-  ring(1, 0.028, ink(0.26));
+  cut(() => GROOVES.forEach((groove) => ring(groove, 0.03, face(0.8))));
+  for (const groove of GROOVES) ring(groove, 0.014, ink(0.14));
+  ring(1, 0.032, gloss);
 
-  const label = lit(0.4 + 0.6 * on);
   ctx.shadowColor = ink(0.8);
   ctx.shadowBlur = r * 0.2 * on * scale;
-  disc(0, 0, r * 0.33 * (1 + 0.07 * on * bass), label);
+  disc(0, 0, r * 0.33 * (1 + 0.07 * on * bass), ink(0.16 + 0.84 * on));
   ctx.shadowBlur = 0;
 
-  // two notes under one beam
+  // two notes under one beam: dark on the bright label, and light when it goes out
+  const note = lit(1 - on);
+  ctx.save();
   ctx.scale(r / 57, r / 57);
-  ctx.fillStyle = face(1);
+  ctx.fillStyle = note;
   ctx.translate(-1.4, 1);
   for (const [x, y] of [[-4.6, 6.2], [5, 4.3]]) {
     ctx.beginPath();
@@ -34,14 +36,17 @@ export function drawRecord(ctx, size, r, { on, turn, bass, night }) {
   if (on < 0.99) {
     // the line that crosses it out is drawn by the switch, first a gap and then the line
     const to = 11.5 - 23 * on;
-    for (const [width, stroke] of [[4.6, label], [1.6, face(1)]]) {
-      ctx.strokeStyle = stroke;
+    const line = (width) => {
       ctx.lineWidth = width;
       ctx.beginPath();
       ctx.moveTo(-11.5, -11.5);
       ctx.lineTo(to, to);
       ctx.stroke();
-    }
+    };
+    ctx.strokeStyle = note;
+    cut(() => line(4.6));
+    line(1.6);
   }
   ctx.restore();
+  finish();
 }

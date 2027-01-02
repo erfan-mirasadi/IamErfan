@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { RADIUS, SIZE } from "../blueprint/light";
 import { daylight } from "../portfolio3d/daylight/daylight";
 import { drawRecord } from "./record";
 import { getMusic, heard, subscribeMusic, toggleMusic, waitForClick } from "./sound";
 
-const SIZE = 78; // of the canvas, the same as the clock on the other side
-const RADIUS = 34;
 const SPEED = 0.12; // turns in a second
 const SILENT = { playing: false };
 

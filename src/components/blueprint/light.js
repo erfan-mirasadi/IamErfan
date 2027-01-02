@@ -1,10 +1,16 @@
-// What the clock and the record are made of: a dark face, a thin line around it and the light that lies
-// on it, warm by day and cool by night.
+// What the clock and the record are made of: glass, and light in it, warm by day and cool by night. Here
+// is the light on its edge, the picture behind it bends in portfolio3d/scene/GlassEffect.js.
 export const TAU = Math.PI * 2;
 const DAY = [255, 233, 196];
 const NIGHT = [216, 227, 255];
 const FACE_DAY = [43, 42, 45];
 const FACE_NIGHT = [15, 16, 23];
+
+export const SIZE = 78; // of the canvas, with room for the glow
+export const RADIUS = 34;
+const SHADE = 0.14; // how dark the glass is
+const HALO = 0.62;
+const LAMP = 0.88; // the direction the light on the edge comes from
 
 export const mix = (a, b, t) => a + (b - a) * t;
 const blend = (a, b, t) => a.map((c, i) => mix(c, b[i], t));
@@ -44,10 +50,39 @@ export function startFace(ctx, size, r, night) {
     disc(0, 0, r, gradient);
   };
 
+  const scale = ctx.getTransform().a;
   ctx.clearRect(0, 0, size, size);
   ctx.save();
   ctx.translate(size / 2, size / 2);
   ctx.lineCap = ctx.lineJoin = "round";
-  disc(0, 0, r, face(0.95));
-  return { ink, face, lit: (t) => color(blend(dark, light, t), 1), disc, ring, beam, scale: ctx.getTransform().a };
+  // takes light away again, so that one sees through there
+  const cut = (draw) => {
+    ctx.globalCompositeOperation = "destination-out";
+    draw();
+    ctx.globalCompositeOperation = "source-over";
+  };
+  // the edge of the glass: it catches the light where it comes in, and where it goes out again on the other side
+  const gloss = ctx.createConicGradient((LAMP - 0.25) * TAU, 0, 0);
+  for (let i = 0; i <= 48; i++) {
+    const facing = Math.cos((i / 48) * TAU);
+    gloss.addColorStop(i / 48, `rgb(255 255 255 / ${0.22 + (facing > 0 ? 0.78 : 0.5) * Math.abs(facing) ** 5})`);
+  }
+  // behind the light comes a soft dark edge, like the one around the words on the picture, and a hint of a face
+  const finish = () => {
+    ctx.globalCompositeOperation = "destination-over";
+    ctx.shadowColor = face(HALO);
+    ctx.shadowBlur = r * 0.14 * scale;
+    ctx.shadowOffsetX = 2 * size * scale;
+    for (let layer = 0; layer < 2; layer++) ctx.drawImage(ctx.canvas, -2.5 * size, -size / 2, size, size);
+    ctx.shadowColor = "transparent";
+    // and it is thick: the light goes a little way in
+    for (let i = 0; i < 7; i++) {
+      ctx.globalAlpha = 0.34 * (1 - i / 7) ** 2;
+      ring(0.97 - i * 0.035, 0.036, gloss);
+    }
+    ctx.globalAlpha = 1;
+    disc(0, 0, r, face(SHADE));
+    ctx.restore();
+  };
+  return { ink, face, gloss, cut, finish, lit: (t) => color(blend(dark, light, t), 1), disc, ring, beam, scale };
 }

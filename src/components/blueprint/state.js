@@ -1,4 +1,5 @@
 import { Vector3 } from "three";
+import { RADIUS } from "./light";
 
 // Everything the picture reads every frame. React never re-renders for it.
 export const MAX_LENSES = 7;
@@ -7,6 +8,8 @@ export const look = {
   pointer: { x: -999, y: -999, movedAt: -1e9, pressedAt: -1e9, pressedX: 0, pressedY: 0, inside: false },
   // holes in the picture, in CSS pixels: [0] follows the pointer, the rest sit on the things
   lenses: Array.from({ length: MAX_LENSES }, () => ({ x: 0, y: 0, r: 0, aim: 0 })),
+  // the clock and the record are of glass (GlassEffect.js): middle and radius in CSS pixels. aim: 1 = there
+  glass: [0, 1].map(() => ({ x: 0, y: 0, r: RADIUS, aim: 0 })),
   // the wave that turns the house into its drawing: grows out of `from`, or shrinks back into it
   wave: { from: new Vector3(), t: 1, aim: 1, seconds: 1.2 },
   calm: { t: 0, aim: 0 }, // 1 = faint lines, so text on top stays readable

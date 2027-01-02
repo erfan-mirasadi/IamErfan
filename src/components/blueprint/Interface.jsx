@@ -202,6 +202,31 @@ function Story({ thing }) {
   );
 }
 
+/** A round button at the top. It is of glass, so the picture of the house has to know where it is. */
+function RoundGlass({ side, isAway, className = "", children }) {
+  const head = useRef(null);
+  useEffect(() => {
+    const glass = look.glass[side];
+    const measure = () => {
+      const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = head.current;
+      glass.x = offsetLeft + offsetWidth / 2;
+      glass.y = offsetTop + offsetHeight / 2;
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [side]);
+  useEffect(() => {
+    look.glass[side].aim = isAway ? 0 : 1;
+    return () => void (look.glass[side].aim = 0);
+  }, [side, isAway]);
+  return (
+    <div ref={head} className={`bp-head ${className}`} data-away={isAway}>
+      {children}
+    </div>
+  );
+}
+
 export default function Interface({ activeStep, failed, sizes }) {
   const ui = useUi();
   const [arrived, setArrived] = useState(false);
@@ -288,14 +313,14 @@ export default function Interface({ activeStep, failed, sizes }) {
     <div className="bp" data-phase={phase} data-leaving={leaving} style={COLORS} onWheel={open || map ? undefined : scrollOn}>
       {phase !== "real" && <Loading sizes={sizes} isTaken={Boolean(HouseMap)} onDone={shrink} />}
       {!loading && (
-        <div className="bp-head" data-away={Boolean(open || map)}>
-          <DayNight />
-        </div>
-      )}
-      {!loading && (
-        <div className="bp-head bp-music">
-          <MusicSwitch />
-        </div>
+        <>
+          <RoundGlass side={0} isAway={Boolean(open || map || leaving)}>
+            <DayNight />
+          </RoundGlass>
+          <RoundGlass side={1} className="bp-music" isAway={leaving}>
+            <MusicSwitch />
+          </RoundGlass>
+        </>
       )}
       {(ui.stuck || failed) && (
         <div className="bp-close bp-stuck" data-ui>

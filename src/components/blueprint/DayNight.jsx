@@ -3,9 +3,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { daylight, getMode, getServerMode, subscribe, toggleMode } from "../portfolio3d/daylight/daylight";
 import { drawDial } from "./dial";
+import { RADIUS, SIZE } from "./light";
 
-const SIZE = 78; // of the canvas, with room for the glow
-const RADIUS = 34;
 const other = (mode) => (mode === "night" ? "day" : "night");
 
 /**
