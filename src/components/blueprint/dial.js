@@ -1,56 +1,22 @@
 // A dark clock without hands. In the middle, where the light comes from, sits the sun, and it throws
 // two beams: in the wide one stands the number of the hour, the narrow one reaches the edge at the minute.
 // For the night a shadow slides over the sun and leaves the moon, with a few stars.
-const TAU = Math.PI * 2;
-const DAY = [255, 233, 196]; // warm by day, cool by night
-const NIGHT = [216, 227, 255];
-const FACE_DAY = [43, 42, 45];
-const FACE_NIGHT = [15, 16, 23];
+import { mix, startFace, TAU } from "./light";
 
 /** How far apart two directions are, in turns (0..0.5). */
 const apart = (a, b) => Math.abs(((((a - b) % 1) + 1.5) % 1) - 0.5);
 const glow = (distance, reach) => Math.max(0, 1 - distance / reach) ** 1.5;
-const mix = (a, b, t) => a + (b - a) * t;
-const blend = (a, b, t) => a.map((c, i) => Math.round(mix(c, b[i], t))).join(" ");
 const STARS = [[0.09, 0.4, 0.8], [0.3, 0.52, 0.55], [0.47, 0.36, 0.6], [0.66, 0.5, 0.85], [0.9, 0.46, 0.6]]; // direction, distance, size
 
-/**
- * hour, minute, second = directions in turns, 0 is up. night = 0..1, r = radius of the clock.
- * The canvas is already scaled, so all sizes are in CSS pixels.
- */
+/** hour, minute, second = directions in turns, 0 is up. night = 0..1, r = radius of the clock. */
 export function drawDial(ctx, size, r, { hour, minute, second, night }) {
-  const light = blend(DAY, NIGHT, night);
-  const dark = blend(FACE_DAY, FACE_NIGHT, night);
-  const ink = (alpha) => `rgb(${light} / ${alpha})`;
-  const face = (alpha) => `rgb(${dark} / ${alpha})`;
-  const scale = ctx.getTransform().a;
-  const disc = (turn, far, radius, fill) => {
-    ctx.fillStyle = fill;
-    ctx.beginPath();
-    ctx.arc(Math.sin(turn * TAU) * far * r, -Math.cos(turn * TAU) * far * r, radius, 0, TAU);
-    ctx.fill();
-  };
+  const { ink, face, disc, ring, beam, scale } = startFace(ctx, size, r, night);
   const spread = (reach, stops) => {
     const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, reach * r);
     for (const [stop, color] of stops) gradient.addColorStop(stop, color);
     return gradient;
   };
-  // brightest in the middle. rays: how much the finer rays inside it stand out
-  const beam = (turn, width, strength, rays = 0) => {
-    const gradient = ctx.createConicGradient((turn - width / 2 - 0.25) * TAU, 0, 0);
-    for (let i = 0; i <= 32; i++) {
-      const across = i / 32;
-      const ray = 1 - rays * (0.5 - 0.5 * Math.cos(across * 5 * TAU));
-      gradient.addColorStop(across * width, ink(strength * ray * Math.sin(across * Math.PI) ** 2));
-    }
-    disc(0, 0, r, gradient);
-  };
 
-  ctx.clearRect(0, 0, size, size);
-  ctx.save();
-  ctx.translate(size / 2, size / 2);
-
-  disc(0, 0, r, face(0.95));
   beam(hour, 0.17, 0.75, 0.26);
   disc(0, 0, r + 0.5, spread(1, [[0.1, face(0)], [0.6, face(0.36)], [1, face(0.78)]])); // the wide beam fades on its way
   beam(minute, 0.034, 1);
@@ -59,16 +25,10 @@ export function drawDial(ctx, size, r, { hour, minute, second, night }) {
   disc(0, 0, r, spread(0.8, [[0, ink(0.16)], [0.5, ink(0.05)], [1, ink(0)]]));
 
   // a thin line around it, brighter where the minute and the second arrive
-  ctx.strokeStyle = ink(0.24);
-  ctx.lineWidth = r * 0.028;
-  ctx.beginPath();
-  ctx.arc(0, 0, r, 0, TAU);
-  ctx.stroke();
+  ring(1, 0.028, ink(0.24));
   const edge = ctx.createConicGradient(-TAU / 4, 0, 0);
   for (let i = 0; i <= 180; i++) edge.addColorStop(i / 180, ink(Math.max(glow(apart(i / 180, minute), 0.08), 0.7 * glow(apart(i / 180, second), 0.035))));
-  ctx.strokeStyle = edge;
-  ctx.lineWidth = r * 0.06;
-  ctx.stroke();
+  ring(1, 0.06, edge);
 
   // twelve points. Where the wide beam falls, the number of the hour stands instead
   ctx.font = `900 semi-condensed ${r * 0.38}px "Anybody", "Arial Black", sans-serif`;
@@ -95,7 +55,6 @@ export function drawDial(ctx, size, r, { hour, minute, second, night }) {
   ctx.shadowBlur = ctx.shadowOffsetX = 0;
 
   // rays by day, stars by night
-  ctx.lineCap = "round";
   ctx.strokeStyle = ink(1 - night);
   ctx.lineWidth = r * 0.045;
   for (let i = 0; i < 8 && night < 0.98; i++) {

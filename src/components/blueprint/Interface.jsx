@@ -294,7 +294,7 @@ export default function Interface({ activeStep, failed, sizes }) {
       )}
       {!loading && (
         <div className="bp-head bp-music">
-          <MusicSwitch dark={!open && !map && activeStep !== "intro"} />
+          <MusicSwitch />
         </div>
       )}
       {(ui.stuck || failed) && (
